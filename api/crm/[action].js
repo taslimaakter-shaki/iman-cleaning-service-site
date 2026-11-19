@@ -1269,7 +1269,7 @@ async function handler(request, response) {
         return json(response,200,{ok:true,delivery});
       }
       if (body.bookingAction === "save_details") return updateBookingDetails(body, response);
-      return updateStatus(body, request, response);
+      return await updateStatus(body, request, response);
     }
     return json(response, 405, { error: "Method not allowed." });
   } catch (error) {

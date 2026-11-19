@@ -7,6 +7,8 @@ async function request(path, options = {}) {
     ...options, headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Prefer: 'return=representation', ...options.headers },
     signal: AbortSignal.timeout(12000)
   });
+  // PostgREST void RPCs succeed with 204 and have no JSON body to parse.
+  if (response.status === 204 && response.ok) return null;
   let data;
   try { data = await response.json(); }
   catch { throw fail('Booking storage returned an invalid response. Refresh and check payment history before retrying.', 503); }
