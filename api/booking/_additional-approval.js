@@ -57,6 +57,18 @@ async function finishCompletionInvoice(order, result) {
   return rows[0] || order;
 }
 function consentText(order) { return `I approve ${teamDescription(order)} of additional cleaning for ${money(order.amount_cents)} and authorize IMAN Cleaning Service LLC to charge this amount now to my ${cardLabel(order)}.`; }
+function staffApprovalText(order) { return `Approved by CRM staff: ${teamDescription(order)} at ${money(order.hourly_rate_cents)} per worker per hour, tax included. Charge ${money(order.amount_cents)} to ${cardLabel(order)}. This records staff approval.`; }
+function staffPricing(body) {
+  if (body.teamMembers == null) throw db.fail('Enter the number of workers.', 400);
+  const hours = String(body.hours ?? ''), rate = String(body.hourlyRate ?? '');
+  if (!/^\d+(\.\d+)?$/.test(hours) || !Number.isSafeInteger(Math.round(Number(hours) * 60)) || Math.abs(Number(hours) * 60 - Math.round(Number(hours) * 60)) > 1e-7) throw db.fail('Enter hours per worker in whole minutes, such as 1.5 hours.', 400);
+  if (!/^\d+(\.\d{1,2})?$/.test(rate)) throw db.fail('Enter a positive hourly rate with at most two decimal places.', 400);
+  const hourlyRateCents = Math.round(Number(rate) * 100), minutes = Math.round(Number(hours) * 60);
+  const time = timeInput(Math.floor(minutes / 60), minutes % 60, body.teamMembers);
+  const amountCents = Math.round(time.totalMinutes * hourlyRateCents / 60);
+  if (!Number.isSafeInteger(hourlyRateCents) || hourlyRateCents < 1 || hourlyRateCents > 99999999 || amountCents < 50 || amountCents > 99999999) throw db.fail('Enter a valid rate and a total between $0.50 and $999,999.99.', 400);
+  return { ...time, hourlyRateCents, amountCents };
+}
 async function stripe(path, params, key) {
   const secret = process.env.STRIPE_SECRET_KEY || process.env.Stripe_Secret_Key;
   if (!secret?.startsWith('sk_')) throw db.fail('Secure payment is unavailable. Please contact our team.', 503);
@@ -79,12 +91,14 @@ async function savedCard(customerId, methodId) {
 function customerOrder(o) {
   if (!o) return null;
   return { id: o.id, revision: o.revision, status: o.status, teamMembers: Number(o.team_members || 1), hours: Math.floor((o.minutes_per_member ?? o.total_minutes) / 60), minutes: (o.minutes_per_member ?? o.total_minutes) % 60,
-    totalMinutes: o.total_minutes, amountCents: o.amount_cents, duration: teamDescription(o), card: o.card_last4 ? cardLabel(o) : '',
-    consent: o.card_last4 ? consentText(o) : '', approvedAt: o.approved_at, paidAt: o.paid_at, error: o.last_error || '',
+    totalMinutes: o.total_minutes, amountCents: o.amount_cents, hourlyRateCents: o.hourly_rate_cents || RATE, approvalSource: o.approval_source || 'customer', duration: teamDescription(o), card: o.card_last4 ? cardLabel(o) : '',
+    consent: o.card_last4 && o.approval_source !== 'staff' ? consentText(o) : '', approvedAt: o.approved_at, paidAt: o.paid_at, error: o.last_error || '',
     completedAt: o.completed_at || '', completionInvoiceStatus: o.completion_invoice_status || 'not_sent', completionInvoiceSentAt: o.completion_invoice_sent_at || '' };
 }
-async function prepare(booking, body) {
-  const { totalMinutes, teamMembers } = timeInput(body.hours, body.minutes, body.teamMembers);
+async function prepare(booking, body, source = 'customer') {
+  const staff = source === 'staff';
+  if (staff && booking.estimate?.payment?.provider === 'external') throw db.fail('External payments cannot be charged automatically.');
+  const { totalMinutes, teamMembers, hourlyRateCents = RATE } = staff ? staffPricing(body) : timeInput(body.hours, body.minutes, body.teamMembers);
   // Do not overlap a still-open payment from the previous checkout workflow.
   for (const legacy of booking.estimate?.additionalWork?.orders || []) {
     if (legacy.status === 'checkout_created' && legacy.checkoutSessionId) {
@@ -94,11 +108,13 @@ async function prepare(booking, body) {
   }
   const existing = body.orderId ? await db.get(body.orderId, booking.id) : null;
   if (body.orderId && !existing) throw db.fail('Additional-work request not found.', 404);
+  if (existing && (existing.approval_source || 'customer') !== source) throw db.fail('This order is managed by its original approval workflow.');
   const payment = booking.estimate?.payment || {};
   const customerId = existing?.stripe_customer_id || payment.stripeCustomerId;
   const card = await savedCard(customerId, existing?.payment_method_id || payment.paymentMethodId);
-  return db.rpc('iman_additional_work_prepare', { p_booking_id: booking.id, p_input: {
-    id: body.orderId || null, revision: body.revision || null, previous_id: body.previousId || null, total_minutes: totalMinutes, team_members: teamMembers,
+  if (staff && !card) throw db.fail('No saved payment method is available. Update the booking payment method before charging additional work.');
+  return db.rpc(staff ? 'iman_additional_work_prepare_staff' : 'iman_additional_work_prepare', { p_booking_id: booking.id, p_input: {
+    id: body.orderId || null, revision: body.revision || null, previous_id: body.previousId || null, total_minutes: totalMinutes, team_members: teamMembers, hourly_rate_cents: hourlyRateCents,
     stripe_customer_id: customerId || null, payment_method_id: null, card_brand: null, card_last4: null, ...card
   } });
 }
@@ -114,12 +130,14 @@ async function recordIntent(intent) {
   const status = ({ succeeded: 'paid', processing: 'processing', requires_action: 'requires_action', requires_payment_method: 'payment_failed', canceled: 'payment_failed', requires_confirmation: 'approved' })[intent.status];
   if (!status) throw db.fail('Payment status needs review.', 503);
   if (status === 'paid' && Number(intent.amount_received) !== order.amount_cents) throw db.fail('Received payment does not match the approved total.', 503);
-  const patch = { status, ...(status === 'paid' ? { paid_at: new Date().toISOString() } : {}), last_error: status === 'payment_failed' ? 'Your card was not charged successfully. Update your card and approve again.' : status === 'requires_action' ? 'Your bank requires verification before payment can finish.' : null };
+  const patch = { status, ...(status === 'paid' ? { paid_at: new Date().toISOString() } : {}), last_error: status === 'payment_failed' ? (order.approval_source === 'staff' ? 'Payment failed. Review the saved payment method in CRM before trying again.' : 'Your card was not charged successfully. Update your card and approve again.') : status === 'requires_action' ? 'Your bank requires verification before payment can finish.' : null };
   try { order = await db.patch(order, patch, ['approved','processing','requires_action','payment_failed']); }
   catch (error) { const current = await db.get(order.id); if (current?.status === 'paid') return current; throw error; }
   return order;
 }
 async function notify(order) {
+  // Staff confirmation is a receipt, delivered only once Stripe confirms payment.
+  if (order.approval_source === 'staff' && order.status !== 'paid') return;
   const deliver = require('./_additional-notifications');
   for (const notice of await db.notices(order.id)) {
     const claimed = await db.claim(notice);
@@ -166,7 +184,7 @@ async function payApproved(order, booking) {
     try {
       intent = await stripe(`payment_intents/${intent.id}/confirm`, {
         return_url: require('./_additional-work').additionalWorkUrl(booking, ORIGIN),
-        ...(process.env.STRIPE_PUBLISHABLE_KEY ? { use_stripe_sdk: 'true' } : {})
+        ...(order.approval_source === 'staff' ? { off_session: 'true' } : process.env.STRIPE_PUBLISHABLE_KEY ? { use_stripe_sdk: 'true' } : {})
       }, `additional-confirm-${order.id}-${order.revision}`);
     } catch (error) {
       // Reconcile the persisted intent after timeouts as well as declines; never create another charge.
@@ -181,13 +199,15 @@ async function payApproved(order, booking) {
   await notify(order);
   return paymentResult(order, intent);
 }
-async function approve(booking, order, body) {
+async function approve(booking, order, body, source = 'customer') {
+  if ((order.approval_source || 'customer') !== source) throw db.fail('This order requires approval from its original source.', 403);
+  if (source === 'staff' && booking.estimate?.payment?.provider === 'external') throw db.fail('External payments cannot be charged automatically.');
   if (body.accepted !== true || body.revision !== order.revision) throw db.fail('Please review the current amount and authorize the charge.', 400);
   if (!order.approved_at) {
     const verified = await savedCard(order.stripe_customer_id, order.payment_method_id);
     if (!verified || verified.card_brand !== order.card_brand || verified.card_last4 !== order.card_last4) throw db.fail('The card changed. Review this offer again.');
   }
-  order = await db.rpc('iman_additional_work_approve', { p_booking_id: booking.id, p_id: order.id, p_revision: order.revision, p_text: consentText(order) });
+  order = await db.rpc(source === 'staff' ? 'iman_additional_work_approve_staff' : 'iman_additional_work_approve', { p_booking_id: booking.id, p_id: order.id, p_revision: order.revision, p_text: source === 'staff' ? staffApprovalText(order) : consentText(order) });
   return payApproved(order, booking);
 }
 async function reconcile(order, send = true) {
@@ -246,10 +266,14 @@ async function handler(request, response, booking, body) {
   if (request.method === 'GET') return shared.json(response, 200, { bookingId: booking.id, customerName: booking.client_name, service: booking.service_label || booking.service, rateCents: RATE, order: customerOrder(await db.latest(booking.id)) });
   if (request.method !== 'POST') return shared.json(response, 405, { error: 'Method not allowed.' });
   if (request.headers.origin !== ORIGIN) throw db.fail('Open this offer on the IMAN website.', 403);
-  if (body.action === 'prepare') return shared.json(response, 200, { order: customerOrder(await prepare(booking, body)) });
+  if (body.action === 'prepare') {
+    if ((await db.latest(booking.id))?.approval_source === 'staff') throw db.fail('Our team manages additional work for this booking.', 403);
+    return shared.json(response, 200, { order: customerOrder(await prepare(booking, body)) });
+  }
   if (!/^[a-f0-9-]{36}$/.test(body.orderId || '')) throw db.fail('Review the additional-work offer first.', 400);
   const order = await db.get(body.orderId, booking.id);
   if (!order) throw db.fail('Additional-work request not found.', 404);
+  if (order.approval_source === 'staff' && body.action !== 'status') throw db.fail('Our team manages this additional-work order. Contact us for changes.', 403);
   let result;
   if (body.action === 'status') result = await reconcile(order);
   else if (body.revision !== order.revision) throw db.fail('This offer changed. Refresh and review it again.');
@@ -270,8 +294,34 @@ async function handlePaymentEvent(event) {
   return { orderId: order?.id, status: order?.status };
 }
 async function crmOrders(bookingId) {
-  const orders = await db.request(`${db.ORDERS}?booking_id=eq.${encodeURIComponent(bookingId)}&order=created_at.desc`);
-  return Promise.all(orders.map(async o => ({ ...customerOrder(o), timeTracking: trackingFor(o), paymentIntentId: o.payment_intent_id, confirmations: (await db.notices(o.id)).map(n => ({ revision: n.revision, channel: n.channel, status: n.status, sentAt: n.sent_at, attemptedAt: n.attempted_at, providerId: n.provider_id, error: n.error, approval: { time: teamDescription(n.snapshot), amountCents: n.snapshot.amount_cents, card: cardLabel(n.snapshot), approvedAt: n.snapshot.approved_at } })) })));
+  const orders = await db.request(`${db.ORDERS}?booking_id=eq.${encodeURIComponent(bookingId)}&order=created_at.desc,id.desc`);
+  return Promise.all(orders.map(async o => ({ ...customerOrder(o), timeTracking: trackingFor(o), paymentIntentId: o.payment_intent_id, approvalHistory: o.approval_history || [], confirmations: (await db.notices(o.id)).map(n => ({ revision: n.revision, channel: n.channel, status: n.status, sentAt: n.sent_at, attemptedAt: n.attempted_at, providerId: n.provider_id, error: n.error, approval: { time: teamDescription(n.snapshot), amountCents: n.snapshot.amount_cents, card: cardLabel(n.snapshot), approvedAt: n.snapshot.approved_at } })) })));
+}
+async function staffAction(booking, body) {
+  if (body.staffAction === 'prepare') return { order: customerOrder(await prepare(booking, body, 'staff')) };
+  if (!/^[a-f0-9-]{36}$/i.test(body.orderId || '')) throw db.fail('Review the additional work first.', 400);
+  const order = await db.get(body.orderId, booking.id);
+  if (!order) throw db.fail('Additional-work request not found.', 404);
+  if (body.staffAction === 'status') {
+    const result = await reconcile(order);
+    return { order: result.order };
+  }
+  if (body.revision !== order.revision) throw db.fail('This order changed. Refresh and review it again.');
+  if (body.staffAction === 'cancel') {
+    if (order.status !== 'draft' || order.approved_at || order.payment_intent_id) throw db.fail('Only an unapproved draft can be discarded.');
+    return { order: customerOrder(await db.patch(order, { status: 'canceled' })) };
+  }
+  if (order.approval_source !== 'staff') throw db.fail('This is a previous customer-approved order. Its payment workflow is unchanged.');
+  if (body.staffAction === 'approve') {
+    const result = await approve(booking, order, body, 'staff');
+    return { order: result.order };
+  }
+  if (body.staffAction === 'reset') {
+    if (!['payment_failed','requires_action'].includes(order.status)) throw db.fail('Check payment status before reviewing a failed charge.');
+    const reset = await changeCard(order);
+    return { order: customerOrder(reset) };
+  }
+  throw db.fail('Invalid additional-work action.', 400);
 }
 async function processPending() {
   const pending = await db.request(`${db.NOTICES}?status=eq.pending&select=order_id&limit=20`);
@@ -281,4 +331,4 @@ async function processPending() {
   }
   return { checked, errors };
 }
-module.exports = { teamDescription, trackingFor, clockOrder, completeOrder, finishCompletionInvoice, handler, timeInput, duration, money, brandName, cardLabel, consentText, prepare, approve, payApproved, reconcile, recordIntent, changeCard, setupCard, completeSetup, notify, handlePaymentEvent, crmOrders, customerOrder, stripe, processPending };
+module.exports = { staffPricing, staffApprovalText, staffAction, teamDescription, trackingFor, clockOrder, completeOrder, finishCompletionInvoice, handler, timeInput, duration, money, brandName, cardLabel, consentText, prepare, approve, payApproved, reconcile, recordIntent, changeCard, setupCard, completeSetup, notify, handlePaymentEvent, crmOrders, customerOrder, stripe, processPending };

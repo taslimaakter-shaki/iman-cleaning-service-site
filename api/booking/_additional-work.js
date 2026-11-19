@@ -193,7 +193,10 @@ async function handler(request, response) {
     const booking = await getBooking(bookingId);
     if (!booking) return json(response, 404, { error: "Booking not found." });
     const offer = booking.estimate?.additionalWork || {};
-    if (!offer.offerSentAt) return json(response, 403, { error: "This additional-work offer is not active." });
+    if (!offer.offerSentAt) {
+      const latest = await require('./_additional-store').latest(booking.id);
+      if (latest?.approval_source !== 'staff' || !latest.approved_at) return json(response, 403, { error: "This additional-work offer is not active." });
+    }
     if (booking.status !== 'Completed' || !paymentIsSettled(booking)) return json(response, 409, { error: 'The original appointment must be completed and its balance paid first.' });
     return await require('./_additional-approval').handler(request, response, booking, body);
   } catch (error) {

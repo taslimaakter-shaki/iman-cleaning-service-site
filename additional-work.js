@@ -30,7 +30,8 @@
     verification = data;
     $('consent').checked = false;
     $('edit').hidden = !!order;
-    const review = order && ['draft','setting_up'].includes(order.status);
+    const staff = order?.approvalSource === 'staff';
+    const review = order && !staff && ['draft','setting_up'].includes(order.status);
     $('review').hidden = !review;
     $('result').hidden = !order || !!review;
     if (!order) return;
@@ -48,13 +49,13 @@
     }
     const paid = order.status === 'paid';
     $('result-title').textContent = paid ? 'Additional payment received' : 'Additional work approved';
-    $('result-text').textContent = paid ? money(order.amountCents) + ' was charged successfully to your ' + order.card + '.' : (order.error || 'Your approval is recorded. Payment has not yet been confirmed.');
+    $('result-text').textContent = paid ? money(order.amountCents) + ' was charged successfully to your ' + order.card + '.' : (order.error || (staff ? 'Our team is managing this order. Payment has not yet been confirmed.' : 'Your approval is recorded. Payment has not yet been confirmed.'));
     $('result-details').textContent = order.duration + ' · ' + money(order.amountCents) + ' · ' + order.card + ' · Reference: ' + order.id;
     $('check').hidden = paid;
     $('verify').hidden = order.status !== 'requires_action' || !(data.verificationUrl || data.clientSecret);
-    $('resume').hidden = order.status !== 'approved';
-    $('retry').hidden = !['payment_failed','requires_action'].includes(order.status);
-    $('new').hidden = !['paid','canceled'].includes(order.status);
+    $('resume').hidden = staff || order.status !== 'approved';
+    $('retry').hidden = staff || !['payment_failed','requires_action'].includes(order.status);
+    $('new').hidden = staff || !['paid','canceled'].includes(order.status);
   }
   async function run(task) {
     if (busy) return;

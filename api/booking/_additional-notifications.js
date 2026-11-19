@@ -9,6 +9,18 @@ function statusCopy(status) {
 }
 function content(snapshot, status) {
   const time = teamDescription(snapshot), amount = money(snapshot.amount_cents), card = cardLabel(snapshot);
+  if (snapshot.approval_source === 'staff') {
+    const hours = Number((snapshot.total_minutes / 60).toFixed(2));
+    const charged = `You have been charged ${amount} for ${hours} work hour${hours === 1 ? '' : 's'} of additional cleaning.`;
+    const statement = status === 'paid' ? charged : 'Your additional-work payment has not been completed.';
+    const details = `${time} at ${money(snapshot.hourly_rate_cents)} per worker per hour (tax included).`;
+    return {
+      subject: `Additional-work payment receipt — Booking ${snapshot.booking_id}`,
+      sms: `IMAN Cleaning Service: ${statement} Questions? (929) 232-1930. Reply STOP to opt out.`,
+      text: `Hi ${snapshot.customer_name || 'there'},\n\n${statement}\n${details}\nPayment method: ${card}\nBooking: ${snapshot.booking_id}\nReference: ${snapshot.id}\n\nQuestions? Call (929) 232-1930.`,
+      html: `<html><body style="font-family:Arial,sans-serif;color:#263b40;line-height:1.6"><h1>Additional-work payment receipt</h1><p>Hi ${escape(snapshot.customer_name || 'there')},</p><p>${escape(statement)}</p><p>${escape(details)}</p><p>Payment method: ${escape(card)}<br>Booking: ${escape(snapshot.booking_id)}<br>Reference: ${escape(snapshot.id)}</p><p>Questions? Call (929) 232-1930.</p></body></html>`
+    };
+  }
   const statement = `Thank you for approving ${time} of additional cleaning for ${amount} and authorizing IMAN Cleaning Service LLC to charge this amount to your ${card}.`;
   const subject = `Additional work approved — Booking ${snapshot.booking_id}`;
   const text = `Hi ${snapshot.customer_name || 'there'},\n\n${statement}\n\nAdditional labor approved: ${time}\nAmount authorized: ${amount}\nPayment method: ${card}\nBooking reference: ${snapshot.booking_id}\nApproval reference: ${snapshot.id}\n\n${statusCopy(status)}\n\nYour original booking payment is unchanged.\nQuestions? Call (929) 232-1930.\n\nThank you,\nIMAN Cleaning Service LLC`;

@@ -51,6 +51,7 @@ function buildAdditionalWorkInvoicePdf({booking,order}) {
 
     sectionTitle('Additional Work Details');
     detailRow('Approved additional labor',teamDescription(order));
+    detailRow('Hourly rate per worker',`${money(order.hourly_rate_cents || 8000)} (tax included)`);
     infoGrid([
       ['Actual on-site time',duration(worked.minutes)],
       ['Actual total labor time',duration(worked.laborMinutes)]

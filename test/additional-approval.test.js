@@ -188,6 +188,74 @@ const clone = o => JSON.parse(JSON.stringify(o));
   assert.equal((await one("select has_table_privilege('anon','iman_additional_work_orders','select') as ok")).ok,false);
   assert.equal((await one("select has_function_privilege('authenticated','iman_additional_work_approve(text,uuid,integer,text)','execute') as ok")).ok,false);
   assert.equal((await one("select relrowsecurity as ok from pg_class where relname='iman_additional_work_orders'")).ok,true);
+  // Upgrade a populated ledger: historical totals and approvals must survive.
+  const legacyRows = (await pg.query('select id,amount_cents,approval_text from iman_additional_work_orders order by id')).rows;
+  await pg.exec(fs.readFileSync(path.join(root,'supabase/migrations/20261119000000_staff_additional_work.sql'),'utf8'));
+  assert.deepEqual((await pg.query('select id,amount_cents,approval_text from iman_additional_work_orders order by id')).rows,legacyRows);
+  for (const invalid of [{hours:0},{hours:-1},{hours:'abc'},{hours:0.001},{teamMembers:0},{teamMembers:1.5},{teamMembers:null},{hourlyRate:0},{hourlyRate:-1},{hourlyRate:'8.123'},{hourlyRate:'NaN'},{hourlyRate:1000000}]) {
+    assert.throws(() => api.staffPricing({hours:1.5,teamMembers:2,hourlyRate:'75.50',...invalid}));
+  }
+  const priced = api.staffPricing({hours:1.5,teamMembers:2,hourlyRate:'75.50'});
+  assert.equal(priced.totalMinutes,180);assert.equal(priced.amountCents,22650);
+  const staffBooking = await booking('STAFF');
+  const staffPrepare = (b,extra={}) => api.staffAction(b,{staffAction:'prepare',teamMembers:2,hours:1.5,hourlyRate:'75.50',...extra});
+  let staff = (await staffPrepare(staffBooking)).order;
+  assert.equal(staff.amountCents,22650);assert.equal(staff.approvalSource,'staff');assert.equal(staff.consent,'');
+  assert.equal(staff.hourlyRateCents,7550);
+  const intentCount = intents.size, noticesBefore = sent.length;
+  const oldStaff = {...staff};
+  staff = (await staffPrepare(staffBooking,{orderId:staff.id,revision:staff.revision,hourlyRate:'90'})).order;
+  assert.equal(staff.amountCents,27000);
+  await assert.rejects(api.staffAction(staffBooking,{staffAction:'approve',orderId:staff.id,revision:oldStaff.revision,accepted:true}),/changed/);
+  await assert.rejects(api.staffAction(staffBooking,{staffAction:'approve',orderId:staff.id,revision:staff.revision,accepted:false}),/authorize/);
+  await assert.rejects(api.approve(staffBooking,await db.get(staff.id),{revision:staff.revision,accepted:true}),/original source/);
+  await assert.rejects(db.rpc('iman_additional_work_approve',{p_booking_id:staffBooking.id,p_id:staff.id,p_revision:staff.revision,p_text:'forged'}),/original source/);
+  await assert.rejects(api.handler({method:'POST',headers:{origin:'https://www.imancleaningservice.com'}},response,staffBooking,{action:'prepare',hours:2,minutes:0,orderId:staff.id,revision:staff.revision}),/team manages/);
+  assert.equal(intents.size,intentCount,'Drafts and rejected approvals never charge');
+  mode='succeeded';
+  const staffApprove = () => api.staffAction(staffBooking,{staffAction:'approve',orderId:staff.id,revision:staff.revision,accepted:true});
+  const staffPaid = await Promise.all([staffApprove(),staffApprove()]);
+  assert(staffPaid.every(x => x.order.status==='paid'));assert.equal(intents.size,intentCount+1);
+  assert.equal(sent.length,noticesBefore+2,'One paid email and one text');
+  const paidStaffRow = await db.get(staff.id);
+  assert.equal(paidStaffRow.approval_history.length,1);assert.match(paidStaffRow.approval_text,/Approved by CRM staff/);assert(!paidStaffRow.approval_text.includes('my Visa'));
+  assert.equal(calls.filter(c=>c.route===`payment_intents/${paidStaffRow.payment_intent_id}/confirm`).at(-1).p.off_session,'true');
+  await staffApprove();await api.reconcile(await db.get(staff.id));assert.equal(sent.length,noticesBefore+2);
+  await assert.rejects(staffPrepare(staffBooking,{orderId:staff.id,revision:staff.revision}),/previous/);
+  await assert.rejects(api.staffAction(staffBooking,{staffAction:'cancel',orderId:staff.id,revision:staff.revision}),/unapproved/);
+  await assert.rejects(api.staffAction(await booking('OTHERSTAFF'),{staffAction:'status',orderId:staff.id}),/not found/);
+  const external = await booking('EXTERNALSTAFF',{payment:{status:'paid',provider:'external',stripeCustomerId:'cus_test',paymentMethodId:'pm_card'}});
+  await assert.rejects(staffPrepare(external),/External payments/);
+  await assert.rejects(staffPrepare(await booking('NOCARDSTAFF',{payment:{status:'paid'}})),/No saved payment/);
+  // Decline/processing/authentication send no success receipt; later success queues exactly one.
+  for (const state of ['requires_payment_method','processing','requires_action']) {
+    mode=state;const b=await booking('STAFF-'+state);let o=(await staffPrepare(b)).order;
+    const beforeSent=sent.length;
+    const result=await api.staffAction(b,{staffAction:'approve',orderId:o.id,revision:o.revision,accepted:true});
+    assert.notEqual(result.order.status,'paid');assert.equal(sent.length,beforeSent);assert.equal((await db.notices(o.id)).length,0);
+    const row=await db.get(o.id), intent=intents.get(row.payment_intent_id);
+    if(state==='requires_payment_method') {
+      const reset=await api.staffAction(b,{staffAction:'reset',orderId:o.id,revision:o.revision});
+      assert.equal((await db.get(o.id)).approval_history.length,1,'Failed approval stays in audit history');assert.equal(reset.order.status,'draft');assert.equal(intents.get(row.payment_intent_id).status,'canceled');
+      o=(await staffPrepare(b,{orderId:o.id,revision:reset.order.revision})).order;
+      mode='succeeded';await api.staffAction(b,{staffAction:'approve',orderId:o.id,revision:o.revision,accepted:true});
+    } else { intent.status='succeeded';intent.amount_received=intent.amount;await api.reconcile(row); }
+    assert.equal(sent.length,beforeSent+2);
+  }
+  // Staff drafts can be discarded without a charge, and legacy drafts cannot change source.
+  const discardBooking=await booking('STAFF-DISCARD');let discarded=(await staffPrepare(discardBooking)).order;
+  await api.staffAction(discardBooking,{staffAction:'cancel',orderId:discarded.id,revision:discarded.revision});
+  await staffPrepare(discardBooking,{previousId:discarded.id});
+  const legacyBooking=await booking('LEGACY-DRAFT');const legacy=await prepare(legacyBooking);
+  await assert.rejects(staffPrepare(legacyBooking,{orderId:legacy.id,revision:legacy.revision}),/original approval/);
+  for (const signature of ['iman_additional_work_prepare_staff(text,jsonb)','iman_additional_work_approve_staff(text,uuid,integer,text)','iman_additional_work_prepare_priced(text,jsonb,text)'])
+    assert.equal((await one("select has_function_privilege('authenticated',$1,'execute') as ok",[signature])).ok,false);
+  const {content}=require('../api/booking/_additional-notifications');
+  const message=content(paidStaffRow,'paid');
+  assert.match(message.sms,/You have been charged \$270\.00 for 3 work hours/);
+  for (const text of [message.sms,message.text,message.html]) assert(!text.includes('Thank you for approving'));
+  assert.match(content({...paidStaffRow,total_minutes:60,amount_cents:9000},'paid').sms,/for 1 work hour of/);
+  assert(!content(paidStaffRow,'payment_failed').sms.includes('You have been charged'));
   await pg.close();
   console.log('Additional approval tests passed: minute pricing, PostgreSQL locks and outbox, concurrent approvals, repeat clicks, decline, card setup, 3DS, stale events, timeout recovery, privacy and original-payment isolation. All payments/messages simulated.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

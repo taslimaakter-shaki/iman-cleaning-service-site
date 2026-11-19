@@ -66,7 +66,7 @@ function allowedBookingStatuses(booking) {
 function completionReviewChoice(body, status) {
   const sendAdditionalWork = status === "Completed" && body.sendAdditionalWork === true;
   const sendReviewRequest = status === "Completed" && body.sendReviewRequest === true;
-  if (sendAdditionalWork && sendReviewRequest) {
+  if ((sendAdditionalWork || body.planAdditionalWork === true) && sendReviewRequest) {
     throw Object.assign(new Error("Choose either additional work or a review request for this completion, not both."), { statusCode: 400 });
   }
   return { sendAdditionalWork, sendReviewRequest };
@@ -713,6 +713,11 @@ async function updateStatus(body, request, response) {
     }
 
     await updateBooking(id, { status });
+    if (body.planAdditionalWork === true) {
+      const current = await getBooking(id) || booking;
+      await updateBookingEstimate(id, { ...current.estimate, additionalWork: { ...current.estimate?.additionalWork, staffPlanned: true } });
+      additionalWork = { status: 'ready_for_staff' };
+    }
     const refreshed = await getBooking(id) || { ...booking, status };
     if (refreshed.estimate?.payment?.provider === "external" && Number(refreshed.estimate.payment.remainingCents) > 0) {
       try { completionReceipt = {status:"balance_due",delivery:await require("./_external-payment").notifyBalanceDue(id)}; }
@@ -726,7 +731,7 @@ async function updateStatus(body, request, response) {
     }
     const bookingAfterReceipt = await getBooking(id) || refreshed;
     const priorOffer = bookingAfterReceipt.estimate?.additionalWork || {};
-    const hasAdditionalWorkFlow = Boolean(priorOffer.offerRequested || priorOffer.offerSentAt || priorOffer.lastOfferSentAt || priorOffer.pendingUntilBalancePaid || priorOffer.orders?.length);
+    const hasAdditionalWorkFlow = Boolean(priorOffer.staffPlanned || priorOffer.offerRequested || priorOffer.offerSentAt || priorOffer.lastOfferSentAt || priorOffer.pendingUntilBalancePaid || priorOffer.orders?.length);
     const shouldSendOffer = bookingAfterReceipt.estimate?.payment?.provider !== "external" && Boolean(sendAdditionalWork || priorOffer.pendingUntilBalancePaid);
     if (shouldSendOffer) {
       try {
@@ -1008,6 +1013,18 @@ async function handler(request, response) {
         const booking = id ? await getBooking(id) : null;
         if (!booking) return json(response, 404, { error: 'Booking not found.' });
         const additional = require('../booking/_additional-approval');
+        if (body.staffAction) {
+          const result = await additional.staffAction(booking, body);
+          if (['prepare','approve'].includes(body.staffAction)) {
+            try {
+              const current = await getBooking(id) || booking;
+              await updateBookingEstimate(id, { ...current.estimate, additionalWork: { ...current.estimate?.additionalWork, staffPlanned: true } });
+              await cancelPendingReviewRequest({ booking: await getBooking(id) || current });
+            }
+            catch { result.reviewWarning = 'The pending review request could not be canceled. Check its status.'; }
+          }
+          return json(response, 200, result);
+        }
         if (body.completionAction === 'complete') {
           let completed = await additional.completeOrder(id, body.orderId);
           let invoice = { status: completed.completion_invoice_status || 'not_sent' };
@@ -1052,8 +1069,12 @@ async function handler(request, response) {
       }
       if (request.method !== 'GET') return json(response, 405, { error: 'Method not allowed.' });
       const id = String(request.query?.bookingId || '').trim();
-      if (!id || !await getBooking(id)) return json(response, 404, { error: 'Booking not found.' });
-      return json(response, 200, { orders: await require('../booking/_additional-approval').crmOrders(id) });
+      const booking = id ? await getBooking(id) : null;
+      if (!booking) return json(response, 404, { error: 'Booking not found.' });
+      const orders = await require('../booking/_additional-approval').crmOrders(id);
+      const verificationLink = orders[0]?.approvalSource === 'staff' && orders[0]?.status === 'requires_action'
+        ? require('../booking/_additional-work').additionalWorkUrl(booking, 'https://www.imancleaningservice.com') : '';
+      return json(response, 200, { orders, verificationLink });
     }
 
     if (action === "voice-token") {

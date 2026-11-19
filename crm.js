@@ -2069,7 +2069,7 @@
       ? `Sent ${clockTime(offerSentAt)}${additionalWork.offerSendCount > 1 ? ` · ${additionalWork.offerSendCount} times` : ""}`
       : additionalWork.pendingUntilBalancePaid ? "Waiting for successful balance payment" : "Not sent";
     const additionalOrders = Array.isArray(additionalWork.orders) ? additionalWork.orders : [];
-    const hasAdditionalWorkFlow = Boolean(additionalOrders.length || offerSentAt || additionalWork.offerRequested || additionalWork.pendingUntilBalancePaid);
+    const hasAdditionalWorkFlow = Boolean(additionalWork.staffPlanned || additionalOrders.length || offerSentAt || additionalWork.offerRequested || additionalWork.pendingUntilBalancePaid);
     const assignment = cleanerAssignmentFor(booking);
     const qualityPhotos = qualityPhotosFor(booking);
     const qualityTotal = qualityPhotos.before.length + qualityPhotos.after.length;
@@ -2196,7 +2196,7 @@
         <h3>Update booking</h3>
         ${booking.allowedStatuses?.length ? `<form class="crm-status-form" data-status-form data-additional-work-active="${hasAdditionalWorkFlow ? "true" : "false"}">
           <label>Status<select name="status">${booking.allowedStatuses.map((status) => `<option${status === booking.status ? " selected" : ""}>${escapeHtml(status)}</option>`).join("")}</select></label>
-          <label class="crm-offer-option" data-completion-offer${booking.allowedStatuses[0] === "Completed" ? "" : " hidden"}><input type="checkbox" name="sendAdditionalWork"><span><strong>Send customer an additional-work order link</strong><small>Email and text after the remaining balance is collected.</small></span></label>
+          <label class="crm-offer-option" data-completion-offer${booking.allowedStatuses[0] === "Completed" ? "" : " hidden"}><input type="checkbox" name="sendAdditionalWork"><span><strong>Add additional work?</strong><small>Enter workers, time and rate below after completing this booking. Request a review after the additional work is finished.</small></span></label>
           <label class="crm-offer-option" data-completion-review${booking.allowedStatuses[0] === "Completed" && !hasAdditionalWorkFlow ? "" : " hidden"}><input type="checkbox" name="sendReviewRequest"${booking.allowedStatuses[0] === "Completed" && !hasAdditionalWorkFlow ? "" : " disabled"}><span><strong>Send review request 24 hours after completion</strong><small>Email and text. Leave unchecked to send nothing.</small></span></label>
           <fieldset class="crm-cancellation-options" data-cancellation-options${booking.allowedStatuses[0] === "Cancelled" ? "" : " hidden disabled"}>
             <legend>Who canceled this booking?</legend>
@@ -2207,9 +2207,9 @@
         </form>` : "<p>No status changes are available for this booking.</p>"}
         <p class="crm-action-status" data-action-status role="status"></p>
       </section>
-      <section class="crm-detail-section crm-additional-work-section">
-        <div class="crm-section-heading"><div><h3>Additional-work offer</h3><p>${escapeHtml(offerStatus)}</p></div>${booking.status === "Completed" && (offerSentAt || additionalWork.offerRequested) ? '<button class="crm-row-button" type="button" data-resend-additional-work>Resend link</button>' : ""}</div>
-        <p class="crm-additional-copy">The customer chooses team members and time per person at $80 per team member per hour, reviews the amount and authorizes a saved-card charge. Each approval, payment and email/text confirmation remains connected to this booking.</p>
+      <section class="crm-detail-section crm-additional-work-section"${booking.status === "Completed" || hasAdditionalWorkFlow ? "" : " hidden"}>
+        <div class="crm-section-heading"><h3>Additional work</h3></div>
+        <p class="crm-additional-copy">Enter workers, hours per worker and an hourly rate. Review the total, then approve and charge the saved payment method. The customer receives a receipt and text after payment succeeds.</p>
         ${orderMarkup}
         <div data-additional-approvals data-booking-id="${escapeHtml(booking.id)}">Loading additional-work history…</div>
         <p class="crm-action-status" data-additional-work-status role="status"></p>
@@ -2278,6 +2278,60 @@
     finally { button.disabled = false; }
   }
 
+  function additionalStaffForm(booking, orders) {
+    const payment = booking.estimate?.payment || {};
+    if (booking.status !== 'Completed' || !(['paid','captured','fully_paid'].includes(payment.status) || payment.remaining?.status === 'captured')) return '<p>Complete and settle the original booking before adding additional work.</p>';
+    if (payment.provider === 'external') return '<p>This booking uses external payments. Additional work cannot be charged automatically.</p>';
+    const latest = orders[0];
+    const draft = latest?.status === 'draft' && latest.approvalSource === 'staff' ? latest : null;
+    if (latest && !['paid','canceled'].includes(latest.status) && !draft) return '';
+    return `<form class="crm-additional-form" data-additional-staff-form data-order-id="${escapeHtml(draft?.id || '')}" data-revision="${draft?.revision || ''}" data-previous-id="${escapeHtml(latest?.id || '')}">
+      <div class="crm-additional-fields">
+        <label>Number of workers<input name="teamMembers" type="number" min="1" step="1" required value="${draft?.teamMembers || 1}"></label>
+        <label>Hours per worker<input name="hours" type="number" min="0.0166666667" step="any" required value="${draft ? draft.hours + draft.minutes / 60 : ''}" placeholder="e.g. 1.5"></label>
+        <label>Hourly rate per worker ($)<input name="hourlyRate" type="number" min="0.01" step="0.01" required value="${draft ? (draft.hourlyRateCents / 100).toFixed(2) : ''}" placeholder="e.g. 80.00"><small>Tax included</small></label>
+      </div>
+      <p data-additional-total aria-live="polite">${draft ? money(draft.amountCents) + ' total' : 'Workers × hours per worker × hourly rate'}</p>
+      <button class="crm-row-button" type="submit">Review amount & payment method</button>
+    </form>`;
+  }
+
+  function additionalStaffControls(o) {
+    const attrs = `data-order-id="${escapeHtml(o.id)}" data-revision="${o.revision}"`;
+    const button = (action, label) => `<button class="crm-row-button" type="button" data-additional-staff-action="${action}" ${attrs}>${label}</button>`;
+    if (o.status === 'draft') {
+      if (o.approvalSource !== 'staff') return `<p>This is an earlier customer order. Discard its unapproved draft to create a staff-approved order.</p>${button('cancel','Discard unapproved draft')}`;
+      const hours = Number((o.totalMinutes / 60).toFixed(2));
+      return `<div class="crm-additional-review" data-additional-charge-review><strong>Review before charging</strong><p>${o.teamMembers} worker${o.teamMembers === 1 ? '' : 's'} × ${o.hours + o.minutes / 60} hours each × ${money(o.hourlyRateCents)} = <strong>${money(o.amountCents)}</strong></p><p>Payment method: ${escapeHtml(o.card || 'No saved payment method')}</p><p>Text after successful payment: “You have been charged ${money(o.amountCents)} for ${hours} work hour${hours === 1 ? '' : 's'} of additional cleaning.”</p>${o.card ? button('approve', 'Approve & charge ' + money(o.amountCents)) : '<p>Review the amount to refresh the saved payment method.</p>'}</div>${button('cancel','Discard draft')}`;
+    }
+    if (['paid','canceled'].includes(o.status)) return '';
+    return button('status','Check payment status') + (o.approvalSource === 'staff' ?
+      (o.status === 'approved' ? button('approve','Retry approved charge of ' + money(o.amountCents)) :
+        ['payment_failed','requires_action'].includes(o.status) ? button('reset','Cancel failed attempt & review again') : '') : '');
+  }
+
+  async function saveAdditionalDraft(form) {
+    const booking = state.bookings.find(item => item.id === state.selectedId);
+    if (!booking || form.closest('[data-additional-approvals]').dataset.busy) return;
+    await additionalStaffRequest(booking, { staffAction:'prepare', teamMembers:Number(form.elements.teamMembers.value), hours:form.elements.hours.value, hourlyRate:form.elements.hourlyRate.value,
+      orderId:form.dataset.orderId || undefined, revision:Number(form.dataset.revision) || undefined, previousId:form.dataset.previousId || undefined });
+  }
+
+  async function additionalStaffRequest(booking, body) {
+    const target = $('[data-additional-approvals]');
+    if (!target || target.dataset.busy) return;
+    const status = $('[data-additional-work-status]');
+    target.dataset.busy = 'true';
+    target.querySelectorAll('button,input').forEach(el => { el.disabled = true; });
+    status.textContent = body.staffAction === 'approve' ? 'Recording staff approval and checking payment…' : 'Saving…';
+    try {
+      const data = await api('/api/crm/additional-work', { method:'POST', body:JSON.stringify({bookingId:booking.id,...body,accepted:body.staffAction === 'approve'}) });
+      status.textContent = data.order.status === 'paid' ? 'Payment succeeded. Check the receipt and text delivery statuses below.' : data.order.status === 'draft' ? 'Review the amount and payment method before charging.' : `Payment/order status: ${data.order.status.replace(/_/g,' ')}. ${data.order.error || ''}`;
+      if (data.reviewWarning) status.textContent += ' ' + data.reviewWarning;
+    } catch (error) { status.textContent = error.message + ' Check the current order status before trying again.'; }
+    finally { delete target.dataset.busy; await loadAdditionalApprovals(booking); }
+  }
+
   async function loadAdditionalApprovals(booking) {
     const target = $('[data-additional-approvals]');
     if (!target || target.dataset.bookingId !== booking.id) return;
@@ -2289,7 +2343,7 @@
         form.dataset.additionalWorkActive = "true";
         syncCompletionReview(form);
       }
-      target.innerHTML = (data.orders || []).map(o => `<div class="crm-detail-section"><h4>${escapeHtml(o.duration)} · ${money(o.amountCents)}</h4><p>${escapeHtml(o.card || 'Card not selected')} · ${escapeHtml(o.status.replace(/_/g, ' '))}</p><p>Approval: ${o.approvedAt ? escapeHtml(clockTime(o.approvedAt)) : 'Not yet approved'}<br>Reference: ${escapeHtml(o.id)}</p>${o.error ? `<p>${escapeHtml(o.error)}</p>` : ''}${additionalClockMarkup(o)}${(o.confirmations || []).map(n => `<p><strong>${n.channel === 'sms' ? 'Text' : 'Email'} confirmation · approval ${escapeHtml(String(n.revision))}</strong>: ${escapeHtml(n.status)}${n.sentAt ? ' · ' + escapeHtml(clockTime(n.sentAt)) : ''}<br>${escapeHtml(n.approval.time)} · ${money(n.approval.amountCents)} · ${escapeHtml(n.approval.card)}${n.error ? '<br>' + escapeHtml(n.error) : ''}</p>`).join('')}</div>`).join('') || '<p>No additional-work approvals yet.</p>';
+      target.innerHTML = additionalStaffForm(booking, data.orders || []) + (data.verificationLink ? `<p>The bank requires customer verification. Share this secure link to finish the existing payment.</p><button type="button" class="crm-row-button" data-copy-additional-verification="${escapeHtml(data.verificationLink)}">Copy bank verification link</button>` : '') + ((data.orders || []).map(o => o.status === 'draft' ? `<div class="crm-detail-section">${additionalStaffControls(o)}</div>` : `<div class="crm-detail-section"><h4>${escapeHtml(o.duration)} · ${money(o.amountCents)}</h4><p>${escapeHtml(o.card || 'Card not selected')} · ${escapeHtml(o.status.replace(/_/g, ' '))}</p><p>${o.approvalSource === 'staff' ? 'Staff approval' : 'Customer approval'}: ${o.approvedAt ? escapeHtml(clockTime(o.approvedAt)) : 'Not yet approved'}<br>Reference: ${escapeHtml(o.id)}</p><p>Rate: ${money(o.hourlyRateCents || 8000)} per worker per hour (tax included)</p>${o.error ? `<p>${escapeHtml(o.error)}</p>` : ''}${additionalStaffControls(o)}${additionalClockMarkup(o)}${(o.approvalHistory || []).filter(a => a.revision !== o.revision).map(a => `<p>Previous ${escapeHtml(a.source)} approval · ${escapeHtml(clockTime(a.approvedAt))}<br>${escapeHtml(a.text)}</p>`).join('')}${(o.confirmations || []).map(n => `<p><strong>${n.channel === 'sms' ? 'Text' : 'Email'} confirmation · approval ${escapeHtml(String(n.revision))}</strong>: ${escapeHtml(n.status)}${n.sentAt ? ' · ' + escapeHtml(clockTime(n.sentAt)) : ''}<br>${escapeHtml(n.approval.time)} · ${money(n.approval.amountCents)} · ${escapeHtml(n.approval.card)}${n.error ? '<br>' + escapeHtml(n.error) : ''}</p>`).join('')}</div>`).join('') || '<p>No additional-work orders yet.</p>');
     } catch {
       if (target.isConnected) target.textContent = 'Additional-work history could not load. Reopen this booking to try again.';
     }
@@ -2314,7 +2368,7 @@
       : "";
     if (status === "Completed") {
       const payment = paymentFor(booking);
-      const offerCopy = sendAdditionalWork ? " After successful payment, the additional-work link will be sent by email and text." : " No additional-work link will be sent.";
+      const offerCopy = sendAdditionalWork ? " Additional work will be entered and approved separately in CRM." : "";
       const paymentCopy = booking.estimate?.payment?.provider === "external" ? " No card deposit or balance will be charged. Record any remaining manual payment separately." : ` This will attempt to charge the remaining ${money(payment.remainingCents)} to the customer's saved payment method.`;
       const reviewCopy = sendReviewRequest ? " A review email and text will be scheduled for 24 hours later." : " No review request will be scheduled.";
       const approved = window.confirm(`Confirm the cleaning is finished?${paymentCopy}${offerCopy}${reviewCopy}`);
@@ -2350,7 +2404,7 @@
     try {
       const data = await api("/api/crm/bookings", {
         method: "PATCH",
-        body: JSON.stringify({ id: booking.id, status, expectedStatus: booking.status, sendAdditionalWork, sendReviewRequest, cancellationSource })
+        body: JSON.stringify({ id: booking.id, status, expectedStatus: booking.status, planAdditionalWork: sendAdditionalWork, sendReviewRequest, cancellationSource })
       });
       booking.status = status;
       const paymentResult = data.payment || {};
@@ -2404,7 +2458,12 @@
         const savedMessage = actionStatus.textContent;
         const savedClass = actionStatus.className;
         $("[data-booking-detail]").innerHTML = detailMarkup(refreshed);
-        loadAdditionalApprovals(refreshed);
+        await loadAdditionalApprovals(refreshed);
+        if (status === 'Completed' && sendAdditionalWork) {
+          const additionalForm = $('[data-additional-staff-form]', dialog);
+          additionalForm?.scrollIntoView({ behavior:'smooth', block:'start' });
+          additionalForm?.elements.teamMembers.focus({preventScroll:true});
+        }
         const refreshedStatus = $("[data-action-status]", dialog);
         refreshedStatus.textContent = savedMessage;
         refreshedStatus.className = savedClass;
@@ -2565,7 +2624,12 @@
       const refreshed = state.bookings.find((item) => item.id === booking.id);
       if (refreshed) {
         $("[data-booking-detail]").innerHTML = detailMarkup(refreshed);
-        loadAdditionalApprovals(refreshed);
+        await loadAdditionalApprovals(refreshed);
+        if (status === 'Completed' && sendAdditionalWork) {
+          const additionalForm = $('[data-additional-staff-form]', dialog);
+          additionalForm?.scrollIntoView({ behavior:'smooth', block:'start' });
+          additionalForm?.elements.teamMembers.focus({preventScroll:true});
+        }
         const refreshedStatus = $("[data-additional-work-status]", dialog);
         refreshedStatus.className = "crm-action-status is-success";
         refreshedStatus.textContent = "Additional-work link sent again to the customer.";
@@ -2600,7 +2664,12 @@
       const refreshed = state.bookings.find((item) => item.id === booking.id);
       if (refreshed) {
         $("[data-booking-detail]").innerHTML = detailMarkup(refreshed);
-        loadAdditionalApprovals(refreshed);
+        await loadAdditionalApprovals(refreshed);
+        if (status === 'Completed' && sendAdditionalWork) {
+          const additionalForm = $('[data-additional-staff-form]', dialog);
+          additionalForm?.scrollIntoView({ behavior:'smooth', block:'start' });
+          additionalForm?.elements.teamMembers.focus({preventScroll:true});
+        }
         const refreshedStatus = $("[data-clock-status]", dialog);
         const textSent = data.customerNotification?.status === "sent";
         refreshedStatus.className = `crm-action-status ${textSent ? "is-success" : "is-error"}`;
@@ -2636,7 +2705,12 @@
       const refreshed = state.bookings.find((item) => item.id === booking.id);
       if (refreshed) {
         $("[data-booking-detail]").innerHTML = detailMarkup(refreshed);
-        loadAdditionalApprovals(refreshed);
+        await loadAdditionalApprovals(refreshed);
+        if (status === 'Completed' && sendAdditionalWork) {
+          const additionalForm = $('[data-additional-staff-form]', dialog);
+          additionalForm?.scrollIntoView({ behavior:'smooth', block:'start' });
+          additionalForm?.elements.teamMembers.focus({preventScroll:true});
+        }
         const refreshedStatus = $("[data-assignment-status]", dialog);
         const notificationStatus = data.customerNotification?.status;
         refreshedStatus.className = `crm-action-status ${notificationStatus === "failed" ? "is-error" : "is-success"}`;
@@ -2695,7 +2769,12 @@
       const refreshed = state.bookings.find((item) => item.id === booking.id);
       if (refreshed) {
         $(`[data-booking-detail]`).innerHTML = detailMarkup(refreshed);
-        loadAdditionalApprovals(refreshed);
+        await loadAdditionalApprovals(refreshed);
+        if (status === 'Completed' && sendAdditionalWork) {
+          const additionalForm = $('[data-additional-staff-form]', dialog);
+          additionalForm?.scrollIntoView({ behavior:'smooth', block:'start' });
+          additionalForm?.elements.teamMembers.focus({preventScroll:true});
+        }
         const refreshedStatus = $("[data-quality-status]", dialog);
         refreshedStatus.className = "crm-action-status is-success";
         refreshedStatus.textContent = `${files.length} ${stage} picture${files.length === 1 ? "" : "s"} uploaded successfully.`;
@@ -3079,6 +3158,17 @@
         .then(() => toast("Link copied."))
         .catch(() => toast("The link could not be copied.", "error"));
     }
+    const verificationLink = event.target.closest('[data-copy-additional-verification]');
+    if (verificationLink) {
+      navigator.clipboard.writeText(verificationLink.dataset.copyAdditionalVerification).then(() => toast('Bank verification link copied.')).catch(() => toast('The link could not be copied.', 'error'));
+      return;
+    }
+    const staffAction = event.target.closest('[data-additional-staff-action]');
+    if (staffAction) {
+      const booking = state.bookings.find(item => item.id === state.selectedId);
+      if (booking) additionalStaffRequest(booking, {staffAction:staffAction.dataset.additionalStaffAction,orderId:staffAction.dataset.orderId,revision:Number(staffAction.dataset.revision)});
+      return;
+    }
     const additionalClock = event.target.closest('[data-additional-clock]');
     if (additionalClock) {
       const booking = state.bookings.find(item => item.id === state.selectedId);
@@ -3169,6 +3259,14 @@
   });
 
   document.addEventListener("input", event => {
+    const additionalForm = event.target.closest('[data-additional-staff-form]');
+    if (additionalForm) {
+      additionalForm.closest('[data-additional-approvals]').querySelectorAll('[data-additional-charge-review]').forEach(el => { el.hidden = true; });
+      const workers = Number(additionalForm.elements.teamMembers.value), hours = Number(additionalForm.elements.hours.value), rate = Number(additionalForm.elements.hourlyRate.value);
+      const total = Math.round(workers * hours * rate * 100);
+      $('[data-additional-total]',additionalForm).textContent = Number.isSafeInteger(total) && total > 0 ? money(total) + ' total · Review to confirm' : 'Workers × hours per worker × hourly rate';
+    }
+
     const discountForm = event.target.closest('[data-quote-discount-form]');
     if (discountForm) updateDiscountPreview(discountForm);
     const form = event.target.closest("[data-custom-payment-form]");
@@ -3180,6 +3278,9 @@
     if(button) previewExternalPayment(button.closest('form'));
   });
   document.addEventListener("submit", (event) => {
+    const additionalForm = event.target.closest('[data-additional-staff-form]');
+    if (additionalForm) { event.preventDefault(); saveAdditionalDraft(additionalForm); return; }
+
     const walkthroughEditor = event.target.closest('[data-walkthrough-edit-form]');
     if (walkthroughEditor) { event.preventDefault(); saveWalkthroughEdit(walkthroughEditor); return; }
     const externalForm=event.target.closest('[data-external-payment-form]');
