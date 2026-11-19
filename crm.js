@@ -2196,7 +2196,7 @@
         <h3>Update booking</h3>
         ${booking.allowedStatuses?.length ? `<form class="crm-status-form" data-status-form data-additional-work-active="${hasAdditionalWorkFlow ? "true" : "false"}">
           <label>Status<select name="status">${booking.allowedStatuses.map((status) => `<option${status === booking.status ? " selected" : ""}>${escapeHtml(status)}</option>`).join("")}</select></label>
-          <label class="crm-offer-option" data-completion-offer${booking.allowedStatuses[0] === "Completed" ? "" : " hidden"}><input type="checkbox" name="sendAdditionalWork"><span><strong>Add additional work?</strong><small>Enter workers, time and rate below after completing this booking. Request a review after the additional work is finished.</small></span></label>
+          <label class="crm-offer-option" data-completion-offer${booking.allowedStatuses[0] === "Completed" ? "" : " hidden"}><input type="checkbox" name="sendAdditionalWork"><span><strong>Add additional work?</strong><small>The final invoice will wait for additional work. Enter workers, time and rate below; a successful charge sends one combined invoice. Request a review after the additional work is finished.</small></span></label>
           <label class="crm-offer-option" data-completion-review${booking.allowedStatuses[0] === "Completed" && !hasAdditionalWorkFlow ? "" : " hidden"}><input type="checkbox" name="sendReviewRequest"${booking.allowedStatuses[0] === "Completed" && !hasAdditionalWorkFlow ? "" : " disabled"}><span><strong>Send review request 24 hours after completion</strong><small>Email and text. Leave unchecked to send nothing.</small></span></label>
           <fieldset class="crm-cancellation-options" data-cancellation-options${booking.allowedStatuses[0] === "Cancelled" ? "" : " hidden disabled"}>
             <legend>Who canceled this booking?</legend>
@@ -2227,7 +2227,9 @@
         ? ''
         : `<button type="button" class="crm-row-button" data-additional-clock="${t.active ? 'clock_out' : 'clock_in'}" data-order-id="${escapeHtml(order.id)}">${t.active ? 'Clock out additional work' : 'Clock in additional work'}</button>`;
     const completionControl = order.status === "paid" && !t.active && hasClosedEntry
-      ? order.completionInvoiceStatus === 'sent'
+      ? order.approvalSource === 'staff' && order.completedAt
+        ? '<p class="crm-action-status is-success">Additional work completed. The combined invoice is handled with the payment confirmation.</p>'
+        : order.completionInvoiceStatus === 'sent'
         ? `<p class="crm-action-status is-success">Additional work completed · Invoice sent ${escapeHtml(clockTime(order.completionInvoiceSentAt))}</p>`
         : order.completionInvoiceStatus === 'sending'
           ? '<p class="crm-action-status">Additional work completion is processing…</p>'
@@ -2235,7 +2237,7 @@
             ? `<button type="button" class="crm-primary" data-additional-complete data-order-id="${escapeHtml(order.id)}">Retry additional-work invoice</button>`
             : `<div class="crm-additional-completion-controls"><label class="crm-offer-option"><input type="checkbox" data-additional-review><span><strong>Send review request 24 hours after completion</strong><small>Email and text. Leave unchecked to send nothing.</small></span></label><button type="button" class="crm-primary" data-additional-complete data-order-id="${escapeHtml(order.id)}">Mark additional work completed</button></div>`
       : '';
-    return `<div class="crm-detail-section"><h4>Additional-work timer</h4><p>Approved per team member: ${escapeHtml(durationLabel(t.approvedMinutes))}. Team members: ${escapeHtml(String(order.teamMembers || 1))}.</p><p data-additional-timer data-started="${Date.now()}" data-elapsed="${Number(t.elapsedMinutes || 0)}" data-team="${Number(order.teamMembers || 1)}" data-approved="${Number(t.approvedMinutes || 0)}" data-running="${t.active ? 'yes' : 'no'}">${additionalClockText(t.elapsedMinutes, order.teamMembers || 1, t.approvedMinutes)}</p>${clockControl}${completionControl}<p class="fine">Tracks this additional order only. Clocking out sends one time summary but does not charge the customer. Marking completed emails the paid additional-work invoice.</p>${entries.map(e => `<p>In: ${escapeHtml(clockTime(e.clockInAt))} · Out: ${e.clockOutAt ? escapeHtml(clockTime(e.clockOutAt)) : 'Running'}</p>`).join('')}</div>`;
+    return `<div class="crm-detail-section"><h4>Additional-work timer</h4><p>Approved per team member: ${escapeHtml(durationLabel(t.approvedMinutes))}. Team members: ${escapeHtml(String(order.teamMembers || 1))}.</p><p data-additional-timer data-started="${Date.now()}" data-elapsed="${Number(t.elapsedMinutes || 0)}" data-team="${Number(order.teamMembers || 1)}" data-approved="${Number(t.approvedMinutes || 0)}" data-running="${t.active ? 'yes' : 'no'}">${additionalClockText(t.elapsedMinutes, order.teamMembers || 1, t.approvedMinutes)}</p>${clockControl}${completionControl}<p class="fine">Tracks this additional order only. Clocking out sends one time summary but does not charge the customer. ${order.approvalSource === 'staff' ? 'The combined invoice is emailed after successful payment. Marking completed does not send another invoice.' : 'Marking completed emails the paid additional-work invoice.'}</p>${entries.map(e => `<p>In: ${escapeHtml(clockTime(e.clockInAt))} · Out: ${e.clockOutAt ? escapeHtml(clockTime(e.clockOutAt)) : 'Running'}</p>`).join('')}</div>`;
   }
   function additionalClockText(minutes, team, approved) {
     return `Worked per team member: ${durationLabel(Math.floor(Number(minutes || 0)))} · Total labor: ${durationLabel(Math.floor(Number(minutes || 0) * Number(team || 1)))} · ${Number(minutes || 0) > Number(approved || 0) ? 'Over approved time' : 'Approved time remaining'}: ${durationLabel(Math.ceil(Math.abs(Number(approved || 0) - Number(minutes || 0))))}`;
@@ -2270,7 +2272,8 @@
       await loadAdditionalApprovals(booking);
       const reviewResult = data.reviewRequest || {};
       const reviewCopy = reviewInput ? ` ${reviewChoiceMessage(reviewResult, reviewInput.checked)}` : '';
-      if (data.invoice?.status === 'sent') toast(`Additional work completed and the paid invoice was emailed.${reviewCopy}`, reviewInput?.checked && reviewResult.status === 'failed' ? 'error' : undefined);
+      if (data.invoice?.status === 'combined_with_payment') toast(`Additional work completed. No second invoice was sent.${reviewCopy}`);
+      else if (data.invoice?.status === 'sent') toast(`Additional work completed and the paid invoice was emailed.${reviewCopy}`, reviewInput?.checked && reviewResult.status === 'failed' ? 'error' : undefined);
       else if (data.invoice?.status === 'skipped') toast('Additional work completed, but the customer email is missing.', 'error');
       else if (data.invoice?.status === 'failed') toast('Additional work completed, but the invoice email failed. Use Retry additional-work invoice.', 'error');
       else toast('Additional work was already completed. No duplicate invoice was sent.');
@@ -2343,7 +2346,7 @@
         form.dataset.additionalWorkActive = "true";
         syncCompletionReview(form);
       }
-      target.innerHTML = additionalStaffForm(booking, data.orders || []) + (data.verificationLink ? `<p>The bank requires customer verification. Share this secure link to finish the existing payment.</p><button type="button" class="crm-row-button" data-copy-additional-verification="${escapeHtml(data.verificationLink)}">Copy bank verification link</button>` : '') + ((data.orders || []).map(o => o.status === 'draft' ? `<div class="crm-detail-section">${additionalStaffControls(o)}</div>` : `<div class="crm-detail-section"><h4>${escapeHtml(o.duration)} · ${money(o.amountCents)}</h4><p>${escapeHtml(o.card || 'Card not selected')} · ${escapeHtml(o.status.replace(/_/g, ' '))}</p><p>${o.approvalSource === 'staff' ? 'Staff approval' : 'Customer approval'}: ${o.approvedAt ? escapeHtml(clockTime(o.approvedAt)) : 'Not yet approved'}<br>Reference: ${escapeHtml(o.id)}</p><p>Rate: ${money(o.hourlyRateCents || 8000)} per worker per hour (tax included)</p>${o.error ? `<p>${escapeHtml(o.error)}</p>` : ''}${additionalStaffControls(o)}${additionalClockMarkup(o)}${(o.approvalHistory || []).filter(a => a.revision !== o.revision).map(a => `<p>Previous ${escapeHtml(a.source)} approval · ${escapeHtml(clockTime(a.approvedAt))}<br>${escapeHtml(a.text)}</p>`).join('')}${(o.confirmations || []).map(n => `<p><strong>${n.channel === 'sms' ? 'Text' : 'Email'} confirmation · approval ${escapeHtml(String(n.revision))}</strong>: ${escapeHtml(n.status)}${n.sentAt ? ' · ' + escapeHtml(clockTime(n.sentAt)) : ''}<br>${escapeHtml(n.approval.time)} · ${money(n.approval.amountCents)} · ${escapeHtml(n.approval.card)}${n.error ? '<br>' + escapeHtml(n.error) : ''}</p>`).join('')}</div>`).join('') || '<p>No additional-work orders yet.</p>');
+      target.innerHTML = (data.invoicePending ? '<p class="crm-action-status">Invoice waiting for additional work.</p>' : '') + (data.canSendOriginalInvoice ? '<button type="button" class="crm-row-button" data-send-original-invoice>No additional work — send original invoice</button>' : '') + additionalStaffForm(booking, data.orders || []) + (data.verificationLink ? `<p>The bank requires customer verification. Share this secure link to finish the existing payment.</p><button type="button" class="crm-row-button" data-copy-additional-verification="${escapeHtml(data.verificationLink)}">Copy bank verification link</button>` : '') + ((data.orders || []).map(o => o.status === 'draft' ? `<div class="crm-detail-section">${additionalStaffControls(o)}</div>` : `<div class="crm-detail-section"><h4>${escapeHtml(o.duration)} · ${money(o.amountCents)}</h4><p>${escapeHtml(o.card || 'Card not selected')} · ${escapeHtml(o.status.replace(/_/g, ' '))}</p><p>${o.approvalSource === 'staff' ? 'Staff approval' : 'Customer approval'}: ${o.approvedAt ? escapeHtml(clockTime(o.approvedAt)) : 'Not yet approved'}<br>Reference: ${escapeHtml(o.id)}</p><p>Rate: ${money(o.hourlyRateCents || 8000)} per worker per hour (tax included)</p>${o.error ? `<p>${escapeHtml(o.error)}</p>` : ''}${additionalStaffControls(o)}${additionalClockMarkup(o)}${(o.approvalHistory || []).filter(a => a.revision !== o.revision).map(a => `<p>Previous ${escapeHtml(a.source)} approval · ${escapeHtml(clockTime(a.approvedAt))}<br>${escapeHtml(a.text)}</p>`).join('')}${(o.confirmations || []).map(n => `<p><strong>${n.channel === 'sms' ? 'Text' : 'Email'} confirmation · approval ${escapeHtml(String(n.revision))}</strong>: ${escapeHtml(n.status)}${n.sentAt ? ' · ' + escapeHtml(clockTime(n.sentAt)) : ''}<br>${escapeHtml(n.approval.time)} · ${money(n.approval.amountCents)} · ${escapeHtml(n.approval.card)}${n.error ? '<br>' + escapeHtml(n.error) : ''}</p>`).join('')}</div>`).join('') || '<p>No additional-work orders yet.</p>');
     } catch {
       if (target.isConnected) target.textContent = 'Additional-work history could not load. Reopen this booking to try again.';
     }
@@ -2416,7 +2419,11 @@
           ? " Final paid receipt emailed."
           : receiptResult.status === "already_sent"
             ? " Final paid receipt was already sent."
-            : " Final receipt email needs attention; save Completed again to retry.";
+            : receiptResult.status === "awaiting_additional_work"
+              ? " Invoice waiting for additional work. A successful additional charge sends one combined invoice."
+              : ["sending","uncertain"].includes(receiptResult.status)
+                ? " Invoice delivery needs verification before resending."
+                : " Final invoice email needs attention; save Completed again to retry.";
         if (["captured", "already_captured"].includes(paymentResult.status)) {
           actionStatus.className = "crm-action-status is-success";
           const offerResult = data.additionalWork || {};
@@ -3161,6 +3168,16 @@
     const verificationLink = event.target.closest('[data-copy-additional-verification]');
     if (verificationLink) {
       navigator.clipboard.writeText(verificationLink.dataset.copyAdditionalVerification).then(() => toast('Bank verification link copied.')).catch(() => toast('The link could not be copied.', 'error'));
+      return;
+    }
+    const originalInvoice = event.target.closest('[data-send-original-invoice]');
+    if (originalInvoice) {
+      const booking = state.bookings.find(item => item.id === state.selectedId);
+      if (!booking || !window.confirm('Confirm there is no additional work and email the original paid invoice?')) return;
+      originalInvoice.disabled = true;
+      api('/api/crm/additional-work', {method:'POST',body:JSON.stringify({bookingId:booking.id,invoiceAction:'send_original'})})
+        .then(data => { toast(['sent','already_sent'].includes(data.invoice?.status) ? 'Original paid invoice sent.' : 'Check invoice delivery: ' + data.invoice?.status); return loadAdditionalApprovals(booking); })
+        .catch(error => {toast(error.message,'error');originalInvoice.disabled=false;});
       return;
     }
     const staffAction = event.target.closest('[data-additional-staff-action]');

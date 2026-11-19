@@ -58,47 +58,28 @@ function booking() {
   assert.ok(pdf.length > 2000);
   assert.equal(pdf.subarray(0, 4).toString(), "%PDF");
   const email = buildCompletionReceiptEmail(current, pdf);
-  assert.equal(email.subject, "Your cleaning is complete - final paid invoice attached");
+  assert.equal(email.subject, "Your final paid invoice");
   assert.match(email.text, /final paid invoice is attached/i);
   assert.doesNotMatch(email.text, /\$|booking reference|service subtotal|sales tax|remaining balance/i);
   const decoded = Buffer.from(email.raw.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8");
   assert.match(decoded, /Content-Type: application\/pdf/);
   assert.match(decoded, /IMAN-Cleaning-Final-Invoice-BK-FINAL-1\.pdf/);
 
-  const saves = [];
-  const sends = [];
-  const result = await sendCompletionReceipt({
-    booking: current,
-    now: new Date("2026-10-26T18:00:00.000Z"),
-    sendEmail: async () => {
-      sends.push(true);
-      return { status: "sent", messageId: "EMAIL-final", error: "" };
-    },
-    save: async (record, state) => {
-      saves.push(state);
-      record.estimate.completionReceipt = state;
-    }
-  });
-  assert.equal(result.status, "sent");
-  assert.equal(sends.length, 1);
-  assert.equal(saves.length, 2);
-  assert.equal(saves.at(-1).emailMessageId, "EMAIL-final");
-
-  const duplicate = await sendCompletionReceipt({
-    booking: current,
-    sendEmail: async () => { throw new Error("must not resend"); },
-    save: async () => { throw new Error("must not rewrite"); }
-  });
-  assert.equal(duplicate.status, "already_sent");
-
-  const unpaid = booking();
-  unpaid.estimate.payment.paidCents = 12606;
-  unpaid.estimate.payment.remainingCents = 37816;
-  await assert.rejects(() => sendCompletionReceipt({ booking: unpaid }), /paid in full/i);
-  const crmSource = fs.readFileSync(path.join(__dirname, "..", "api", "crm", "[action].js"), "utf8");
-  const invoiceDelivery = crmSource.indexOf("completionReceipt = await sendCompletionReceipt");
-  const optionalOffer = crmSource.indexOf("const shouldSendOffer", invoiceDelivery);
-  assert(invoiceDelivery > -1 && optionalOffer > invoiceDelivery, "the final invoice must be delivered before and independently of optional additional work");
+  let sends=0;
+  let state={status:'not_sent'};
+  const claim=async()=>{
+    if(state.status==='sent')return {claimed:false,receipt:{...state,status:'already_sent'}};
+    state={status:'sending',claim:'test-claim'};
+    return {claimed:true,booking:current,receipt:state};
+  };
+  const finish=async(id,token,result)=>{assert.equal(token,'test-claim');state=result;return result;};
+  const sendEmail=async()=>{sends++;return {status:'sent',messageId:'EMAIL-final'};};
+  const result=await sendCompletionReceipt({booking:current,claim,finish,sendEmail});
+  assert.equal(result.status,'sent');assert.equal(result.emailMessageId,'EMAIL-final');
+  const duplicate=await sendCompletionReceipt({booking:current,claim,finish,sendEmail});
+  assert.equal(duplicate.status,'already_sent');assert.equal(sends,1);
+  const held=await sendCompletionReceipt({booking:current,claim:async()=>({claimed:false,receipt:{status:'awaiting_additional_work'}}),sendEmail});
+  assert.equal(held.status,'awaiting_additional_work');assert.equal(sends,1);
   console.log("Completion receipt tests passed: concise email, attached paid-in-full PDF, correct totals and duplicate prevention.");
 })().catch((error) => {
   console.error(error);

@@ -686,6 +686,7 @@ async function updateStatus(body, request, response) {
   let reviewRequest = { status: "not_requested" };
   if (status === "Completed") {
     if (Date.parse(booking.estimate?.secondVisitSchedule) > Date.now()) return json(response, 409, {error:"Complete the second visit before closing this booking."});
+    if (body.planAdditionalWork === true) await require('../booking/_additional-store').rpc('iman_completion_invoice_plan', {p_booking_id:id});
     try {
       payment = booking.estimate?.payment?.provider === "external"
         ? { status: "not_applicable" }
@@ -714,8 +715,6 @@ async function updateStatus(body, request, response) {
 
     await updateBooking(id, { status });
     if (body.planAdditionalWork === true) {
-      const current = await getBooking(id) || booking;
-      await updateBookingEstimate(id, { ...current.estimate, additionalWork: { ...current.estimate?.additionalWork, staffPlanned: true } });
       additionalWork = { status: 'ready_for_staff' };
     }
     const refreshed = await getBooking(id) || { ...booking, status };
@@ -723,8 +722,7 @@ async function updateStatus(body, request, response) {
       try { completionReceipt = {status:"balance_due",delivery:await require("./_external-payment").notifyBalanceDue(id)}; }
       catch (error) { completionReceipt = {status:"balance_due",error:error.message}; }
     } else try {
-      // The original-service final invoice is mandatory and independent of any
-      // optional additional-work offer. Always deliver it before offer handling.
+      // The atomic claim holds this invoice while staff additional work is pending.
       completionReceipt = await sendCompletionReceipt({ booking: refreshed });
     } catch (error) {
       completionReceipt = { status: "failed", sent: false, error: error.message || "The final receipt could not be sent." };
@@ -1013,6 +1011,10 @@ async function handler(request, response) {
         const booking = id ? await getBooking(id) : null;
         if (!booking) return json(response, 404, { error: 'Booking not found.' });
         const additional = require('../booking/_additional-approval');
+        if (body.invoiceAction === 'send_original') {
+          const invoice = await sendCompletionReceipt({booking, abandonAdditionalWork:true});
+          return json(response, 200, {invoice});
+        }
         if (body.staffAction) {
           const result = await additional.staffAction(booking, body);
           if (['prepare','approve'].includes(body.staffAction)) {
@@ -1028,7 +1030,9 @@ async function handler(request, response) {
         if (body.completionAction === 'complete') {
           let completed = await additional.completeOrder(id, body.orderId);
           let invoice = { status: completed.completion_invoice_status || 'not_sent' };
-          if (completed.completionTransitionApplied === true) {
+          if (completed.approval_source === 'staff') {
+            invoice = {status:'combined_with_payment'};
+          } else if (completed.completionTransitionApplied === true) {
             invoice = await require('../booking/_additional-invoice').sendAdditionalWorkInvoice({ booking, order: completed });
             completed = await additional.finishCompletionInvoice(completed, invoice);
           }
@@ -1074,7 +1078,7 @@ async function handler(request, response) {
       const orders = await require('../booking/_additional-approval').crmOrders(id);
       const verificationLink = orders[0]?.approvalSource === 'staff' && orders[0]?.status === 'requires_action'
         ? require('../booking/_additional-work').additionalWorkUrl(booking, 'https://www.imancleaningservice.com') : '';
-      return json(response, 200, { orders, verificationLink });
+      return json(response, 200, { orders, verificationLink, invoicePending: Boolean(booking.estimate?.additionalWork?.staffPlanned && !booking.estimate?.completionReceipt?.sentAt && !orders.some(o => o.status === 'paid')), canSendOriginalInvoice: Boolean(booking.status === 'Completed' && booking.estimate?.additionalWork?.staffPlanned && orders.every(o => o.status === 'canceled')) });
     }
 
     if (action === "voice-token") {

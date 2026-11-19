@@ -31,6 +31,7 @@ function content(snapshot, status) {
 async function send(notice, status) {
   const snapshot = notice.snapshot, message = content(snapshot, status);
   if (notice.channel === 'sms') return sendCustomerSms(snapshot.phone, message.sms);
+  if (snapshot.approval_source === 'staff' && status === 'paid') return require('./_combined-invoice').sendCombinedInvoice(notice);
   if (!snapshot.email || /[\r\n]/.test(snapshot.email)) return { status: 'skipped', error: 'A valid customer email is missing.' };
   const boundary = `iman_aw_${notice.order_id}_${notice.revision}`;
   const from = String(process.env.QUOTE_EMAIL_FROM || 'info@imancleaningservice.com').replace(/[\r\n]/g, '');

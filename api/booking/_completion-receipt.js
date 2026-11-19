@@ -1,4 +1,4 @@
-const { cleanText, updateBookingEstimate } = require("./_shared");
+const { cleanText } = require("./_shared");
 const { buildFinalPaymentReceiptPdf } = require("./_final-payment-receipt-pdf");
 
 function base64Url(value) {
@@ -25,7 +25,7 @@ function buildCompletionReceiptEmail(booking, receiptPdf) {
   if (!booking?.email) return null;
   const from = process.env.QUOTE_EMAIL_FROM || "Info@imancleaningservice.com";
   const customerName = firstName(booking.client_name);
-  const subject = "Your cleaning is complete - final paid invoice attached";
+  const subject = "Your final paid invoice";
   const text = [
     `Hi ${customerName},`, "",
     "Your cleaning service is complete, and your final payment has been processed.", "",
@@ -61,48 +61,37 @@ function buildCompletionReceiptEmail(booking, receiptPdf) {
 
 async function sendCompletionReceiptEmail(booking) {
   if (!booking?.email) return { status: "skipped", messageId: "", error: "Customer email is missing." };
+  let email;
   try {
     const pdf = await buildFinalPaymentReceiptPdf({ booking });
-    const email = buildCompletionReceiptEmail(booking, pdf);
+    email = buildCompletionReceiptEmail(booking, pdf);
+  } catch (error) {
+    return { status: "failed", error: cleanText(error.message, 300) };
+  }
+  try {
     const { gmail } = require("../quote/_shared").getGoogleClients();
     const sent = await gmail.users.messages.send({ userId: "me", requestBody: { raw: email.raw } });
     return { status: "sent", messageId: sent.data.id || "", error: "" };
   } catch (error) {
-    return { status: "failed", messageId: "", error: cleanText(error.message, 300) };
+    return { status: "uncertain", messageId: "", error: "Delivery could not be confirmed. Check the email provider before resending." };
   }
 }
 
-async function saveCompletionReceipt(booking, completionReceipt) {
-  const estimate = booking.estimate && typeof booking.estimate === "object" ? booking.estimate : {};
-  const nextEstimate = { ...estimate, completionReceipt };
-  await updateBookingEstimate(booking.id, nextEstimate);
-  booking.estimate = nextEstimate;
-}
-
-async function sendCompletionReceipt({ booking, now = new Date(), sendEmail = sendCompletionReceiptEmail, save = saveCompletionReceipt }) {
+const store = require("./_additional-store");
+async function sendCompletionReceipt({ booking, abandonAdditionalWork = false,
+  claim = (id, abandon) => store.rpc('iman_completion_invoice_claim', {p_booking_id:id, p_abandon:abandon}),
+  finish = (id, token, result) => store.rpc('iman_completion_invoice_finish', {p_booking_id:id,p_claim:token,p_result:result}),
+  sendEmail = sendCompletionReceiptEmail }) {
   if (!booking?.id) throw Object.assign(new Error("Booking could not be found."), { statusCode: 404 });
-  if (booking.status !== "Completed") throw Object.assign(new Error("A final receipt can be sent only after the booking is completed."), { statusCode: 409 });
-  const payment = booking.estimate?.payment || {};
-  const totalCents = Math.max(0, Math.round(Number(payment.totalCents) || Number(booking.estimate?.total || 0) * 100));
-  const paidCents = Math.max(0, Math.round(Number(payment.paidCents) || 0));
-  if (!totalCents || paidCents < totalCents || Number(payment.remainingCents || 0) > 0) {
-    throw Object.assign(new Error("The final receipt cannot be sent until the booking is paid in full."), { statusCode: 409 });
-  }
-  const previous = booking.estimate?.completionReceipt || {};
-  if (previous.sentAt || previous.status === "sent") return { ...previous, status: "already_sent", sent: true };
-  const attemptedAt = now.toISOString();
-  await save(booking, { ...previous, status: "sending", lastAttemptAt: attemptedAt });
-  const email = await sendEmail(booking);
-  const completionReceipt = {
-    ...previous,
-    status: email.status,
-    sentAt: email.status === "sent" ? attemptedAt : "",
-    lastAttemptAt: attemptedAt,
-    emailMessageId: cleanText(email.messageId, 160),
-    error: cleanText(email.error, 300)
-  };
-  await save(booking, completionReceipt);
-  return { ...completionReceipt, sent: email.status === "sent" };
+  const claimed = await claim(booking.id, abandonAdditionalWork);
+  if (!claimed.claimed) return claimed.receipt;
+  let result;
+  try { result = await sendEmail(claimed.booking); }
+  catch { result = {status:'uncertain',error:'Delivery could not be confirmed. Check the email provider before resending.'}; }
+  const receipt = await finish(booking.id, claimed.receipt.claim, {
+    status: result.status, emailMessageId: cleanText(result.messageId,160), error: cleanText(result.error,300)
+  });
+  return {...receipt, sent:receipt.status === 'sent'};
 }
 
 module.exports = { buildCompletionReceiptEmail, sendCompletionReceipt, sendCompletionReceiptEmail };
