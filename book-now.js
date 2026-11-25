@@ -1275,7 +1275,7 @@
     ...(isMove ? window.ImanMovingKitchens.questions(unit) : []),
     ...(isWholePropertyUnit ? [{
       key: "propertyHasPets",
-      question: isMove ? "Are there currently any pets at the property?" : "Are there any pets at the property?",
+      question: "Are there any pets or pet hair at the property?",
       options: [
         { value: "yes", label: "Yes" },
         { value: "no", label: "No" }

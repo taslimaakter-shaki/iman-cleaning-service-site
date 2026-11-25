@@ -32,7 +32,7 @@
       };
       const changed = () => { onChange(); render(currentKind); };
       const kinds = () => Object.keys(model.definitions).filter(kind => inventory(kind).length);
-      const missing = kind => inventory(kind).filter(room => !model.levelFor(kind, answer(room, kind)));
+      const missing = kind => inventory(kind).filter(room => !model.choicesFor(kind).some(level => level.value === answer(room, kind)));
       const reconcile = () => getUnits().forEach(unit => { unit.roomConditions = model.reconcile(unit, getService()); });
       const closePicker = () => dialog.close();
       dialog.addEventListener("close", () => {
@@ -86,7 +86,7 @@
         heading.tabIndex = -1;
         container.append(heading);
         const cards = el("div", "booking-condition-question booking-condition-cards" + (kind === "grease" ? " booking-grease-photos" : ""));
-        definition.levels.forEach(level => {
+        model.choicesFor(kind).forEach(level => {
           const assigned = rooms.filter(room => answer(room, kind) === level.value);
           const choice = button("", () => {
             if (!singleChoice) return openPicker(kind, level);

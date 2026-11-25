@@ -17,6 +17,9 @@ const adjustment = { dust: 'dustAdjustment', buildup: 'buildupAdjustment', greas
 const base = unit();
 assert.equal(model.VERSION, 4);
 assert.ok([1, 2, 3, 4].every(model.supportedVersion));
+assert.deepEqual(model.choicesFor('dust').map(level => level.value), ['none', 'heavy']);
+assert.equal(model.levelFor('dust', 'some').rate, 0, 'Saved Moderate answers remain valid and free');
+assert.deepEqual(model.choicesFor('buildup').map(level => level.value), ['none', 'some', 'heavy']);
 // Every applicable room and level keeps the Standard base and uses the exact
 // extra amount Deep Cleaning would charge. Unaffected rooms stay uncharged.
 for (const room of model.roomsForUnit(base)) {

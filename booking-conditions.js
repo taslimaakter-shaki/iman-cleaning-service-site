@@ -26,7 +26,7 @@
       singularTitle: "How dusty or dirty are these rooms?",
       levels: [
         { value: "none", label: "Light", rate: 0, description: "A light layer of dust and minor everyday dirt. Most surfaces are fairly clean.", photo: "./assets/dust/light" },
-        { value: "some", label: "Moderate", rate: 0, description: "Visible dust and dirt on several surfaces, along baseboards, or around floor edges.", photo: "./assets/dust/moderate" },
+        { value: "some", label: "Moderate", rate: 0, legacyOnly: true, description: "Visible dust and dirt on several surfaces, along baseboards, or around floor edges.", photo: "./assets/dust/moderate" },
         { value: "heavy", label: "Heavy", rate: 40, description: "Thick dust, ground-in dirt, or stubborn residue across many surfaces, requiring intensive cleaning.", photo: "./assets/dust/heavy" }
       ]
     },
@@ -90,6 +90,8 @@
     : kind === "grease" ? room.key === "kitchens"
     : kind === "mold" ? ["fullBathrooms", "halfBathrooms"].includes(room.key) : true;
   const levelFor = (kind, value) => definitions[kind]?.levels.find(level => level.value === value);
+  // Retired answers remain readable on saved quotes, but are not new choices.
+  const choicesFor = kind => definitions[kind]?.levels.filter(level => !level.legacyOnly) || [];
   // Used when room counts change: retain existing room answers, drop removed
   // rooms, and leave newly added rooms unanswered instead of assuming Light.
   function reconcile(unit, serviceKey = "") {
@@ -118,5 +120,5 @@
       }))];
     }));
   }
-  return { VERSION, supportedVersion, definitions, roomsForUnit, applicable, levelFor, reconcile, validate };
+  return { VERSION, supportedVersion, definitions, roomsForUnit, applicable, levelFor, choicesFor, reconcile, validate };
 });
