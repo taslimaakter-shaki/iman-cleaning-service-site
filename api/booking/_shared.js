@@ -670,18 +670,23 @@ function affectedAreaAdjustmentsFor(units, serviceKey, areasKey, percentage) {
 }
 
 function roomConditionAdjustmentFor(units, serviceKey, kinds, version = roomConditions.VERSION) {
-  const service = FORMULA_SERVICES[serviceKey];
   const affectedAreas = [];
   units.forEach(unit => {
     roomConditions.roomsForUnit(unit).forEach(room => {
       kinds.filter(kind => roomConditions.applicable(room, kind, version, serviceKey)).forEach(kind => {
         const level = roomConditions.levelFor(kind, unit.roomConditions[room.id][kind]);
         if (!level.rate) return;
+        // Keep the purchased Standard service base, but price these extras at
+        // Deep rates only for new version-4 quotes. Clutter retains its own base.
+        const useDeepRate = serviceKey === "standard" && version >= 4
+          && ["dust", "buildup", "grease", "mold"].includes(kind);
+        const service = FORMULA_SERVICES[useDeepRate ? "deep" : serviceKey];
         let baseAreaPrice = room.key === "halfBathrooms" ? service.halfBathroomRate
           : room.key === "fullBathrooms" ? (service.fullBathroomRate || service.roomRate)
           : room.key === "combinedLivingDining" ? service.combinedLivingDining : service.roomRate;
         if (room.key === "kitchens") {
-          const kitchenBase = unit.baseItems.find(item => item.key === "kitchen")?.amount || 0;
+          const kitchenBase = useDeepRate ? service.kitchenRate * unit.kitchens
+            : unit.baseItems.find(item => item.key === "kitchen")?.amount || 0;
           const extras = unit.addOns.filter(item => ["refrigerator", "oven", "cabinets"].includes(item.key)
             && (kind !== "grease" || item.key !== "refrigerator")).reduce((sum, item) => sum + item.amount, 0);
           const includedFridge = kind === "grease" && unit.refrigerator === "included" ? MOVE_REFRIGERATOR_PRICE * unit.kitchens : 0;
@@ -784,7 +789,9 @@ function calculateResidentialQuoteBundle(unitDetails = [], serviceKey = "standar
     throw Object.assign(new Error("Please refresh the quote and review the kitchen selections and room conditions."), { statusCode: 400 });
   }
   const usesRoomConditions = roomConditions.supportedVersion(eligibility.roomConditionVersion) || unitDetails.some(unit => Object.hasOwn(unit, "roomConditions"));
-  if (usesRoomConditions) eligibility = { ...eligibility, roomConditionVersion: eligibility.roomConditionVersion ?? roomConditions.VERSION };
+  // Unversioned saved room answers predate version 4; never silently reprice them.
+  // Newly completed questionnaires explicitly submit the current version.
+  if (usesRoomConditions) eligibility = { ...eligibility, roomConditionVersion: eligibility.roomConditionVersion ?? 3 };
   const movingDirection = cleanText(eligibility?.movingDirection, 20);
   const serviceLabel = serviceKey === "move"
     ? movingDirection === "move-in"

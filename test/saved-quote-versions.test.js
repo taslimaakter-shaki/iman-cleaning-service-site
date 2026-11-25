@@ -228,6 +228,20 @@ const get=url=>handler({method:'GET',headers:{host:'example.test'},query:{token:
  assert.equal((await get(roomsEdited.quoteUrl)).package.dustAdjustment.amount,20);
  assert.equal((await get(roomsSaved.quoteUrl)).package.dustAdjustment.amount,0,'Original dust level and price remain immutable');
 
+ // New Standard condition prices survive saving/reopening; old links retain their prices.
+ const currentStandard=structuredClone(changedRooms);
+ currentStandard.eligibility.roomConditionVersion=4;
+ const currentStandardSaved=await post(currentStandard);
+ assert.equal(currentStandardSaved.status,201,currentStandardSaved.error);
+ const currentStandardOpened=await get(currentStandardSaved.quoteUrl);
+ assert.equal(currentStandardOpened.eligibility.roomConditionVersion,4);
+ assert.equal(currentStandardOpened.package.buildupAdjustment.amount,126); // bathroom 48 + kitchen/oven grease 78
+ assert.equal(currentStandardOpened.package.moldAdjustment.amount,80);
+ assert.equal(currentStandardOpened.package.dustAdjustment.amount,32);
+ assert.equal(currentStandardOpened.package.clutterAdjustment.amount,30);
+ assert.equal((await get(roomsEdited.quoteUrl)).package.buildupAdjustment.amount,90);
+ assert.equal((await get(roomsEdited.quoteUrl)).package.moldAdjustment.amount,50);
+
  const legacyRoomBody=structuredClone(roomBody);
  legacyRoomBody.eligibility.roomConditionVersion=1;
  legacyRoomBody.unitDetails[0].roomConditions['kitchens:1'].buildup='some';

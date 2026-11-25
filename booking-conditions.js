@@ -8,8 +8,9 @@
   // Version 1 preserves kitchen dirt charges on existing saved quotes.
   // Version 2 keeps bathroom-only buildup and existing Moving clutter charges.
   // Version 3 omits clutter for new Moving quotes; editing reconciles to it.
-  const VERSION = 3;
-  const supportedVersion = version => [1, 2, VERSION].includes(version);
+  // Version 4 uses Deep room rates for Standard dust, buildup, grease and mold extras.
+  const VERSION = 4;
+  const supportedVersion = version => [1, 2, 3, VERSION].includes(version);
   const definitions = {
     clutter: {
       title: "How cluttered are the rooms?", label: "Clutter",
