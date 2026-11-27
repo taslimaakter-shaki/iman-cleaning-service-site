@@ -57,3 +57,22 @@ Manual browser checks used desktop hourly and mobile residential quotes, all fiv
 condition questions, priorities, review, and mocked confirmation. The public ZIP
 entry was also checked. Updated invoice and booking-record PDFs were rendered and
 visually inspected with fictional customer data.
+
+## Production release verification (November 27, 2026)
+
+The release branch starts from the exact 564 source files in deployment
+`dpl_DtBGQcLvv53cwyo7BJ2wKKmY6cp7`. Its 18 differences from the local baseline
+are preserved. Only the 21 Add service runtime files change in the release.
+The unshipped zero-pet-count commit is excluded.
+
+The production-based release passed 115 of 125 active test files. Ten existing
+fixture failures were reproduced against the unchanged production source: arrival
+dropdown, bookable dates, calendar integrations, draft resume, discount checkout,
+quote contact requirements, recurring discount, saved-quote promotion removal,
+saved-quote versions, and six-hour Anytime. These expect the older contact or
+scheduling rules. No new test failure was introduced. An additional arrival
+agreement fixture was updated to load production's existing 8 AM helper.
+
+The new payment/database/API checks and desktop/mobile quote checks pass on the
+release source. Its public ZIP entry is preserved. Production's calendar functions
+were inspected and support consecutive visits and `calendarReservationHours`.
