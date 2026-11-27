@@ -49,8 +49,31 @@ const {buildSections} = require('../api/booking/_confirmation-pdf');
     };
     const draft={serviceKey:'hourly',unitDetails:[{hours:4}],eligibility:{serviceZip:'99999'},priorities:['Bedrooms','Dusting'],notes:'Focus on bedroom surfaces.',total:1};
     const quote=service.price(fixture,draft);
-    assert.equal(quote.pkg.price,320);assert.equal(quote.eligibility.serviceZip,'11421');
+    assert.equal(quote.pkg.price,304);assert.equal(quote.eligibility.serviceZip,'11421');
     assert.throws(()=>service.price(fixture,{...draft,unitDetails:[{hours:0}]}),/4 to 23/);
+    assert.equal(quote.pkg.promoDiscount.code,'RETURNING5');
+    assert.equal(quote.pkg.promoDiscount.percent,5);
+    assert.equal(quote.pkg.promoDiscount.amountCents,1470);
+    assert.equal(quote.pkg.discountedSubtotalCents,27922);
+    assert.equal(quote.pkg.taxCents,2478);
+    assert.equal(quote.pkg.manHours,4);assert.equal(quote.pkg.teamHours,2);
+    assert.equal(service.price(fixture,{...draft,promoCode:'FALL10',promoDiscount:{percent:99},manualDiscount:{amountCents:99999}}).pkg.price,304,'Browser discount fields cannot override the server offer');
+    const beforeOriginal = JSON.stringify(fixture);
+    const conditions = require('../booking-conditions');
+    for (const serviceKey of ['standard','deep','move','post']) {
+      const unit = {bedrooms:1,fullBathrooms:1,halfBathrooms:0,kitchens:0,livingRooms:0,additionalRooms:0,constructionAreas:{bedrooms:1,fullBathrooms:1}};
+      unit.roomConditions=Object.fromEntries(conditions.roomsForUnit(unit).map(room=>[room.id,
+        Object.fromEntries(Object.keys(conditions.definitions).filter(kind=>conditions.applicable(room,kind,4,serviceKey)).map(kind=>[kind,kind==='clutter'?'low':'none']))]));
+      const eligibleBooking={...fixture,estimate:{...fixture.estimate,eligibility:{...fixture.estimate.eligibility,constructionFinished:'yes',contractorItemsRemoved:'yes'}}};
+      const priced=service.price(eligibleBooking,{serviceKey,unitDetails:[unit],eligibility:{propertyHasPets:'yes',propertyPetCount:1,propertyPetType:'cats',petsSecured:'yes',previousPetBuildup:'no'}});
+      const base=shared.calculateResidentialQuoteBundle([unit],serviceKey,priced.eligibility);
+      assert.equal(priced.pkg.promoDiscount.amountCents,Math.round((base.subtotalCents-Number(base.protectedPetSubtotalCents||0))*.05));
+      assert.equal(priced.pkg.manHours,base.manHours,serviceKey+' work-hours are preserved');
+      assert.deepEqual(priced.pkg.units,base.units);
+      assert.equal(priced.pkg.protectedPetFeeCents,base.protectedPetFeeCents,'Existing protected pet fee is preserved');
+    }
+    assert.equal(JSON.stringify(fixture),beforeOriginal,'Pricing an addition does not change the original service');
+
     let review=await service.prepare(await shared.getBooking(fixture.id),draft);
     assert.equal(reservedHours,7,'Only two hours are added to the five-hour reservation; no travel gap between services');
     assert.equal(review.durationHours,2);
@@ -70,7 +93,7 @@ const {buildSections} = require('../api/booking/_confirmation-pdf');
     assert.equal(saved.estimate.teamHours,6);assert.equal(saved.estimate.manHours,12);assert.equal(saved.estimate.calendarReservationHours,7);
     assert.deepEqual(model.timeline(saved),[{id:order.id,startOffsetHours:4,endOffsetHours:6}]);
     assert.equal(saved.estimate.payment.totalCents,63000,'Original payment is never inflated');
-    assert.deepEqual(model.totals(saved),{original:63000,originalPaid:15750,added:32000,total:95000,paid:15750,held:32000,remaining:79250});
+    assert.deepEqual(model.totals(saved),{original:63000,originalPaid:15750,added:30400,total:93400,paid:15750,held:30400,remaining:77650});
     // Stale async writers preserve the ledger and expanded capacity.
     await db.query('update bookings set estimate=$1 where id=$2',[JSON.stringify(fixture.estimate),fixture.id]);
     saved=await shared.getBooking(fixture.id);assert.equal(saved.estimate.addedServices.length,1);assert.equal(saved.estimate.calendarReservationHours,7);
@@ -78,9 +101,23 @@ const {buildSections} = require('../api/booking/_confirmation-pdf');
     await assert.rejects(db.query("update bookings set schedule=$1 where id=$2",[shared.toZonedIso('2030-11-21','08:00'),fixture.id]),/Remove added services/);
     await assert.rejects(db.query('delete from bookings where id=$1',[fixture.id]),/Resolve added-service/);
     const record=documents.invoiceData(saved);
-    assert.equal(record.record.totalAmount,'$950.00');assert.equal(record.record.paidAmount,'$157.50');assert.equal(record.record.remainingAmount,'$792.50');
+    assert.equal(record.record.totalAmount,'$934.00');assert.equal(record.record.paidAmount,'$157.50');assert.equal(record.record.remainingAmount,'$776.50');
     assert.equal(record.update.paymentStatus,'Partially paid');
-    assert.ok(record.update.paymentRows.some(([label,value])=>/on hold/.test(label)&&value==='$320.00'));
+    assert.equal(record.record.subtotalBeforeTax,'$872.57');
+    assert.equal(record.record.discountedSubtotalBeforeTax,'$857.87');
+    assert.equal(record.record.salesTax,'$76.13');
+    assert.deepEqual(record.update.discountRows,[['Added service: Returning Customer Discount (5%)','-$14.70']]);
+    assert.equal(intents.get(order.paymentIntentId).amount,30400,'Only the discounted amount is authorized');
+    const legacy=structuredClone(saved);
+    legacy.estimate.addedServices.push({...order,id:'legacy-order',amountCents:32000,quote:{...quote,pkg:shared.calculateHourlyCleaningQuote(4)}});
+    const mixed=documents.invoiceData(legacy);
+    assert.equal(mixed.record.totalAmount,'$1254.00');
+    assert.equal(mixed.record.discountedSubtotalBeforeTax,'$1151.79');
+    assert.deepEqual(mixed.update.discountRows,record.update.discountRows,'Older undiscounted additions are never repriced');
+    const canceled=structuredClone(saved);canceled.estimate.addedServices[0].status='canceled';
+    assert.deepEqual(documents.summary(canceled).discountRows,[],'Removed additions do not leave discounts on the invoice');
+
+    assert.ok(record.update.paymentRows.some(([label,value])=>/on hold/.test(label)&&value==='$304.00'));
     assert.ok(buildSections({booking:saved,record:{}}).some(s=>s.title==='Added service: Selected priorities' && JSON.stringify(s).includes('Dusting')));
     const pdfs=await documents.buildDocuments(saved);if(process.env.IMAN_PDF_TEST_DIR){fs.mkdirSync(process.env.IMAN_PDF_TEST_DIR,{recursive:true});fs.writeFileSync(process.env.IMAN_PDF_TEST_DIR+'/updated-invoice.pdf',pdfs.invoicePdf);fs.writeFileSync(process.env.IMAN_PDF_TEST_DIR+'/booking-record.pdf',pdfs.bookingPdf);}assert.equal(pdfs.invoicePdf.subarray(0,4).toString(),'%PDF');assert.equal(pdfs.bookingPdf.subarray(0,4).toString(),'%PDF');
     assert.throws(()=>finalInvoice.buildFinalPaymentReceiptPdf({booking:saved}),/Collect all/);
@@ -97,9 +134,18 @@ const {buildSections} = require('../api/booking/_confirmation-pdf');
     assert.deepEqual(model.timeline(saved),[{id:order.id,startOffsetHours:4,endOffsetHours:6},{id:secondOrder.id,startOffsetHours:6,endOffsetHours:8}]);
     await service.captureAll(await shared.getBooking(fixture.id));assert.equal(captures,2);
     await service.captureAll(await shared.getBooking(fixture.id));assert.equal(captures,2,'Completion retries do not charge twice');
-    await db.query("update bookings set status='Completed',estimate=jsonb_set(estimate,'{payment,paidCents}','63000') where id=$1",[fixture.id]);
-    saved=await shared.getBooking(fixture.id);assert.equal(model.totals(saved).paid,127000);
-    assert.ok((await finalInvoice.buildFinalPaymentReceiptPdf({booking:saved})).length>2000);
+    await db.query("update bookings set status='Completed',estimate=jsonb_set(jsonb_set(estimate,'{payment,paidCents}','63000'),'{payment,remainingCents}','0') where id=$1",[fixture.id]);
+    saved=await shared.getBooking(fixture.id);assert.equal(model.totals(saved).paid,123800);
+
+    const finalPdf=await finalInvoice.buildFinalPaymentReceiptPdf({booking:saved});assert.ok(finalPdf.length>2000);
+    assert.equal(documents.summary(saved).discountedSubtotal,113709);
+    assert.deepEqual(documents.summary(saved).discountRows,[['Added service: Returning Customer Discount (5%)','-$29.40']]);
+    const extraOrder={id:'post-completion-work',booking_id:saved.id,status:'paid',paid_at:'2030-11-20T20:00:00Z',amount_cents:16000,team_members:2,total_minutes:120,hourly_rate_cents:8000};
+    const combined=require('../api/booking/_combined-invoice');
+    assert.equal(combined.invoiceAmounts(saved,[extraOrder]).total,139800);
+    const combinedPdf=await combined.buildCombinedInvoicePdf({booking:saved,orders:[extraOrder]});
+    if(process.env.IMAN_PDF_TEST_DIR){fs.writeFileSync(process.env.IMAN_PDF_TEST_DIR+'/final-invoice.pdf',finalPdf);fs.writeFileSync(process.env.IMAN_PDF_TEST_DIR+'/combined-invoice.pdf',combinedPdf);}
+
     await service.cancelAll(saved);assert.equal(refunds,2);assert.equal(cancels,0);
     saved=await shared.getBooking(fixture.id);assert.equal(saved.estimate.calendarReservationHours,5);assert.equal(saved.estimate.teamHours,4);
     await db.query("update bookings set estimate=estimate || '{\"manHours\":10,\"teamHours\":5,\"calendarReservationHours\":6}'::jsonb where id=$1",[fixture.id]);
@@ -112,7 +158,7 @@ const {buildSections} = require('../api/booking/_confirmation-pdf');
     intents.get(expiring.paymentIntentId).status='canceled';
     await assert.rejects(service.captureAll(await shared.getBooking(fixture.id)),/expired/);
     assert.equal(captures,2);
-    saved=await shared.getBooking(fixture.id);assert.equal(model.totals(saved).held,0);assert.equal(model.totals(saved).remaining,79250);
+    saved=await shared.getBooking(fixture.id);assert.equal(model.totals(saved).held,0);assert.equal(model.totals(saved).remaining,77650);
     await service.handle(saved,{operation:'remove',id:expiring.id});
     saved=await shared.getBooking(fixture.id);assert.equal(saved.estimate.calendarReservationHours,5);assert.equal(model.totals(saved).total,63000);
     console.log('Added services: trusted pricing, atomic capacity, contiguous work, manual hold, retry safety, completion capture, refund, document totals and notice claims passed.');

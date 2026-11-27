@@ -276,6 +276,7 @@ function buildPaymentReceiptPdf({ booking = null, record, update = null }) {
       ["Service subtotal", record?.subtotalBeforeTax],
       [discountLabel, record?.discountAmount],
       [record?.arrivalDiscountLabel || "Flexible arrival discount", record?.arrivalDiscountAmount],
+      ...(update?.discountRows || []),
       ["Discounted subtotal", record?.discountedSubtotalBeforeTax],
       ["NY sales tax (8.875%)", record?.salesTax],
       [record?.manualDiscountLabel || "Manual discount (after tax)", record?.manualDiscountAmount],

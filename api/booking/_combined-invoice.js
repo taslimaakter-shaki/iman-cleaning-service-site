@@ -57,13 +57,15 @@ function buildCombinedInvoicePdf({ booking, orders }) {
     doc.text('Description',left+8,head+7);['Before tax','Sales tax','Total'].forEach((v,i)=>doc.text(v,left+280+i*78,head+7,{width:70,align:'right'}));doc.y=head+24;
     const label=booking.service_label||booking.service||'Cleaning';
     charge(/service$/i.test(label)?label:`${label} Service`,amounts.original.totalCents-amounts.original.taxCents,amounts.original.taxCents,amounts.original.totalCents);
-    (amounts.addedServices || []).forEach(order => charge(`Added ${order.quote.pkg.serviceLabel}`,Math.round(order.quote.pkg.subtotal*100),Math.round(order.quote.pkg.tax*100),order.amountCents));
+    (amounts.addedServices || []).forEach(order => charge(`Added ${order.quote.pkg.serviceLabel}`,order.amountCents-Math.round(order.quote.pkg.tax*100),Math.round(order.quote.pkg.tax*100),order.amountCents));
     amounts.additions.forEach((a,i)=>charge(orders.length>1?`Additional cleaning ${i+1}`:'Additional cleaning',a.beforeTax,a.tax,a.total,
       `${a.order.team_members} worker${a.order.team_members===1?'':'s'} x ${Number((a.order.total_minutes/60/a.order.team_members).toFixed(2))} hours per worker x ${money(a.order.hourly_rate_cents||8000)} per hour (tax included)`));
     row('Combined total',money(amounts.total),true);
     space(29);doc.font('Helvetica').fontSize(8).fillColor('#607579').text(`Includes NY sales tax (8.875%): ${money(amounts.tax)}. Tax is rounded separately for each payment.`,left,doc.y+7,{width});doc.y+=8;
-    const details=amounts.addedServices ? require('./_added-service-documents').summary(booking).pricingRows : pricingRows(booking,{});
-    if(details.length>1){title('Original Service Details (before tax)');details.forEach(([k,v])=>row(k,v));
+    const addedSummary=amounts.addedServices ? require('./_added-service-documents').summary(booking) : null;
+    const details=addedSummary ? addedSummary.pricingRows : pricingRows(booking,{});
+    if(details.length>1){title(addedSummary ? 'Service Details (before tax)' : 'Original Service Details (before tax)');details.forEach(([k,v])=>row(k,v));
+      (addedSummary?.discountRows || []).forEach(([k,v])=>row(k,v));
       if(amounts.original.discount.amountCents)row(amounts.original.discount.label,'-'+money(amounts.original.discount.amountCents));
       if(amounts.original.arrivalDiscount)row(amounts.original.arrivalDiscount.label,'-'+money(amounts.original.arrivalDiscount.amountCents));}
     title('Payment History');

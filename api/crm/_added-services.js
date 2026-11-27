@@ -37,8 +37,12 @@ function price(booking, draft = {}) {
     roomConditionVersion: require('../../booking-conditions').VERSION,
     ...(serviceKey === 'move' ? { movingKitchenPricingVersion: require('../../booking-moving-kitchens').VERSION } : {}) };
   for (const key of ['propertyHasPets','propertyPetCount','propertyPetType','propertyOtherPetType','petsSecured','previousPetBuildup']) eligibility[key] = input[key] ?? saved[key];
-  const pkg = serviceKey === 'hourly' ? shared.calculateHourlyCleaningQuote(unitDetails[0].hours)
+  const basePackage = serviceKey === 'hourly' ? shared.calculateHourlyCleaningQuote(unitDetails[0].hours)
     : shared.calculateResidentialQuoteBundle(unitDetails, serviceKey, eligibility);
+  // This is work added to an existing booking. Apply the established returning
+  // customer offer once, on the server, without repricing the original service.
+  const { applyPromotion, PROMOTIONS } = require('../booking/_promo');
+  const pkg = applyPromotion(basePackage, PROMOTIONS.RETURNING5);
   const amountCents = Math.round(pkg.price * 100);
   if (!Number.isSafeInteger(amountCents) || amountCents <= 0 || !Number.isFinite(pkg.manHours) || pkg.manHours <= 0) throw fail('The added service could not be priced.', 400);
   const priorities = [...new Set((Array.isArray(draft.priorities) ? draft.priorities : []).filter(p => PRIORITIES.has(p)))];

@@ -96,6 +96,7 @@ function buildFinalPaymentReceiptPdf({ booking }) {
   const addedModel = require('./_added-services-model');
   const addedOrders = addedModel.confirmed(booking);
   if (addedOrders.some(order => order.status !== 'captured')) throw new Error('Collect all added-service payments before issuing a paid invoice.');
+  const addedSummary = addedOrders.length ? require('./_added-service-documents').summary(booking) : null;
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({
       size: "LETTER",
@@ -123,9 +124,11 @@ function buildFinalPaymentReceiptPdf({ booking }) {
     for (const order of addedOrders) {
       amounts.totalCents += order.amountCents;
       amounts.paidCents += order.amountCents;
-      amounts.subtotalCents += centsFromAmount(order.quote.pkg.subtotal);
-      amounts.discountedSubtotalCents += centsFromAmount(order.quote.pkg.subtotal);
-      amounts.taxCents += centsFromAmount(order.quote.pkg.tax);
+    }
+    if (addedSummary) {
+      amounts.subtotalCents = addedSummary.subtotal;
+      amounts.discountedSubtotalCents = addedSummary.discountedSubtotal;
+      amounts.taxCents = addedSummary.tax;
     }
 
     const drawPageBrand = () => {
@@ -223,15 +226,15 @@ function buildFinalPaymentReceiptPdf({ booking }) {
 
     if (addedOrders.length) {
       sectionTitle('Itemized Pricing - Before Tax');
-      const rows = require('./_added-service-documents').summary(booking).pricingRows;
-      moneyRows(rows);
+      moneyRows(addedSummary.pricingRows);
     }
     sectionTitle("Service Price Calculation");
     moneyRows([
       ["Service subtotal", money(amounts.subtotalCents)],
       [amounts.discount.label, amounts.discount.amountCents ? `-${money(amounts.discount.amountCents)}` : ""],
       [amounts.arrivalDiscount?.label || "", amounts.arrivalDiscount?.amountCents ? `-${money(amounts.arrivalDiscount.amountCents)}` : ""],
-      ["Discounted subtotal", amounts.discount.amountCents || amounts.arrivalDiscount?.amountCents ? money(amounts.discountedSubtotalCents) : ""],
+      ...(addedSummary?.discountRows || []),
+      ["Discounted subtotal", amounts.discount.amountCents || amounts.arrivalDiscount?.amountCents || addedSummary?.discountRows.length ? money(amounts.discountedSubtotalCents) : ""],
       ["NY sales tax (8.875%)", money(amounts.taxCents)],
       ["Final service price", money(amounts.totalCents)]
     ], new Set(["Final service price"]));

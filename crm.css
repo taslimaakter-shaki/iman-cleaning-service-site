@@ -460,3 +460,8 @@ a { color: inherit; }
 .crm-add-service-dialog .crm-dialog-close { min-width: 36px; min-height: 36px; }
 .crm-added-service-order { margin-top: 1rem; padding: 1rem; border: 1px solid #d7e5e3; border-radius: 12px; }
 .crm-added-service-order .crm-row-button { margin: .3rem .3rem .3rem 0; }
+
+.crm-added-price-breakdown { margin: 14px 0 20px; font-size: .875rem; }
+.crm-added-price-breakdown > div { display: flex; justify-content: space-between; gap: 20px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.crm-added-price-breakdown dt { min-width: 0; }
+.crm-added-price-breakdown dd { margin: 0; white-space: nowrap; font-weight: 650; }

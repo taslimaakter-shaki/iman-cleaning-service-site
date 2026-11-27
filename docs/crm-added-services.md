@@ -25,6 +25,12 @@ the transition function; only the server role is allowed.
   additional-work workflow remains separate.
 - Staff quote questions reuse the public form, calculators and current pricing.
   Customer identity and ZIP come from the booking. Only service scope is editable.
+- New added-service quotes automatically receive the existing 5% Returning
+  Customer Discount before tax, using the same protected-pet-fee and tax-rounding
+  rules as instant quotes. The purchased work-hours stay the same. Review, card
+  authorization, updated invoices and final invoices use that discounted amount.
+  Previously authorized additions retain their saved prices, and the original
+  service and its discounts are not recalculated.
 - The same team continues immediately after the preceding service. Work hours
   are divided by the booked cleaner count. One combined calendar reservation
   contains all services, followed by the existing protected extension and travel
