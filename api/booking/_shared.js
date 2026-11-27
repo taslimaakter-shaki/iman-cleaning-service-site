@@ -2116,7 +2116,8 @@ async function syncBookingToGoogleCalendar(booking, { notifyCustomer = true } = 
         `Booking reference: ${booking.id}`,
         booking.phone ? `Customer phone: ${booking.phone}` : "",
         booking.email ? `Customer email: ${booking.email}` : "",
-        booking.notes || ""
+        booking.notes || "",
+        ...(booking.estimate?.addedServices?.length ? require('./_added-services-model').confirmed(booking) : []).map(order => `Added service (continues immediately): ${order.quote.pkg.serviceLabel}; ${order.workHours} work-hours. Priorities: ${order.quote.priorities.join(', ')}. ${order.quote.notes || ''}`)
       ].filter(Boolean).join("\n"),
       location: booking.address || "",
       start: { dateTime: start.toISOString(), timeZone: TIME_ZONE },
@@ -2170,7 +2171,8 @@ async function updateBookingGoogleCalendar(booking, action = "reschedule", { not
         `Booking reference: ${booking.id}`,
         booking.phone ? `Customer phone: ${booking.phone}` : "",
         booking.email ? `Customer email: ${booking.email}` : "",
-        booking.notes || ""
+        booking.notes || "",
+        ...(booking.estimate?.addedServices?.length ? require('./_added-services-model').confirmed(booking) : []).map(order => `Added service (continues immediately): ${order.quote.pkg.serviceLabel}; ${order.workHours} work-hours. Priorities: ${order.quote.priorities.join(', ')}. ${order.quote.notes || ''}`)
       ].filter(Boolean).join("\n"),
       location: booking.address || "",
       start: { dateTime: start.toISOString(), timeZone: TIME_ZONE },

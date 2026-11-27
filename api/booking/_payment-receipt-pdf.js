@@ -140,16 +140,16 @@ function pricingRows(booking, record) {
   return rows.filter(([, value]) => value);
 }
 
-function buildPaymentReceiptPdf({ booking = null, record }) {
+function buildPaymentReceiptPdf({ booking = null, record, update = null }) {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({
       size: "LETTER",
       margin: 45,
       bufferPages: true,
       info: {
-        Title: `Payment receipt ${safeText(record?.quoteId || "")}`,
+        Title: `${update ? "Updated booking invoice" : "Payment receipt"} ${safeText(record?.quoteId || "")}`,
         Author: "Iman Cleaning Service LLC",
-        Subject: "Booking deposit payment receipt"
+        Subject: update ? "Updated booking invoice with paid amounts and holds" : "Booking deposit payment receipt"
       }
     });
     const chunks = [];
@@ -240,7 +240,7 @@ function buildPaymentReceiptPdf({ booking = null, record }) {
     };
 
     drawPageBrand();
-    doc.fillColor(COLORS.ink).font("Helvetica-Bold").fontSize(19).text("Booking Deposit Receipt");
+    doc.fillColor(COLORS.ink).font("Helvetica-Bold").fontSize(19).text(update ? "Updated Booking Invoice" : "Booking Deposit Receipt");
     doc.moveDown(0.2);
 
     const paidBoxY = doc.y;
@@ -252,15 +252,15 @@ function buildPaymentReceiptPdf({ booking = null, record }) {
     doc.fillColor(COLORS.muted).font("Helvetica").fontSize(8)
       .text("Payment status", left + 14, paidBoxY + 31, { lineBreak: false });
     doc.fillColor(COLORS.ink).font("Helvetica").fontSize(9.3)
-      .text("Paid", right - 150, paidBoxY + 29, { width: 136, align: "right", lineBreak: false });
+      .text(update?.paymentStatus || "Paid", right - 150, paidBoxY + 29, { width: 136, align: "right", lineBreak: false });
     doc.y = paidBoxY + 54;
 
-    sectionTitle("Receipt Information");
+    sectionTitle(update ? "Invoice Information" : "Receipt Information");
     infoGrid([
       ["Customer", booking?.client_name || record?.customerName],
       ["Order number", record?.orderNumber || booking?.estimate?.orderNumber || booking?.id],
-      ["Service", booking?.service_label || record?.service],
-      ["Payment type", paymentTypeLabel(record?.paymentType)],
+      ["Service", update ? "Original service and added services" : booking?.service_label || record?.service],
+      ["Payment type", update ? "Paid amount and separate card hold" : paymentTypeLabel(record?.paymentType)],
       ["Payment date", formatDateTime(record?.paidAt)],
       ["Payment method", record?.paymentMethod],
       ["Service date", appointment.date],
@@ -269,7 +269,7 @@ function buildPaymentReceiptPdf({ booking = null, record }) {
     fullInfoRow("Booking reference", record?.quoteId || booking?.id || "");
 
     sectionTitle("Itemized Pricing - Before Tax");
-    moneyRows(pricingRows(booking, record));
+    moneyRows(update?.pricingRows || pricingRows(booking, record));
 
     sectionTitle("Service Price Calculation");
     moneyRows([
@@ -282,8 +282,8 @@ function buildPaymentReceiptPdf({ booking = null, record }) {
       ["Final service price", record?.totalAmount]
     ], { highlight: new Set(["Final service price"]) });
 
-    sectionTitle("Payment Applied");
-    moneyRows([
+    sectionTitle(update ? "Payments and Holds" : "Payment Applied");
+    moneyRows(update?.paymentRows || [
       [record?.paymentType === "deposit_25" ? "Deposit received" : "Amount received", paidAmount],
       ["Remaining balance", record?.remainingAmount]
     ], {
@@ -294,7 +294,7 @@ function buildPaymentReceiptPdf({ booking = null, record }) {
       ensureSpace(45);
       doc.moveDown(0.7);
       doc.fillColor(COLORS.ink).font("Helvetica").fontSize(8.8)
-        .text(booking?.estimate?.payment?.provider === "external" ? "The remaining balance is payable separately after service. No automatic card hold or charge will be made." : "The remaining balance will be temporarily authorized approximately 48 hours before the appointment and charged after service completion, according to the accepted booking agreement.", left, doc.y, { width, lineGap: 2 });
+        .text(update?.note || (booking?.estimate?.payment?.provider === "external" ? "The remaining balance is payable separately after service. No automatic card hold or charge will be made." : "The remaining balance will be temporarily authorized approximately 48 hours before the appointment and charged after service completion, according to the accepted booking agreement."), left, doc.y, { width, lineGap: 2 });
     }
 
     const range = doc.bufferedPageRange();
@@ -305,7 +305,7 @@ function buildPaymentReceiptPdf({ booking = null, record }) {
       doc.moveTo(left, doc.page.height - 33).lineTo(right, doc.page.height - 33)
         .strokeColor(COLORS.line).lineWidth(0.5).stroke();
       doc.fillColor(COLORS.muted).font("Helvetica").fontSize(7)
-        .text("IMAN Cleaning Service LLC - Payment Receipt", left, doc.page.height - 25, { lineBreak: false });
+        .text(update ? "IMAN Cleaning Service LLC - Updated Invoice" : "IMAN Cleaning Service LLC - Payment Receipt", left, doc.page.height - 25, { lineBreak: false });
       doc.text("929-232-1930  |  www.imancleaningservice.com", left, doc.page.height - 25, { width, align: "center", lineBreak: false });
       doc.text(`Page ${index + 1} of ${range.count}`, left, doc.page.height - 25, { width, align: "right", lineBreak: false });
       doc.page.margins.bottom = originalBottomMargin;

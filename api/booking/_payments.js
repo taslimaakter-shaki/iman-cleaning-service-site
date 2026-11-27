@@ -341,6 +341,11 @@ async function cancelRemainingAuthorization({
   updateEstimate = updateBookingEstimate
 }) {
   if (!booking) return { status: "not_found" };
+  if (require('./_added-services-model').active(booking).length) {
+    if (resetForReschedule) throw Object.assign(new Error('Remove added services before rescheduling this booking.'), {statusCode:409});
+    await require('../crm/_added-services').cancelAll(booking);
+    booking.estimate = (await getBooking(booking.id)).estimate;
+  }
   if (!automaticBalanceCollection(booking)) return { status: "not_applicable" };
   const remaining = currentRemainingState(booking);
   if (remaining.status === "captured" && !resetForReschedule) return { status: "already_captured", paymentIntentId: remaining.paymentIntentId || "" };

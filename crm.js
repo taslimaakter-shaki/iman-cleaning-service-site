@@ -66,6 +66,10 @@
     const deposit = cents(payment.depositCents || payment.paidCents || total * .25);
     const paid = cents(payment.paidCents || (payment.status === "deposit_paid" ? deposit : 0));
     const remaining = cents(payment.remainingCents ?? Math.max(0, total - paid));
+    if (booking.addedServiceTotals) {
+      const combined = booking.addedServiceTotals;
+      return { ...payment, totalCents: combined.total, depositCents: deposit, paidCents: combined.paid, remainingCents: combined.remaining };
+    }
     return { ...payment, totalCents: total, depositCents: deposit, paidCents: paid, remainingCents: remaining };
   }
 
@@ -2094,6 +2098,7 @@
       <button class="crm-dialog-close" type="button" data-close-dialog aria-label="Close">×</button>
     </div>
     <div class="crm-dialog-body">
+      ${addedServiceDesk?.markup(booking) || ""}
       <div class="crm-detail-grid">
         <div class="crm-detail"><span>Service</span><strong>${escapeHtml(booking.serviceLabel || booking.service || "Cleaning service")}</strong></div>
         <div class="crm-detail"><span>Appointment</span><strong>${escapeHtml(appointmentDate(booking))}</strong></div>
@@ -2109,7 +2114,7 @@
       ${arrivalConfirmationMarkup}
       ${customerHistoryMarkup(booking.phone)}
       <section class="crm-detail-section crm-booking-editor-section">
-        <div class="crm-section-heading"><div><h3>Edit all booking details</h3><p>Change the customer, appointment, service, price, scope or internal notes.</p></div><button class="crm-row-button" type="button" data-toggle-booking-editor aria-expanded="false">Edit booking</button></div>
+        <div class="crm-section-heading"><div><h3>Edit all booking details</h3><p>Change the customer, appointment, service, price, scope or internal notes.</p></div><button class="crm-row-button" type="button" data-toggle-booking-editor aria-expanded="false" ${booking.estimate?.addedServices?.some(order => !['canceled','refunded'].includes(order.status)) ? 'disabled title="Remove added services before editing the original booking"' : ''}>Edit booking</button></div>
         <form class="crm-booking-edit-form" data-booking-edit-form hidden>
           <div class="crm-booking-edit-grid">
             <label>Customer name<input name="clientName" required maxlength="200" value="${escapeHtml(booking.clientName || "")}"></label>
@@ -2361,8 +2366,11 @@
     state.selectedId = id;
     $("[data-booking-detail]").innerHTML = detailMarkup(booking);
     loadAdditionalApprovals(booking);
-    dialog.showModal();
+    if (!dialog.open) dialog.showModal();
   }
+
+  const addedServiceDesk = window.ImanCrmAddService?.create({api, escapeHtml, money,
+    refresh: async id => { await loadBookings({quiet:true}); openBooking(id); }});
 
   async function updateBookingStatus(booking, status, form) {
     const actionStatus = $("[data-action-status]", form.closest(".crm-dialog-body"));
@@ -3100,6 +3108,16 @@
   });
 
   document.addEventListener("click", (event) => {
+    const addedServiceButton = event.target.closest('[data-add-service], [data-added-action]');
+    if (addedServiceButton) {
+      if (!addedServiceDesk) { toast('Reload the CRM to open Add service.', 'error'); return; }
+      const booking = state.bookings.find(item => item.id === state.selectedId);
+      if (booking) {
+        const operation = addedServiceButton.hasAttribute('data-add-service') ? addedServiceDesk.open(booking) : addedServiceDesk.action(booking, addedServiceButton);
+        operation.catch(error => toast(error.message, 'error'));
+      }
+      return;
+    }
     const deleteContact = event.target.closest("[data-delete-manual-contact]");
     if (deleteContact) {
       deleteManualContact(deleteContact);

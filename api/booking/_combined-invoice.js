@@ -10,13 +10,16 @@ function invoiceAmounts(booking, orders) {
   if (booking.status !== 'Completed' || !original.totalCents || Number(payment.paidCents) < original.totalCents || !Number.isFinite(Number(payment.paidCents)) || Number(payment.remainingCents || 0) > 0) throw new Error('The original service must be completed and paid in full before invoicing.');
   if (!orders.length || orders.some(o => o.booking_id !== booking.id || o.status !== 'paid' || !o.paid_at || !Number.isSafeInteger(o.amount_cents) || o.amount_cents <= 0)) throw new Error('Only confirmed additional-work payments can appear on a paid invoice.');
   if (new Set(orders.map(o => o.id)).size !== orders.length) throw new Error('Duplicate additional-work payment.');
+  const addedServices = require('./_added-services-model').confirmed(booking);
+  if (addedServices.some(order => order.status !== 'captured')) throw new Error('Collect all added-service payments before issuing a paid invoice.');
   const additions = orders.map(o => {
     // Rates are tax-inclusive. Round each charge separately, as originally paid.
     const beforeTax = Math.round(o.amount_cents / 1.08875);
     return { order: o, beforeTax, tax: o.amount_cents - beforeTax, total: o.amount_cents };
   });
-  return { original, additions, total: original.totalCents + additions.reduce((s, a) => s + a.total, 0),
-    tax: original.taxCents + additions.reduce((s, a) => s + a.tax, 0) };
+  return { original, additions, ...(addedServices.length ? {addedServices} : {}),
+    total: original.totalCents + additions.reduce((s, a) => s + a.total, 0) + addedServices.reduce((s,o)=>s+o.amountCents,0),
+    tax: original.taxCents + additions.reduce((s, a) => s + a.tax, 0) + addedServices.reduce((s,o)=>s+Math.round(o.quote.pkg.tax*100),0) };
 }
 
 function buildCombinedInvoicePdf({ booking, orders }) {
@@ -54,11 +57,12 @@ function buildCombinedInvoicePdf({ booking, orders }) {
     doc.text('Description',left+8,head+7);['Before tax','Sales tax','Total'].forEach((v,i)=>doc.text(v,left+280+i*78,head+7,{width:70,align:'right'}));doc.y=head+24;
     const label=booking.service_label||booking.service||'Cleaning';
     charge(/service$/i.test(label)?label:`${label} Service`,amounts.original.totalCents-amounts.original.taxCents,amounts.original.taxCents,amounts.original.totalCents);
+    (amounts.addedServices || []).forEach(order => charge(`Added ${order.quote.pkg.serviceLabel}`,Math.round(order.quote.pkg.subtotal*100),Math.round(order.quote.pkg.tax*100),order.amountCents));
     amounts.additions.forEach((a,i)=>charge(orders.length>1?`Additional cleaning ${i+1}`:'Additional cleaning',a.beforeTax,a.tax,a.total,
       `${a.order.team_members} worker${a.order.team_members===1?'':'s'} x ${Number((a.order.total_minutes/60/a.order.team_members).toFixed(2))} hours per worker x ${money(a.order.hourly_rate_cents||8000)} per hour (tax included)`));
     row('Combined total',money(amounts.total),true);
     space(29);doc.font('Helvetica').fontSize(8).fillColor('#607579').text(`Includes NY sales tax (8.875%): ${money(amounts.tax)}. Tax is rounded separately for each payment.`,left,doc.y+7,{width});doc.y+=8;
-    const details=pricingRows(booking,{});
+    const details=amounts.addedServices ? require('./_added-service-documents').summary(booking).pricingRows : pricingRows(booking,{});
     if(details.length>1){title('Original Service Details (before tax)');details.forEach(([k,v])=>row(k,v));
       if(amounts.original.discount.amountCents)row(amounts.original.discount.label,'-'+money(amounts.original.discount.amountCents));
       if(amounts.original.arrivalDiscount)row(amounts.original.arrivalDiscount.label,'-'+money(amounts.original.arrivalDiscount.amountCents));}
@@ -66,6 +70,7 @@ function buildCombinedInvoicePdf({ booking, orders }) {
     if(booking.estimate.payment.paymentType==='deposit_25' && amounts.original.depositCents>0){
       row('Original booking deposit',money(amounts.original.depositCents));row('Original service balance payment',money(amounts.original.totalCents-amounts.original.depositCents));
     } else row('Original service payment',money(amounts.original.totalCents));
+    (amounts.addedServices || []).forEach(order => row(`Added ${order.quote.pkg.serviceLabel} payment`,money(order.amountCents)));
     orders.forEach((o,i)=>row(orders.length>1?`Additional-work payment ${i+1}`:'Additional-work payment',money(o.amount_cents)));
     row('Total paid',money(amounts.total),true);row('Balance due','$0.00',true);
     const range=doc.bufferedPageRange();for(let i=0;i<range.count;i++){doc.switchToPage(i);doc.page.margins.bottom=0;doc.font('Helvetica').fontSize(7).fillColor('#607579').text(`IMAN Cleaning Service LLC | 929-232-1930 | www.imancleaningservice.com | Page ${i+1} of ${range.count}`,left,765,{width,align:'center'});}

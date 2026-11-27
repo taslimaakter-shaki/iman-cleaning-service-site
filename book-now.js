@@ -1,6 +1,11 @@
 (() => {
   const form = document.querySelector("[data-booking-form]");
   if (!form) return;
+  // Staff quotes reuse this questionnaire, but never enter public checkout.
+  const crmQuoteChannel = window.parent !== window ? new URLSearchParams(window.location.search).get('crmAddService') : '';
+  const crmQuoteMode = /^[a-f0-9-]{36}$/i.test(crmQuoteChannel || '');
+  const crmReply = data => window.parent.postMessage({ ...data, channel: crmQuoteChannel }, window.location.origin);
+  if (crmQuoteMode) form.addEventListener('submit', event => { event.preventDefault(); event.stopImmediatePropagation(); }, true);
   const BOOKING_DRAFT_KEY = "imanBookingDraftV3";
   const BOOKING_DRAFT_VERSION = 3;
   const BOOKING_DRAFT_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
@@ -11,6 +16,7 @@
   let clearBookingDraft = () => {};
   let instantQuoteStarted = false;
   const track = (name, params = {}) => {
+    if (crmQuoteMode) return;
     if (typeof window.gtag === "function") window.gtag("event", name, params);
   };
   form.addEventListener("input", () => {
@@ -71,6 +77,7 @@
     document.body.classList.remove("booking-wizard-open");
   };
   const closeWizard = ({ preserveDraft = false } = {}) => {
+    if (crmQuoteMode) { crmReply({type:'crm-quote-close'}); return; }
     if (preserveDraft) {
       persistBookingDraft();
     } else {
@@ -106,6 +113,7 @@
     persistBookingDraft();
   };
   const openZipGate = () => {
+    if (crmQuoteMode) return;
     if (!zipGate) return;
     window.clearTimeout(zipSuccessTimer);
     zipSuccessTimer = 0;
@@ -750,7 +758,7 @@
     }
   };
   saveBookingDraft = ({ immediate = false } = {}) => {
-    if (suspendDraftSaving) return;
+    if (suspendDraftSaving || crmQuoteMode) return;
     window.clearTimeout(draftSaveTimer);
     if (immediate) {
       writeBookingDraft();
@@ -760,6 +768,7 @@
   };
   persistBookingDraft = saveBookingDraft;
   clearBookingDraft = () => {
+    if (crmQuoteMode) return;
     window.clearTimeout(draftSaveTimer);
     try {
       window.localStorage.removeItem(BOOKING_DRAFT_KEY);
@@ -1969,6 +1978,7 @@
     return "";
   };
   const recommend = (answers) => {
+    if (crmQuoteMode) return { type: 'instant', serviceKey: answers.requestedService };
     const qualificationReason = qualificationReasonFromAnswers(answers);
     if (qualificationReason) {
       const redirect = qualificationRedirects[qualificationReason];
@@ -2093,6 +2103,7 @@
     }, 1000);
   };
   const showQuoteContact = () => {
+    if (crmQuoteMode) { if (isOrganizationPath() || requireRoomConditions()) showCrmPriorities(); return; }
     if (!quoteContactOverlay) return;
     if (!isOrganizationPath() && !requireRoomConditions()) return;
     quoteContactOverlay.hidden = false;
@@ -2233,6 +2244,7 @@
   const enterQuoteDetails = () => enterQuoteDetailsAtStage(true);
   const navigateToStage = (targetStage) => {
     const stageNumber = Number(targetStage);
+    if (crmQuoteMode && [1, 5, 6, 7].includes(stageNumber)) return;
     if (!stageIsApplicable(stageNumber) || stageNumber > state.highestStageReached) return;
     closeQualificationRedirect();
     closeQualificationComplete();
@@ -3334,13 +3346,13 @@
   serviceChoiceButtons.forEach((button) => {
     button.addEventListener("click", () => {
       const selectedService = button.dataset.bookingService;
-      if (selectedService === "move") {
+      if (selectedService === "move" && !crmQuoteMode) {
         if (movingEligibilityStatus) setStatus(movingEligibilityStatus, "");
         if (movingEligibilityOverlay) movingEligibilityOverlay.hidden = false;
         window.setTimeout(() => movingEligibilityForm?.elements.movingDirection?.focus(), 40);
         return;
       }
-      if (selectedService === "post") {
+      if (selectedService === "post" && !crmQuoteMode) {
         if (postConstructionScreeningOverlay) postConstructionScreeningOverlay.hidden = false;
         window.setTimeout(() => postConstructionScreeningForm?.elements.constructionFinished?.focus(), 40);
         return;
@@ -3571,6 +3583,7 @@
       return;
     }
     if (organizationMode) {
+      if (crmQuoteMode) { enterServiceChoice(); return; }
       organizationMode = false;
       mobileQuestionIndex = 0;
       syncMobileQuestion();
@@ -3633,6 +3646,7 @@
       return;
     }
     if (unitCountMode) {
+      if (crmQuoteMode) { enterServiceChoice(); return; }
       exitUnitCountChoice();
       return;
     }
@@ -3641,6 +3655,7 @@
       return;
     }
     if (serviceChoiceMode) {
+      if (crmQuoteMode) { crmReply({type:'crm-quote-close'}); return; }
       exitServiceChoice();
       return;
     }
@@ -3774,7 +3789,8 @@
         return;
       }
       setStatus(status, "");
-      enterPropertyTypeChoice();
+      if (crmQuoteMode && value('propertyType')) enterUnitCountChoice();
+      else enterPropertyTypeChoice();
       return;
     }
     if (recurringDetailsMode) {
@@ -4126,7 +4142,7 @@
     const required = ["propertyStatus", "requestedService", "serviceIntent", "cleaningCategory", "waterDamage", "excessiveBelongings", "utilitiesAvailable", "unsafeConditions", "clutter", "buildup", "hazards", "propertyType", "unitCount"];
     if (value("hazards") === "mold") required.push("moldCleaningRequested");
     const blank = required.find((name) => !value(name));
-    if (blank) {
+    if (blank && !crmQuoteMode) {
       setStatus(status, "Please answer every required eligibility question.");
       form.elements[blank].focus();
       return;
@@ -5015,7 +5031,57 @@
     window.location.replace(window.location.pathname);
   });
 
-  if (savedQuoteToken) {
+  function showCrmPriorities() {
+    let section = form.querySelector('[data-crm-priorities]');
+    if (!section) {
+      section = document.createElement('section');
+      section.className = 'booking-step';
+      section.dataset.crmPriorities = '';
+      section.innerHTML = '<h2>Priorities for the added service</h2><div data-crm-scope></div><p role="status" data-crm-status></p><div class="booking-actions"><button type="button" class="booking-secondary" data-crm-back>Back</button><button type="button" class="booking-primary" data-crm-review>Review amount &amp; payment method</button></div>';
+      const target = section.querySelector('[data-crm-scope]');
+      form.querySelectorAll('[data-cleaning-schedule-details]').forEach(node => { node.hidden = false; target.append(node); });
+      form.append(section);
+      section.querySelector('[data-crm-back]').addEventListener('click', () => {
+        section.hidden = true; goToStep(1);
+        if (state.serviceKey === 'hourly') enterOrganizationDetails(); else enterRoomConditions();
+      });
+      section.querySelector('[data-crm-review]').addEventListener('click', event => {
+        event.currentTarget.disabled = true;
+        section.querySelector('[data-crm-status]').textContent = 'Checking the price and appointment availability…';
+        crmReply({type:'crm-quote-review', draft: {serviceKey:state.serviceKey, eligibility:state.eligibility,
+          unitDetails:state.unitDetails, priorities:Array.from(form.querySelectorAll('[name="priorities"]:checked'), input => input.value), notes:form.elements.notes.value}});
+      });
+    }
+    form.querySelectorAll('[data-step]').forEach(node => { node.hidden = true; });
+    section.hidden = false;
+    wizardDialog?.scrollTo({top:0});
+  }
+
+  if (crmQuoteMode) {
+    document.body.classList.add('crm-quote-mode');
+    let initialized = false;
+    window.addEventListener('message', event => {
+      if (event.source !== window.parent || event.origin !== window.location.origin || event.data?.channel !== crmQuoteChannel) return;
+      if (event.data.type === 'crm-quote-context' && !initialized) {
+        initialized = true;
+        const saved = event.data.context.eligibility || {};
+        const defaults = {serviceIntent:'cleaning', cleaningCategory:'residential', propertyStatus:'occupied', waterDamage:'no', excessiveBelongings:'no', utilitiesAvailable:'yes', unsafeConditions:'no', clutter:'low', buildup:'none', hazards:'none', unitCount:'1'};
+        for (const [key, val] of Object.entries({...defaults, ...saved, propertyType:saved.propertyType || event.data.context.propertyType || '', requestedService:''})) {
+          if (form.elements[key] && typeof val !== 'object') form.elements[key].value = String(val ?? '');
+        }
+        applyServiceZip(saved.serviceZip || '');
+        serviceChoiceButtons.find(button => button.dataset.bookingService === 'recurring')?.setAttribute('hidden', '');
+        closeZipGate(); openWizard(); goToStep(1); enterServiceChoice();
+      }
+      if (['crm-quote-error','crm-quote-edit'].includes(event.data.type)) {
+        const button = form.querySelector('[data-crm-review]');
+        if (button) button.disabled = false;
+        const status = form.querySelector('[data-crm-status]');
+        if (status) status.textContent = event.data.message || '';
+      }
+    });
+    crmReply({type:'crm-quote-ready'});
+  } else if (savedQuoteToken) {
     clearBookingDraft();
     void restoreSavedQuote(savedQuoteToken);
   } else {

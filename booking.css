@@ -6524,3 +6524,15 @@ body.booking-agreement-open {
 
 .booking-answer-choice .booking-condition-option-copy { font-weight: 400; }
 .booking-answer-choice .booking-condition-option-copy strong { font-weight: 650; }
+/* Embedded staff quote: one questionnaire, with the existing booking's context. */
+body.crm-quote-mode .booking-stage-progress,
+body.crm-quote-mode [data-area-confirmed],
+body.crm-quote-mode [data-booking-save-copy],
+body.crm-quote-mode [data-iman-cookie-banner],
+body.crm-quote-mode .booking-wizard-toolbar,
+body.crm-quote-mode .site-header,
+body.crm-quote-mode .site-footer { display: none !important; }
+body.crm-quote-mode .booking-wizard { padding: 0; background: white; }
+body.crm-quote-mode .booking-wizard-dialog { width: 100%; max-width: none; max-height: 100dvh; height: 100dvh; border-radius: 0; }
+body.crm-quote-mode [data-crm-priorities] [data-crm-scope] { display: grid; gap: 24px; }
+body.crm-quote-mode [data-crm-priorities][hidden] { display: none; }

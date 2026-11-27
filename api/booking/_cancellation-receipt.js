@@ -10,13 +10,17 @@ function snapshot(booking, cancellation, authorization = {}, feeRefunds = []) {
   const applicable = !company && cancellation.lessThan48Hours;
   const grossFee = applicable ? (state.cancellationLocked ? Number(state.cancellationFeeCents || 0) : Math.round(Number(p.cleaningPriceCents || p.totalCents || Number(e.total)*100)*.25)) : 0;
   const credit = Math.min(feesPaid,grossFee);
-  const refundCents = Number(cancellation.refundCents || 0);
+  const addedRefunds = (e.addedServices || []).filter(order => order.status === 'refunded').map(order => ({id:order.refundId,amountCents:order.amountCents,status:order.refundStatus || 'pending'}));
+  const addedPaid = (e.addedServices || []).filter(order => order.capturedAt).reduce((sum,order)=>sum+order.amountCents,0);
+  const originalRefundCents = Number(cancellation.refundCents || 0);
+  const refundCents = originalRefundCents + addedRefunds.reduce((sum,refund)=>sum+refund.amountCents,0);
+  const refunds = [...(cancellation.refunds?.length ? cancellation.refunds : (cancellation.refundId ? [{id:cancellation.refundId,amountCents:originalRefundCents,status:cancellation.refundStatus}] : [])),...addedRefunds];
   return {
     number: `CR-${crypto.createHash('sha256').update(`${booking.id}:${cancellation.cancelledAt}`).digest('hex').slice(0,12).toUpperCase()}`,
     issuedAt:cancellation.cancelledAt, order:e.orderNumber || booking.id, customer:booking.client_name || '', service:booking.service_label || booking.service || '', appointment:booking.schedule_label || date(booking.schedule),
-    source: company ? 'iman' : 'customer', paidCents:Number(cancellation.paidCents ?? (Number(cancellation.retainedCents || 0)+refundCents)),
+    source: company ? 'iman' : 'customer', paidCents:Number(cancellation.paidCents ?? (Number(cancellation.retainedCents || 0)+originalRefundCents))+addedPaid,
     feeCents: grossFee, feeCreditCents:credit, feesPaidCents:feesPaid, retainedCents:Number(cancellation.retainedCents || 0),refundCents,
-    refundId:cancellation.refundId || '', refunds:cancellation.refunds || [],refundStatus:cancellation.refundStatus || (refundCents ? 'unknown' : 'not_required'), feeRefunds,
+    refundId:cancellation.refundId || '', refunds,refundStatus:addedRefunds.length ? require('./_payments').combinedRefundStatus(refunds) : cancellation.refundStatus || (refundCents ? 'unknown' : 'not_required'), feeRefunds,
     remainingCents:0, paymentMethod:p.cardLast4 ? `${p.cardBrand || 'Card'} ending in ${p.cardLast4}` : 'Original payment method',
     holdStatus: authorization.status === 'already_captured' ? 'Previously charged; included in payment totals' : p.remaining?.paymentIntentId && ['authorized','capture_failed','requires_action'].includes(p.remaining.status) ? (authorization.status === 'canceled' ? 'Release requested' : 'Release needs review') : 'No outstanding hold recorded',
     reason:company ? 'IMAN canceled this appointment. No cancellation fee applies.' : state.cancellationLocked ? 'An earlier late reschedule kept this booking subject to the 25% cancellation fee. Paid late-rescheduling fees are credited toward it.' : cancellation.lessThan48Hours ? 'Canceled less than 48 hours before the appointment. The 25% cancellation fee applies.' : 'Canceled at least 48 hours before the appointment. No cancellation fee applies.'

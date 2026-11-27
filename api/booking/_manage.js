@@ -404,6 +404,7 @@ async function handler(request, response) {
       const totalCents = Number(booking.estimate?.payment?.totalCents || Math.round(Number(booking.estimate?.total || 0) * 100));
       const beforeAuthorization = JSON.parse(JSON.stringify(booking));
       const authorization = await cancelRemainingAuthorization({ booking });
+      beforeAuthorization.estimate.addedServices = booking.estimate?.addedServices;
       const refund = await refundBookingPayment({
         booking,
         amountCents: refundCents,

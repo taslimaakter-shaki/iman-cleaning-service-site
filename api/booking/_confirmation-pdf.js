@@ -234,6 +234,8 @@ function formatAppointmentParts(booking, record) {
 
 function buildSections({ booking, record }) {
   const estimate = booking?.estimate || {};
+  const addedModel = require('./_added-services-model');
+  const addedOrders = addedModel.confirmed(booking);
   const units = unitsFor(estimate);
   const roomAnswers = hasRoomAnswers(estimate);
   const selectedService = safeText(
@@ -250,7 +252,7 @@ function buildSections({ booking, record }) {
     ["Email", booking?.email || record.customerEmail],
     ["Phone", booking?.phone || record.customerPhone],
     ["Service address", booking?.address || record.serviceLocation],
-    ["Service", booking?.service_label || record.service],
+    ["Service", [booking?.service_label || record.service, ...new Set(addedOrders.map(order => order.quote.pkg.serviceLabel))].filter(Boolean).join(" + ")],
     ["Service date", appointment.date],
     ["Estimated arrival time", appointment.time],
     ["Team and maximum time", formatTeamTime(estimate)]
@@ -346,6 +348,18 @@ function buildSections({ booking, record }) {
       rows: [["Customer instructions", customerNotes]],
       tone: "caution"
     });
+  }
+
+  for (const order of addedOrders) {
+    sections.push({title:`Added service - ${order.quote.pkg.serviceLabel}`, rows:[
+      ['Total work-hours', String(order.workHours)],
+      ['Appointment', 'The same team continues immediately after the preceding work, with no gap between services.'],
+      ['Payment', order.status === 'captured' ? 'Paid' : 'Separate authorization; collected when the booking is marked Completed.']
+    ]});
+    const added = addedModel.serviceBooking(booking, order);
+    const details = buildSections({booking:added, record:{}}).filter(section =>
+      !['Booking and customer information','Eligibility and prescreening answers','Rescheduling and cancellation policy','Agreement confirmation'].includes(section.title));
+    sections.push(...details.map(section => ({...section, title:`Added service: ${section.title}`, rows:section.rows.map(([label,value]) => [order.quote.serviceKey === 'hourly' && label === 'Organization labor-hours' ? 'How many work-hours do you need to hire us for?' : label,value])})));
   }
 
   sections.push({

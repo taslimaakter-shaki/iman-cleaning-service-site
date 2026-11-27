@@ -93,6 +93,9 @@ function paymentMethodLabel(booking = {}) {
 }
 
 function buildFinalPaymentReceiptPdf({ booking }) {
+  const addedModel = require('./_added-services-model');
+  const addedOrders = addedModel.confirmed(booking);
+  if (addedOrders.some(order => order.status !== 'captured')) throw new Error('Collect all added-service payments before issuing a paid invoice.');
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({
       size: "LETTER",
@@ -115,7 +118,15 @@ function buildFinalPaymentReceiptPdf({ booking }) {
     const bottomLimit = doc.page.height - 64;
     const estimate = booking?.estimate || {};
     const payment = estimate.payment || {};
-    const amounts = receiptAmounts(booking);
+    const originalAmounts = receiptAmounts(booking);
+    const amounts = { ...originalAmounts };
+    for (const order of addedOrders) {
+      amounts.totalCents += order.amountCents;
+      amounts.paidCents += order.amountCents;
+      amounts.subtotalCents += centsFromAmount(order.quote.pkg.subtotal);
+      amounts.discountedSubtotalCents += centsFromAmount(order.quote.pkg.subtotal);
+      amounts.taxCents += centsFromAmount(order.quote.pkg.tax);
+    }
 
     const drawPageBrand = () => {
       doc.rect(0, 0, doc.page.width, 8).fill(COLORS.teal);
@@ -168,15 +179,17 @@ function buildFinalPaymentReceiptPdf({ booking }) {
     };
     const moneyRows = (rows, highlight = new Set()) => {
       rows.filter(([, value]) => value).forEach(([label, value]) => {
-        ensureSpace(19);
+        doc.font('Helvetica').fontSize(8.6);
+        const height = Math.max(19, doc.heightOfString(safeText(label), {width:width-140}) + 10);
+        ensureSpace(height);
         const y = doc.y;
-        if (highlight.has(label)) doc.rect(left, y, width, 19).fillAndStroke(COLORS.pale, COLORS.teal);
-        else doc.moveTo(left, y + 19).lineTo(right, y + 19).strokeColor(COLORS.line).lineWidth(0.5).stroke();
+        if (highlight.has(label)) doc.rect(left, y, width, height).fillAndStroke(COLORS.pale, COLORS.teal);
+        else doc.moveTo(left, y + height).lineTo(right, y + height).strokeColor(COLORS.line).lineWidth(0.5).stroke();
         doc.fillColor(COLORS.ink).font(highlight.has(label) ? "Helvetica-Bold" : "Helvetica").fontSize(8.6)
-          .text(safeText(label), left + 8, y + 5, { width: width - 140, lineBreak: false });
+          .text(safeText(label), left + 8, y + 5, { width: width - 140 });
         doc.fillColor(COLORS.ink).font("Helvetica-Bold").fontSize(8.6)
           .text(safeText(value), right - 130, y + 5, { width: 122, align: "right", lineBreak: false });
-        doc.y = y + 19;
+        doc.y = y + height;
       });
     };
 
@@ -199,7 +212,7 @@ function buildFinalPaymentReceiptPdf({ booking }) {
     infoGrid([
       ["Customer", booking?.client_name],
       ["Order number", estimate.orderNumber || booking?.id],
-      ["Service", booking?.service_label || booking?.service || "Cleaning service"],
+      ["Service", addedOrders.length ? 'Original service and added services' : booking?.service_label || booking?.service || "Cleaning service"],
       ["Service status", "Completed"],
       ["Final payment date", formatDate(payment.completedPaymentAt || payment.remaining?.capturedAt, true)],
       ["Payment method", paymentMethodLabel(booking)],
@@ -208,6 +221,11 @@ function buildFinalPaymentReceiptPdf({ booking }) {
     ].filter(([, value]) => value));
     fullInfoRow("Booking reference", booking?.id || "");
 
+    if (addedOrders.length) {
+      sectionTitle('Itemized Pricing - Before Tax');
+      const rows = require('./_added-service-documents').summary(booking).pricingRows;
+      moneyRows(rows);
+    }
     sectionTitle("Service Price Calculation");
     moneyRows([
       ["Service subtotal", money(amounts.subtotalCents)],
@@ -221,8 +239,9 @@ function buildFinalPaymentReceiptPdf({ booking }) {
     sectionTitle("Payment History");
     const depositPayment = payment.paymentType === "deposit_25" && amounts.depositCents > 0;
     moneyRows([
-      [depositPayment ? "Deposit previously paid" : "Payment previously received", money(depositPayment ? amounts.depositCents : amounts.paidCents)],
+      [depositPayment ? "Deposit previously paid" : "Payment previously received", money(depositPayment ? amounts.depositCents : originalAmounts.paidCents)],
       [payment.provider === "external" ? "Remaining balance received" : "Final payment charged", depositPayment ? money(amounts.finalPaymentCents) : ""],
+      ...addedOrders.map(order => [`Added ${order.quote.pkg.serviceLabel} payment`, money(order.amountCents)]),
       ["Total paid", money(amounts.paidCents)],
       ["Remaining balance", "$0.00"]
     ], new Set(["Total paid", "Remaining balance"]));

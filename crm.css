@@ -449,3 +449,10 @@ a { color: inherit; }
 .crm-additional-review[hidden] { display: none; }
 .crm-additional-work-section .crm-row-button { min-height: 44px; margin: 4px 4px 4px 0; white-space: normal; }
 @media (max-width: 640px) { .crm-additional-fields { grid-template-columns: 1fr; } .crm-additional-fields input { font-size: 16px; } }
+/* The existing instant quote runs inside the CRM without a second booking. */
+.crm-add-service-dialog { width: min(1000px, 96vw); max-width: 1000px; height: 92dvh; max-height: 94dvh; }
+.crm-add-service-dialog iframe { display: block; width: 100%; height: calc(100% - 155px); border: 0; }
+.crm-add-service-dialog iframe[hidden] { display: none; }
+.crm-add-service-dialog .crm-dialog-head p { margin: .35rem 0; }
+.crm-added-service-order { margin-top: 1rem; padding: 1rem; border: 1px solid #d7e5e3; border-radius: 12px; }
+.crm-added-service-order .crm-row-button { margin: .3rem .3rem .3rem 0; }

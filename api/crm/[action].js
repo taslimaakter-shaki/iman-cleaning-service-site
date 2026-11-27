@@ -117,6 +117,7 @@ function toClientBooking(record = {}) {
     bathroomsLabel: record.bathrooms_label,
     sqft: record.sqft,
     addons: record.addons || [],
+    ...(record.estimate?.addedServices?.length ? { addedServiceTotals: require('../booking/_added-services-model').totals(record) } : {}),
     clientName: record.client_name,
     phone: record.phone,
     email: record.email,
@@ -376,6 +377,10 @@ async function updateBookingDetails(body, response) {
   if (!id) return json(response, 400, { error: "Booking ID is required." });
   const booking = await getBooking(id);
   if (!booking) return json(response, 404, { error: "Booking not found." });
+
+  if (require('../booking/_added-services-model').active(booking).length) {
+    return json(response, 409, {error:'Remove added services before editing the original booking details. Arrival confirmation and completion remain available.'});
+  }
 
   const clientName = text(body.clientName, 200);
   const email = text(body.email, 320).toLowerCase();
@@ -743,6 +748,10 @@ async function updateStatus(body, request, response) {
   let reviewRequest = { status: "not_requested" };
   if (status === "Completed") {
     if (Date.parse(booking.estimate?.secondVisitSchedule) > Date.now()) return json(response, 409, {error:"Complete the second visit before closing this booking."});
+    if (booking.estimate?.addedServices?.length) {
+      await require('./_added-services').captureAll(booking);
+      booking = await getBooking(id);
+    }
     if (body.planAdditionalWork === true) await require('../booking/_additional-store').rpc('iman_completion_invoice_plan', {p_booking_id:id});
     try {
       payment = booking.estimate?.payment?.provider === "external"
@@ -820,6 +829,7 @@ async function updateStatus(body, request, response) {
       const cancellation = cancellationAmountsForSource(booking, cancellationSource);
       const beforeAuthorization = JSON.parse(JSON.stringify(booking));
       const authorization = await cancelRemainingAuthorization({ booking });
+      beforeAuthorization.estimate.addedServices = booking.estimate?.addedServices;
       const refund = await refundBookingPayment({
         booking,
         amountCents: cancellation.refundCents,
@@ -1029,7 +1039,7 @@ async function handler(request, response) {
       return require("../google-calendar/_handler")(request, response);
     }
     if (action === "staff-desk") return require("./_staff-desk").staffDesk(request, response);
-    if (!new Set(["employees", "external-payment", "walkthroughs", "additional-work", "bookings", "quotes", "contacts", "email-suppressions", "marketing-campaign", "calls", "conversations", "callbacks", "concerns", "same-day", "voice-token", "voice-call", "customer-message", "customer-call", "payment-link-email", "photo-upload-url", "photo-record", "quote-photo-link", "quote-photo-reminders", "quote-photo-reminder-status"]).has(action)) {
+    if (!new Set(["add-service", "employees", "external-payment", "walkthroughs", "additional-work", "bookings", "quotes", "contacts", "email-suppressions", "marketing-campaign", "calls", "conversations", "callbacks", "concerns", "same-day", "voice-token", "voice-call", "customer-message", "customer-call", "payment-link-email", "photo-upload-url", "photo-record", "quote-photo-link", "quote-photo-reminders", "quote-photo-reminder-status"]).has(action)) {
       return json(response, 404, { error: "CRM action not found." });
     }
     if (action === "voice-call") return handleVoiceCall(request, response);
@@ -1038,6 +1048,15 @@ async function handler(request, response) {
     }
 
     if (action === "employees") return await require("./_staff-desk").adminStaffDesk(request, response);
+    if (action === 'add-service') {
+      response.setHeader('Cache-Control', 'no-store');
+      if (request.method !== 'POST') return json(response, 405, {error:'Method not allowed.'});
+      if (request.headers.origin && request.headers.origin !== new URL(getSiteUrl(request)).origin) return json(response, 403, {error:'Origin not allowed.'});
+      const body = await readJsonBody(request);
+      const booking = await getBooking(String(body.bookingId || '').trim());
+      if (!booking) return json(response, 404, {error:'Booking not found.'});
+      return json(response, 200, await require('./_added-services').handle(booking, body));
+    }
 
     if (action === "external-payment") {
       response.setHeader("Cache-Control", "no-store");
