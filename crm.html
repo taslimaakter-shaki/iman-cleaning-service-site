@@ -61,6 +61,7 @@
         <button type="button" data-view-button="bookings"><span>▦</span>Bookings <b data-nav-booking-count>0</b></button>
         <button type="button" data-view-button="quotes"><span>◇</span>Quotes <b data-nav-quote-count>0</b></button>
         <button type="button" data-view-button="walkthroughs"><span aria-hidden="true">▤</span>Walkthrough requests <b data-nav-walkthrough-count>0</b></button>
+        <button type="button" data-view-button="employees">Employees</button>
         <button type="button" data-view-button="customers"><span>♙</span>Customers <b data-nav-customer-count>0</b></button>
         <button type="button" data-view-button="calls"><span>☏</span>Call history <b data-nav-call-count>0</b></button>
         <button type="button" data-view-button="conversations"><span>✉</span>AI Conversations <b data-nav-conversation-count>0</b></button>
@@ -152,6 +153,17 @@
           <div class="crm-empty" data-bookings-empty hidden><span>⌕</span><h3>No bookings found</h3><p>Try a different search or status filter.</p></div>
         </section>
 
+        <section class="crm-view" data-view="employees" hidden>
+          <form class="crm-walkthrough-form" data-staff-create>
+            <div class="crm-walkthrough-fields">
+              <label>Employee name<input name="name" maxlength="120" required></label>
+              <label>Invitation email<input name="email" type="email" required></label>
+            </div>
+            <button class="crm-primary" type="submit">Add employee</button>
+          </form>
+          <p role="status" data-staff-status></p>
+          <div data-staff-list></div>
+        </section>
         <section class="crm-view" data-view="customers" hidden>
           <div class="crm-view-head">
             <div><p class="crm-eyebrow">RELATIONSHIPS</p><h2>Customers</h2><p>See booking history and customer value in one place.</p></div>

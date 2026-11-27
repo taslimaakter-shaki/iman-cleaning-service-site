@@ -957,6 +957,7 @@
           </form>` : ''}
           ${!visit.canConfirm && !visit.error && !confirmed ? '<p>This older request needs a manual confirmation from your team.</p>' : ''}
         </section>
+        ${staffAssignmentsMarkup("walkthrough", quote.id)}
         <section class="crm-detail-section"><h3>Contact customer</h3>${communicationButtons({phone:quote.phone,customerName:quote.customerName,sourceId:quote.id,sourceType:'Walkthrough request'})}</section>${customerHistoryMarkup(quote.phone)}
       </div>`;
   }
@@ -2132,6 +2133,7 @@
           <p class="crm-action-status" data-booking-edit-status role="status"></p>
         </form>
       </section>
+      ${staffAssignmentsMarkup("booking", booking.id)}
       <section class="crm-detail-section crm-assignment-section">
         <div class="crm-section-heading"><div><h3>Assigned cleaners</h3><p>Add the cleaner or team members scheduled for this customer.</p></div>${assignment.cleanerNames.length ? `<span class="crm-assignment-count">${assignment.cleanerNames.length} assigned</span>` : ""}</div>
         ${assignment.cleanerNames.length ? `<div class="crm-cleaner-chips">${assignment.cleanerNames.map((name) => `<span>${escapeHtml(name)}</span>`).join("")}</div>` : '<p class="crm-additional-copy">No cleaners have been assigned yet.</p>'}
@@ -2204,6 +2206,7 @@
             <label><input type="radio" name="cancellationSource" value="customer" required><span><strong>Canceled by customer</strong><small>48 hours or more: full refund unless a late reschedule already triggered the fee. Less than 48 hours: keep the 25% deposit (${money(Math.min(payment.paidCents, payment.depositCents))}). Credit paid late-rescheduling fees toward the cancellation fee. Release the hold in either case.</small></span></label>
           </fieldset>
           <button class="crm-primary" type="submit">Save status</button>
+          ${booking.canReschedule === true ? '<button class="crm-row-button" type="button" data-reschedule-booking>Reschedule appointment</button>' : ""}
         </form>` : "<p>No status changes are available for this booking.</p>"}
         <p class="crm-action-status" data-action-status role="status"></p>
       </section>
@@ -2542,7 +2545,9 @@
     const changes = [scheduleChanged ? "the appointment time" : "", priceChanged ? "the price and remaining balance" : ""].filter(Boolean);
     const summary = changes.length ? ` This changes ${changes.join(" and ")}.` : "";
     const communicationCopy = scheduleChanged
-      ? " The customer will receive the new date and time by text. If the new appointment is more than 24 hours away, the existing balance hold will be released and a replacement hold will be scheduled for the 48-hour window."
+      ? booking.estimate?.arrivalPreference?.flexible === true
+        ? " The customer will receive the new service date and estimated arrival window by text. The provisional internal calendar time will not be shared. If the new appointment is more than 24 hours away, the existing balance hold will be released and a replacement hold will be scheduled for the 48-hour window."
+        : " The customer will receive the new date and time by text. If the new appointment is more than 24 hours away, the existing balance hold will be released and a replacement hold will be scheduled for the 48-hour window."
       : " No customer message or new charge will be sent automatically.";
     if (!window.confirm(`Save all edited booking details?${summary}${communicationCopy}`)) return;
     const button = $("button[type='submit']", form);
@@ -2615,6 +2620,20 @@
       toast(error.message, "error");
       button.disabled = false;
     }
+  }
+
+  function openBookingRescheduleEditor(root = dialog) {
+    const section = $(".crm-booking-editor-section", root);
+    const form = section ? $("[data-booking-edit-form]", section) : null;
+    const toggle = section ? $("[data-toggle-booking-editor]", section) : null;
+    const schedule = form?.elements?.scheduleLocal;
+    if (!section || !form || !toggle || !schedule) return false;
+    form.hidden = false;
+    toggle.setAttribute("aria-expanded", "true");
+    toggle.textContent = "Hide editor";
+    section.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    schedule.focus();
+    return true;
   }
 
   async function resendAdditionalWork(booking, button) {
@@ -2915,12 +2934,92 @@
     }
   }
 
+  function staffAssignmentsMarkup(kind, id) {
+    return `<section class="crm-detail-section" data-staff-assignment data-kind="${kind}" data-task-id="${escapeHtml(id)}">
+      <h3>Staff Desk assignments</h3>
+      <button type="button" class="crm-row-button" data-staff-load>Manage employee access</button>
+      <p role="status" data-staff-assignment-status></p>
+      <form data-staff-assign hidden></form>
+    </section>`;
+  }
+
+  async function loadStaffEmployees() {
+    const list = $("[data-staff-list]");
+    const status = $("[data-staff-status]");
+    list.replaceChildren();
+    status.textContent = "Loading employees…";
+    try {
+      const { employees } = await api("/api/crm/employees");
+      list.innerHTML = employees.map(employee => `<section class="crm-detail-section">
+        <h3>${escapeHtml(employee.name)} · ${escapeHtml(employee.id)}</h3>
+        <p>${escapeHtml(employee.email)} · ${employee.active ? (employee.hasPassword ? "Active" : "Password setup pending") : "Inactive"}</p>
+        ${employee.active ? `<button type="button" class="crm-row-button" data-staff-operation="invite" data-employee-id="${escapeHtml(employee.id)}">${employee.hasPassword ? "Send password reset" : "Send setup invitation"}</button>
+        <button type="button" class="crm-row-button" data-staff-operation="deactivate" data-employee-id="${escapeHtml(employee.id)}">Deactivate</button>` : ""}
+      </section>`).join("");
+      status.textContent = employees.length ? "" : "No employees yet.";
+    } catch (error) { status.textContent = error.message; }
+  }
+
+  async function loadStaffAssignments(button) {
+    const section = button.closest("[data-staff-assignment]");
+    const form = $("[data-staff-assign]", section);
+    const status = $("[data-staff-assignment-status]", section);
+    const query = new URLSearchParams({ kind: section.dataset.kind, taskId: section.dataset.taskId });
+    button.disabled = true;
+    try {
+      const { employees, employeeIds } = await api(`/api/crm/employees?${query}`);
+      const active = employees.filter(employee => employee.active);
+      form.innerHTML = active.map(employee => `<label><input type="checkbox" name="employee" value="${escapeHtml(employee.id)}" ${employeeIds.includes(employee.id) ? "checked" : ""}> ${escapeHtml(employee.name)} (${escapeHtml(employee.id)})</label><br>`).join("")
+        + '<button type="submit" class="crm-primary">Save Staff Desk assignments</button>';
+      form.hidden = false;
+      status.textContent = active.length ? "" : "Add active employees in Employees.";
+    } catch (error) { status.textContent = error.message; }
+    finally { button.disabled = false; }
+  }
+
+  document.addEventListener("click", async event => {
+    const load = event.target.closest("[data-staff-load]");
+    if (load) return loadStaffAssignments(load);
+    const button = event.target.closest("[data-staff-operation]");
+    if (!button) return;
+    const { staffOperation: operation, employeeId } = button.dataset;
+    if (operation === "deactivate" && !window.confirm(`Deactivate ${employeeId} and end their Staff Desk session?`)) return;
+    button.disabled = true;
+    try {
+      await api("/api/crm/employees", { method: "POST", body: JSON.stringify({ operation, employeeId }) });
+      await loadStaffEmployees();
+      $("[data-staff-status]").textContent = operation === "invite" ? "Employee email sent." : "Employee deactivated.";
+    } catch (error) { $("[data-staff-status]").textContent = error.message; }
+    finally { button.disabled = false; }
+  });
+
+  document.addEventListener("submit", async event => {
+    const form = event.target;
+    const section = form.closest("[data-staff-assignment]");
+    const creating = form.matches("[data-staff-create]");
+    if (!creating && !form.matches("[data-staff-assign]")) return;
+    event.preventDefault();
+    const status = creating ? $("[data-staff-status]") : $("[data-staff-assignment-status]", section);
+    const button = $('button[type="submit"]', form);
+    const data = new FormData(form);
+    const body = creating ? { operation: "create", name: data.get("name"), email: data.get("email") } :
+      { operation: "assign", kind: section.dataset.kind, taskId: section.dataset.taskId, employeeIds: data.getAll("employee") };
+    button.disabled = true;
+    try {
+      const result = await api("/api/crm/employees", { method: "POST", body: JSON.stringify(body) });
+      if (creating) { form.reset(); await loadStaffEmployees(); }
+      status.textContent = creating ? `Employee ${result.employee.id} created. Send their setup invitation below.` : "Staff Desk assignments saved.";
+    } catch (error) { status.textContent = error.message; }
+    finally { button.disabled = false; }
+  });
+
   function setView(view) {
     state.view = view;
     $$("[data-view]").forEach((section) => { section.hidden = section.dataset.view !== view; });
     $$("[data-view-button]").forEach((button) => button.classList.toggle("is-active", button.dataset.viewButton === view));
-    const titles = { overview: "Business overview", bookings: "Booking management", quotes: "Quote management", walkthroughs: "Walkthrough requests", customers: "Customer directory", calls: "Call history", conversations: "AI Conversations", callbacks: "Customer callbacks", "same-day": "Same-day requests", concerns: "Complaints & Concerns", marketing: "Marketing subscribers", trash: "Trash" };
+    const titles = { employees: "Employees", overview: "Business overview", bookings: "Booking management", quotes: "Quote management", walkthroughs: "Walkthrough requests", customers: "Customer directory", calls: "Call history", conversations: "AI Conversations", callbacks: "Customer callbacks", "same-day": "Same-day requests", concerns: "Complaints & Concerns", marketing: "Marketing subscribers", trash: "Trash" };
     $("[data-page-title]").textContent = titles[view];
+    if (view === "employees") void loadStaffEmployees();
     if (view === "trash") renderTrash();
     if (view === "quotes") renderQuotes();
     if (view === "walkthroughs") renderWalkthroughs();
@@ -3253,6 +3352,11 @@
       api("/api/crm/bookings", { method: "PATCH", body: JSON.stringify({ bookingAction: "reschedule_decision", id: rescheduleDecision.dataset.bookingId, requestId: rescheduleDecision.dataset.requestId, decision }) })
         .then(async () => { await loadBookings({ quiet: true }); const updated = state.bookings.find(item => item.id === rescheduleDecision.dataset.bookingId); if (updated) $("[data-booking-detail]").innerHTML = detailMarkup(updated); })
         .catch(error => { result.textContent = error.message; section.querySelectorAll("button").forEach(button => { button.disabled = false; }); });
+      return;
+    }
+    const rescheduleBooking = event.target.closest("[data-reschedule-booking]");
+    if (rescheduleBooking) {
+      openBookingRescheduleEditor(rescheduleBooking.closest(".crm-dialog-body"));
       return;
     }
     const bookingEditorToggle = event.target.closest("[data-toggle-booking-editor]");

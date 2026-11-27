@@ -195,27 +195,28 @@ async function authorizeRemainingBalance({
   }
 
   try {
+    const intentParams = {
+      amount: amounts.remainingCents,
+      currency: "usd",
+      customer: customerId,
+      payment_method: paymentMethodId,
+      off_session: "true",
+      confirm: "true",
+      capture_method: "manual",
+      "payment_method_types[0]": "card",
+      "expand[0]": "latest_charge",
+      description: `Remaining balance for ${booking.service_label || booking.service || "cleaning service"}`,
+      "metadata[booking_id]": booking.id,
+      "metadata[payment_type]": "remaining_75_authorization",
+      "metadata[total_amount_cents]": amounts.totalCents,
+      "metadata[deposit_amount_cents]": amounts.depositCents,
+      "metadata[remaining_amount_cents]": amounts.remainingCents
+    };
+    if (booking.email) intentParams.receipt_email = booking.email;
     const intent = await stripeCall({
       path: "payment_intents",
       idempotencyKey: `booking-balance-authorization-${booking.id}-${booking.schedule}`.slice(0, 240),
-      params: {
-        amount: amounts.remainingCents,
-        currency: "usd",
-        customer: customerId,
-        payment_method: paymentMethodId,
-        off_session: "true",
-        confirm: "true",
-        capture_method: "manual",
-        "payment_method_types[0]": "card",
-        "expand[0]": "latest_charge",
-        description: `Remaining balance for ${booking.service_label || booking.service || "cleaning service"}`,
-        receipt_email: booking.email,
-        "metadata[booking_id]": booking.id,
-        "metadata[payment_type]": "remaining_75_authorization",
-        "metadata[total_amount_cents]": amounts.totalCents,
-        "metadata[deposit_amount_cents]": amounts.depositCents,
-        "metadata[remaining_amount_cents]": amounts.remainingCents
-      }
+      params: intentParams
     });
     if (intent.status !== "requires_capture") {
       throw Object.assign(new Error(`Stripe returned unexpected authorization status: ${intent.status || "unknown"}.`), {

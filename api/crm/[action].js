@@ -1,5 +1,6 @@
 const reschedulingPolicy = require("../booking/_rescheduling");
 const {
+  EXTENSION_HOURS,
   assertScheduleAvailable,
   bookingDurationHours,
   getBooking,
@@ -52,6 +53,20 @@ const statusTransitions = new Map([
   ["Cancelled", []]
 ]);
 
+const reschedulableStatuses = new Set(["New", "Confirmed", "Cleaner assigned"]);
+
+function canRescheduleBooking(booking = {}) {
+  const rescheduling = booking.estimate?.rescheduling || {};
+  const requestStatus = String(rescheduling.request?.status || "").toLowerCase();
+  return reschedulableStatuses.has(booking.status)
+    && !rescheduling.cancellationOperation
+    && !["pending", "processing", "declining"].includes(requestStatus);
+}
+
+function calendarReservationHoursForReschedule(teamHours) {
+  return Number(teamHours) + EXTENSION_HOURS;
+}
+
 function allowedBookingStatuses(booking) {
   const estimate = booking.estimate || {};
   if (booking.status === "Cancelled" || estimate.cancellation?.cancelledAt
@@ -93,6 +108,7 @@ function toClientBooking(record = {}) {
     createdAt: record.created_at,
     status: record.status,
     allowedStatuses: allowedBookingStatuses(record),
+    canReschedule: canRescheduleBooking(record),
     service: record.service,
     serviceLabel: record.service_label,
     schedule: record.schedule,
@@ -185,6 +201,42 @@ function bookingScheduleLabel(schedule, { dateOnly = false } = {}) {
     year: "numeric",
     ...(dateOnly ? {} : { hour: "numeric", minute: "2-digit" })
   }).format(new Date(schedule));
+}
+
+function resetFlexibleArrivalForReschedule(preference = {}, schedule = "") {
+  const { confirmedAt, confirmedSchedule, confirmedBy, ...rest } = preference;
+  return {
+    ...rest,
+    provisionalStart: schedule,
+    confirmationStatus: "pending"
+  };
+}
+
+function customerRescheduleScheduleLabel(booking, schedule, secondStart = "") {
+  const schedules = [schedule, secondStart].filter(Boolean);
+  const arrival = booking?.estimate?.arrivalPreference || {};
+  if (arrival.flexible === true) {
+    const dates = schedules.map((value) => bookingScheduleLabel(value, { dateOnly: true })).join(" and ");
+    const window = arrival.windowLabel || arrival.label || "your selected flexible arrival window";
+    return dates + " · Estimated arrival " + window + (schedules.length > 1 ? " both days" : "");
+  }
+  return schedules.map((value) => bookingScheduleLabel(value)).join(" and ");
+}
+
+function buildDirectRescheduleSms(booking, { schedule, secondStart = "", serviceLabel = "", address = "" } = {}) {
+  const arrival = booking?.estimate?.arrivalPreference || {};
+  const scheduleLabel = customerRescheduleScheduleLabel(booking, schedule, secondStart);
+  const appointment = arrival.flexible === true
+    ? "Your cleaning has been rescheduled to " + scheduleLabel + " (New York time). We will contact you when the team is on the way."
+    : "Your cleaning appointment has been rescheduled to " + scheduleLabel + " (New York time).";
+  const effectiveService = serviceLabel || booking?.service_label || booking?.service || "Cleaning service";
+  const effectiveAddress = address || booking?.address || "";
+  return [
+    "IMAN Cleaning Service: " + appointment,
+    "Service: " + effectiveService + ".",
+    effectiveAddress ? "Address: " + effectiveAddress + "." : "",
+    "Questions or changes? Call (929) 232-1930. Reply STOP to opt out."
+  ].filter(Boolean).join(" ");
 }
 
 function notificationTime(value) {
@@ -357,11 +409,14 @@ async function updateBookingDetails(body, response) {
   }
 
   const scheduleChanged = new Date(schedule).getTime() !== new Date(booking.schedule).getTime();
+  if (scheduleChanged && !canRescheduleBooking(booking)) {
+    return json(response, 409, { error: "Only an upcoming booking can be rescheduled. In-progress, completed, cancelled, or pending-change bookings cannot be moved." });
+  }
   if (scheduleChanged && ["pending", "processing"].includes(estimate.rescheduling?.request?.status)) return json(response, 409, { error: "Use the appointment-change approval controls before editing the schedule." });
   if (estimate.rescheduling?.cancellationOperation) return json(response, 409, { error: "Complete the cancellation before editing this booking." });
   if (["processing", "declining"].includes(estimate.rescheduling?.request?.status)) return json(response, 409, { error: "Resolve the rescheduling payment before editing this booking." });
   const priorServiceHours = Number(estimate.teamHours ?? estimate.hours ?? bookingDurationHours(booking));
-  const calendarReservationHours = teamHours + (estimate.arrivalPreference?.key ? 1 : 0);
+  const calendarReservationHours = calendarReservationHoursForReschedule(teamHours);
   const durationChanged = Math.abs(teamHours - priorServiceHours) > 0.001;
   const secondStart = estimate.secondVisitSchedule && (scheduleChanged ? consecutiveSecondStart(schedule) : estimate.secondVisitSchedule);
   if ((scheduleChanged || durationChanged) && !["Completed", "Cancelled"].includes(booking.status)) {
@@ -385,9 +440,13 @@ async function updateBookingDetails(body, response) {
     }
   };
   const rescheduleRequestedAt = new Date().toISOString();
+  const nextArrivalPreference = scheduleChanged && estimate.arrivalPreference?.flexible === true
+    ? resetFlexibleArrivalForReschedule(estimate.arrivalPreference, schedule)
+    : estimate.arrivalPreference;
   const updatedEstimate = {
     ...estimate,
     ...(secondStart ? { secondVisitSchedule: secondStart } : {}),
+    ...(nextArrivalPreference ? { arrivalPreference: nextArrivalPreference } : {}),
     subtotal: subtotalCents / 100,
     tax: (totalCents - subtotalCents) / 100,
     total: totalCents / 100,
@@ -401,6 +460,7 @@ async function updateBookingDetails(body, response) {
     cleanerCount,
     payment,
     ...(scheduleChanged ? {
+      reminders: {},
       rescheduling: {
         ...(estimate.rescheduling || {}),
         previousSchedule: booking.schedule,
@@ -422,7 +482,9 @@ async function updateBookingDetails(body, response) {
     address,
     service_label: serviceLabel,
     schedule,
-    schedule_label: secondStart ? (scheduleChanged ? bookingScheduleLabel(schedule) + " and " + bookingScheduleLabel(secondStart) : booking.schedule_label) : bookingScheduleLabel(schedule),
+    schedule_label: scheduleChanged
+      ? customerRescheduleScheduleLabel(booking, schedule, secondStart)
+      : booking.schedule_label || customerRescheduleScheduleLabel(booking, schedule, secondStart),
     bedrooms_label: text(body.bedroomsLabel, 200),
     bathrooms_label: text(body.bathroomsLabel, 200),
     sqft,
@@ -478,12 +540,7 @@ async function updateBookingDetails(body, response) {
 
   let scheduleNotification = { status: "not_needed" };
   if (scheduleChanged) {
-    const message = [
-      `IMAN Cleaning Service: Your cleaning appointment has been rescheduled to ${[schedule, secondStart].filter(Boolean).map(bookingScheduleLabel).join(" and ")} (New York time).`,
-      `Service: ${serviceLabel}.`,
-      address ? `Address: ${address}.` : "",
-      "Questions or changes? Call (929) 232-1930. Reply STOP to opt out."
-    ].filter(Boolean).join(" ");
+    const message = buildDirectRescheduleSms(booking, { schedule, secondStart, serviceLabel, address });
     try {
       const sent = await sendCustomerMessage({
         phone,
@@ -971,13 +1028,16 @@ async function handler(request, response) {
     if (["calendar-start", "calendar-status", "calendar-callback", "calendar-sync"].includes(action)) {
       return require("../google-calendar/_handler")(request, response);
     }
-    if (!new Set(["external-payment", "walkthroughs", "additional-work", "bookings", "quotes", "contacts", "email-suppressions", "marketing-campaign", "calls", "conversations", "callbacks", "concerns", "same-day", "voice-token", "voice-call", "customer-message", "customer-call", "payment-link-email", "photo-upload-url", "photo-record", "quote-photo-link", "quote-photo-reminders", "quote-photo-reminder-status"]).has(action)) {
+    if (action === "staff-desk") return require("./_staff-desk").staffDesk(request, response);
+    if (!new Set(["employees", "external-payment", "walkthroughs", "additional-work", "bookings", "quotes", "contacts", "email-suppressions", "marketing-campaign", "calls", "conversations", "callbacks", "concerns", "same-day", "voice-token", "voice-call", "customer-message", "customer-call", "payment-link-email", "photo-upload-url", "photo-record", "quote-photo-link", "quote-photo-reminders", "quote-photo-reminder-status"]).has(action)) {
       return json(response, 404, { error: "CRM action not found." });
     }
     if (action === "voice-call") return handleVoiceCall(request, response);
     if (!isAdmin(request)) {
       return json(response, 401, { error: "Admin token required." });
     }
+
+    if (action === "employees") return await require("./_staff-desk").adminStaffDesk(request, response);
 
     if (action === "external-payment") {
       response.setHeader("Cache-Control", "no-store");
@@ -1287,8 +1347,13 @@ module.exports._test = {
   buildTimeTracking,
   completionReviewChoice,
   cancellationAmountsForSource,
+  buildDirectRescheduleSms,
+  calendarReservationHoursForReschedule,
+  canRescheduleBooking,
+  customerRescheduleScheduleLabel,
   hasPaidDeposit,
   parseCleanerNames,
+  resetFlexibleArrivalForReschedule,
   arrivalConfirmationSchedule,
   shouldResetAuthorizationForReschedule
 };

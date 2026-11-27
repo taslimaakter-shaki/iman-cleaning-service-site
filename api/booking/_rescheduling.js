@@ -87,10 +87,14 @@ async function decide(booking, requestId, decision) {
     const payment = booking.estimate.payment || {};
     if (!payment.stripeCustomerId || !payment.paymentMethodId) throw fail('The deposit payment method is not saved. The appointment has not moved; contact the customer to resolve payment.');
     if (!req.paymentIntentId) {
-      intent = await stripePost({ path: 'payment_intents', idempotencyKey: `reschedule-create-${req.id}`, params: {
+      const intentParams = {
         amount: req.feeCents, currency: 'usd', customer: payment.stripeCustomerId, payment_method: payment.paymentMethodId,
-        'payment_method_types[0]': 'card', description: `Late rescheduling fee for ${booking.id}`, receipt_email: booking.email,
+        'payment_method_types[0]': 'card', description: `Late rescheduling fee for ${booking.id}`,
         'metadata[payment_type]': 'late_rescheduling', 'metadata[booking_id]': booking.id, 'metadata[request_id]': req.id
+      };
+      if (booking.email) intentParams.receipt_email = booking.email;
+      intent = await stripePost({ path: 'payment_intents', idempotencyKey: `reschedule-create-${req.id}`, params: {
+        ...intentParams
       } });
       booking = await save(booking, { ...state, request: { ...req, paymentIntentId: intent.id } });
       state = booking.estimate.rescheduling; req = state.request;

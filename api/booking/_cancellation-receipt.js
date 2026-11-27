@@ -124,8 +124,8 @@ async function buildPdf(booking) {
 }
 function messages(booking) {
   const r=receiptFor(booking);
-  const token=require('./_manage').createBookingManagementToken({bookingId:booking.id,email:booking.email});
-  const link=`https://www.imancleaningservice.com/api/booking/manage?document=cancellation-receipt&token=${encodeURIComponent(token)}`;
+  const token=booking.email?require('./_manage').createBookingManagementToken({bookingId:booking.id,email:booking.email}):'';
+  const link=token?`https://www.imancleaningservice.com/api/booking/manage?document=cancellation-receipt&token=${encodeURIComponent(token)}`:'';
   const subject='Your appointment cancellation is confirmed - IMAN Cleaning Service';
   const text=[
     `Hi ${r.customer || 'there'},`,
@@ -140,7 +140,8 @@ function messages(booking) {
     'Thank you,',
     'IMAN Cleaning Service LLC'
   ].join('\n');
-  const sms=`IMAN Cleaning Service: Your appointment (${r.order}) has been canceled. Booking payment retained: ${money(r.retainedCents)}. Booking payment refund: ${money(r.refundCents)} (${refundLabel(r.refundStatus,r.refundCents)}).${r.feeRefunds.length ? ' Separate rescheduling fee refunds are listed on your receipt.' : ''} Receipt: ${link} Questions? Call/text 929-232-1930. Reply STOP to opt out.`;
+  const receiptText=link?` Receipt: ${link}`:' Contact us if you need a copy of your receipt.';
+  const sms=`IMAN Cleaning Service: Your appointment (${r.order}) has been canceled. Booking payment retained: ${money(r.retainedCents)}. Booking payment refund: ${money(r.refundCents)} (${refundLabel(r.refundStatus,r.refundCents)}).${r.feeRefunds.length ? ' Separate rescheduling fee refunds are listed on your receipt.' : ''}${receiptText} Questions? Call/text 929-232-1930. Reply STOP to opt out.`;
   return {subject,text,sms,link};
 }
 async function sendEmail(booking,message) {

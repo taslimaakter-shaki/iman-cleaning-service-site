@@ -222,6 +222,13 @@ function buildAnalyticsPurchase(session) {
 }
 
 function recordText(record) {
+  const flexibleArrival = record.arrivalPreference === "any_day";
+  const arrivalLines = flexibleArrival
+    ? [
+        "Arrival selection: Anytime that day",
+        record.arrivalWindow ? `Estimated arrival window: ${record.arrivalWindow}` : ""
+      ]
+    : [record.serviceTime ? `Service start time: ${record.serviceTime}` : ""];
   const lines = [
     "Iman Cleaning Service LLC - Quote Approval, Agreement, and Payment Record",
     "",
@@ -234,7 +241,7 @@ function recordText(record) {
     `Service: ${record.service}`,
     record.serviceDescriptionUrl ? `Service description: ${record.serviceDescriptionUrl}` : "",
     `Service date: ${record.serviceDate}`,
-    `Service start time: ${record.serviceTime}`,
+    ...arrivalLines,
     record.subtotalBeforeTax ? `Service subtotal before tax: ${record.subtotalBeforeTax}` : "",
     record.discountAmount ? `${bookingDiscountName("", record.discountLabel)}${record.discountApplication === "before_tax" ? " (before tax)" : ""}: ${record.discountAmount}` : "",
     record.arrivalDiscountAmount ? `${record.arrivalDiscountLabel} (before tax): ${record.arrivalDiscountAmount}` : "",
@@ -941,4 +948,5 @@ module.exports.sendPaymentRecordForSession = sendPaymentRecordForSession;
 module.exports.sendPaymentRecordForSessionId = sendPaymentRecordForSessionId;
 module.exports.buildCustomerEmail = buildCustomerEmail;
 module.exports.buildCustomerConfirmationSms = buildCustomerConfirmationSms;
+module.exports.recordText = recordText;
 module.exports.selectedServiceDetailsUrl = selectedServiceDetailsUrl;

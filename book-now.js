@@ -2655,6 +2655,29 @@
     const [year, month, day] = String(dateString || "").split("-").map(Number);
     return new Date(year, month - 1, day, 12);
   };
+  const isEightAmOnlyBookingDate = (dateString) => {
+    const match = String(dateString || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) return false;
+    const weekday = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))).getUTCDay();
+    return weekday >= 2 && weekday <= 5;
+  };
+  const scheduleDate = (schedule) => String(schedule || "").match(/^(\d{4}-\d{2}-\d{2})T/)?.[1] || "";
+  const scheduleTime = (schedule) => String(schedule || "").match(/T(\d{2}:\d{2})/)?.[1] || "";
+  const applyClientArrivalSchedulePolicy = (slots = []) => slots.flatMap((slot) => {
+    const paired = Boolean(slot.fixedSecondStart || slot.anytimeSecondStart);
+    const secondDate = scheduleDate(slot.fixedSecondStart || slot.anytimeSecondStart);
+    const restricted = isEightAmOnlyBookingDate(slot.date) || isEightAmOnlyBookingDate(secondDate);
+    if (!restricted) return [slot];
+    if (slot.time !== "08:00") return [];
+    if (paired && scheduleTime(slot.fixedSecondStart) !== "08:00") return [];
+    return [{
+      ...slot,
+      arrivalOptions: ["morning"],
+      anytimeEligible: false,
+      anytimeSecondStart: "",
+      arrivalPolicy: "exact_8am"
+    }];
+  });
   const monthKeyForDate = (dateString) => String(dateString || "").slice(0, 7);
   const longDate = (dateString) => new Intl.DateTimeFormat("en-US", {
     weekday: "long",
@@ -2678,13 +2701,18 @@
     return `${displayHour}:${minute} ${suffix}`;
   };
   const slotsForDate = (dateString) => state.availableSlots.filter((slot) => slot.date === dateString);
+  const selectedDateUsesEightAmOnlyPolicy = () => isEightAmOnlyBookingDate(state.selectedDate)
+    || slotsForDate(state.selectedDate).some(slot => slot.arrivalPolicy === "exact_8am");
   const ARRIVAL_OPTIONS = [
     { key: "any_day", title: "Anytime that day", detail: "Arrival window based on your service duration", percent: 5, start: "08:00", end: "20:30", flexible: true },
     { key: "morning", title: "Morning", detail: "Available morning arrival", percent: 0, start: "08:00", end: "08:00", flexible: false, fixedStart: true },
     { key: "afternoon", title: "Afternoon", detail: "Arrival before closing", percent: 0, start: "08:00", end: "20:30", flexible: false, fixedStart: true },
   ];
   const arrivalOption = (key) => {
-    const option = ARRIVAL_OPTIONS.find((item) => item.key === key);
+    let option = ARRIVAL_OPTIONS.find((item) => item.key === key);
+    if (option?.key === "morning" && selectedDateUsesEightAmOnlyPolicy()) {
+      option = { ...option, title: "8:00 AM", detail: "Exact arrival at 8:00 AM" };
+    }
     if (state.serviceKey === "recurring" && option?.percent) return { ...option, percent: 0 };
     return option || null;
   };
@@ -2702,7 +2730,11 @@
     return value >= timeMinutes(option.start)
       && value <= timeMinutes(arrivalWindowEndTime(option));
   });
-  const visibleArrivalOptions = () => ARRIVAL_OPTIONS.filter(option => option.key !== "any_day" || !state.selectedDate || slotsForDate(state.selectedDate).some(slot => slot.anytimeEligible !== false)).map(option => arrivalOption(option.key));
+  const visibleArrivalOptions = () => ARRIVAL_OPTIONS
+    .filter(option => selectedDateUsesEightAmOnlyPolicy()
+      ? option.key === "morning"
+      : option.key !== "any_day" || !state.selectedDate || slotsForDate(state.selectedDate).some(slot => slot.anytimeEligible !== false))
+    .map(option => arrivalOption(option.key));
   const arrivalWindowEndTime = (option) => {
     const serviceHours = state.availableSlots?.find(slot => slot.fixedSecondStart || slot.anytimeSecondStart)?.teamHours || Number(state.package?.teamHours);
     const reservedMinutes = Math.ceil(serviceHours * 60) + 60;
@@ -2816,7 +2848,9 @@
         const title = document.createElement("strong");
         title.textContent = option.title;
         const detail = document.createElement("span");
-        detail.textContent = optionSlots.length ? (option.fixedStart ? "Select to choose an available time" : arrivalWindowText(option)) : "Unavailable for this date and service duration";
+        detail.textContent = optionSlots.length
+          ? (selectedDateUsesEightAmOnlyPolicy() ? option.detail : option.fixedStart ? "Select to choose an available time" : arrivalWindowText(option))
+          : "Unavailable for this date and service duration";
         const saving = document.createElement("em");
         saving.textContent = option.percent ? `Save ${option.percent}%` : "No added discount";
         button.append(title, detail, saving);
@@ -2825,7 +2859,8 @@
           state.arrivalPreference = option.key;
           applyArrivalDiscount(option);
           if (scheduleSelect) {
-            scheduleSelect.value = option.flexible ? (optionSlots[0]?.value || "")
+            scheduleSelect.value = selectedDateUsesEightAmOnlyPolicy() && optionSlots.length === 1 ? optionSlots[0].value
+              : option.flexible ? (optionSlots[0]?.value || "")
               : previousPreference === option.key && optionSlots.some(slot => slot.value === scheduleSelect.value) ? scheduleSelect.value : "";
             scheduleSelect.dispatchEvent(new Event("change", { bubbles: true }));
           }
@@ -2946,6 +2981,9 @@
   };
   const pairedSlot = slot => Boolean(slot.fixedSecondStart || slot.anytimeSecondStart);
   const loadSchedulerSlots = (slots = [], preferredPlan = "") => {
+    // Keep old saved drafts and cached availability aligned with the current
+    // customer-facing weekday policy before showing any arrival choices.
+    slots = applyClientArrivalSchedulePolicy(slots);
     // Calendar dates must have an arrival choice that includes the reserved
     // extra hour, not merely enough room for the cleaning itself.
     slots = slots.filter(slot => slot.flexibleEligible === true

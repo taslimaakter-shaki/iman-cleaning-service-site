@@ -120,21 +120,17 @@ async function stripeCheckout(params) {
   return data;
 }
 
-async function createAdditionalWorkCheckout({ booking, hours, request }) {
+function additionalWorkCheckoutParams({ booking, hours, orderId, baseUrl }) {
   const amountCents = Math.round(hours * LABOR_HOUR_RATE_CENTS);
-  const orderId = `AW-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
-  const baseUrl = siteUrl(request);
-  const checkout = await stripeCheckout({
+  const checkoutParams = {
     mode: "payment",
     "payment_method_types[0]": "card",
-    customer_email: booking.email,
     "line_items[0][price_data][currency]": "usd",
     "line_items[0][price_data][unit_amount]": amountCents,
     "line_items[0][price_data][product_data][name]": `${hours} additional cleaning labor-hour${hours === 1 ? "" : "s"}`,
     "line_items[0][price_data][product_data][description]": `Additional work for booking ${booking.id}. The selected labor time and total price include applicable sales tax.`,
     "line_items[0][quantity]": 1,
     "payment_intent_data[description]": `Additional cleaning work for ${booking.client_name || booking.id}`,
-    "payment_intent_data[receipt_email]": booking.email,
     "payment_intent_data[metadata][payment_type]": "additional_work",
     "payment_intent_data[metadata][parent_booking_id]": booking.id,
     "payment_intent_data[metadata][additional_work_order_id]": orderId,
@@ -148,7 +144,20 @@ async function createAdditionalWorkCheckout({ booking, hours, request }) {
     "custom_text[submit][message]": "Full payment is charged now for the selected additional labor-hours.",
     success_url: `${baseUrl}/additional-work-paid.html?order_id=${encodeURIComponent(orderId)}`,
     cancel_url: additionalWorkUrl(booking, baseUrl)
-  });
+  };
+  if (booking.email) {
+    checkoutParams.customer_email = booking.email;
+    checkoutParams["payment_intent_data[receipt_email]"] = booking.email;
+  }
+  return checkoutParams;
+}
+
+async function createAdditionalWorkCheckout({ booking, hours, request }) {
+  const amountCents = Math.round(hours * LABOR_HOUR_RATE_CENTS);
+  const orderId = `AW-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
+  const baseUrl = siteUrl(request);
+  const checkoutParams = additionalWorkCheckoutParams({ booking, hours, orderId, baseUrl });
+  const checkout = await stripeCheckout(checkoutParams);
   const previous = booking.estimate?.additionalWork || {};
   const orders = Array.isArray(previous.orders) ? [...previous.orders] : [];
   orders.push({ orderId, status: "checkout_created", laborHours: hours, rateCents: LABOR_HOUR_RATE_CENTS, amountCents, checkoutSessionId: checkout.id, createdAt: new Date().toISOString() });
@@ -206,6 +215,7 @@ async function handler(request, response) {
 
 module.exports = handler;
 module.exports.LABOR_HOUR_RATE_CENTS = LABOR_HOUR_RATE_CENTS;
+module.exports.additionalWorkCheckoutParams = additionalWorkCheckoutParams;
 module.exports.additionalWorkUrl = additionalWorkUrl;
 module.exports.createAdditionalWorkCheckout = createAdditionalWorkCheckout;
 module.exports.createAdditionalWorkToken = createAdditionalWorkToken;

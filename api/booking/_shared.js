@@ -2192,6 +2192,20 @@ async function availableSlotsForPackage(pkg, days = MAX_ADVANCE_BOOKING_DAYS, no
   return slots;
 }
 
+function isEightAmOnlyBookingDate(dateString) {
+  const match = String(dateString || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return false;
+  const weekday = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))).getUTCDay();
+  return weekday >= 2 && weekday <= 5;
+}
+
+function applyCustomerArrivalSchedulePolicy(slots, dateString) {
+  if (!isEightAmOnlyBookingDate(dateString)) return slots;
+  return slots
+    .filter(slot => slot.time === "08:00")
+    .map(slot => ({ ...slot, anytimeEligible: false, arrivalPolicy: "exact_8am" }));
+}
+
 // Evaluate both visit lengths against the same calendar snapshot.
 async function availableSlotSets(packages, days = MAX_ADVANCE_BOOKING_DAYS, now = new Date(), excludeBookingId = '') {
   const currentTime = now instanceof Date ? now : new Date(now);
@@ -2228,9 +2242,13 @@ async function availableSlotSets(packages, days = MAX_ADVANCE_BOOKING_DAYS, now 
     const day = prepareBookingDay(dateString, bookings);
     packages.forEach((pkg, index) => {
       const extendedHours = Number(pkg.teamHours) + EXTENSION_HOURS;
-      for (const slot of slotsForPreparedDay(pkg, dateString, day, minimumStartMs)) {
+      const candidateSlots = slotsForPreparedDay(pkg, dateString, day, minimumStartMs).map(slot => ({
+        ...slot,
+        anytimeEligible: !datesWithoutAnytime.has(dateString)
+      }));
+      for (const slot of applyCustomerArrivalSchedulePolicy(candidateSlots, dateString)) {
         const flexibleEligible = planStartOnDay(Date.parse(slot.value), extendedHours, day) !== null;
-        slotSets[index].push({ ...slot, anytimeEligible: !datesWithoutAnytime.has(dateString), flexibleEligible, flexibleTeamHours: extendedHours, calendarChecked: calendarAvailability.connected });
+        slotSets[index].push({ ...slot, flexibleEligible, flexibleTeamHours: extendedHours, calendarChecked: calendarAvailability.connected });
       }
     });
   }
@@ -2248,6 +2266,8 @@ function consecutiveArrivalSlots(slots) {
   for (const [date, firstDay] of byDate) {
     const secondDay = byDate.get(nextDate(date));
     if (!secondDay) continue;
+    const pairUsesEightAmOnlyPolicy = [...firstDay.values(), ...secondDay.values()]
+      .some(slot => slot.arrivalPolicy === "exact_8am");
     const fixed = require("./_arrival-preference").markArrivalOptions(
       [...firstDay.values()].filter(slot => secondDay.has(slot.time))
     );
@@ -2258,6 +2278,7 @@ function consecutiveArrivalSlots(slots) {
       const anytimeEligible = Boolean(slot.anytimeEligible && flexibleSecond);
       if (!arrivalOptions.length && !anytimeEligible) continue;
       pairs.push({ ...slot, arrivalOptions, anytimeEligible,
+        ...(pairUsesEightAmOnlyPolicy ? { arrivalPolicy: "exact_8am" } : {}),
         fixedSecondStart: arrivalOptions.length ? secondDay.get(slot.time).value : "",
         anytimeSecondStart: anytimeEligible ? flexibleSecond.value : "" });
     }
@@ -2332,6 +2353,7 @@ module.exports = {
   HOURLY_CLEANING_MIN_HOURS,
   MAX_ADVANCE_BOOKING_DAYS,
   advanceBookingDays,
+  applyCustomerArrivalSchedulePolicy,
   MIN_BOOKING_NOTICE_HOURS,
   NY_SALES_TAX_RATE,
   OPEN_TIME,
@@ -2361,6 +2383,7 @@ module.exports = {
   getPackageBundle,
   getBooking,
   isNYCServiceZip,
+  isEightAmOnlyBookingDate,
   temporarilyPausedServiceBorough,
   packageForClient,
   json,

@@ -280,5 +280,6 @@ module.exports = {
   readJsonBody,
   sameOrigin,
   setSessionCookies,
-  validEmail
+  validEmail,
+  requestAddress
 };
