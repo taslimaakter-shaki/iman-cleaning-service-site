@@ -74,7 +74,22 @@ const {buildSections} = require('../api/booking/_confirmation-pdf');
     }
     assert.equal(JSON.stringify(fixture),beforeOriginal,'Pricing an addition does not change the original service');
 
+    const detailedUnit = {bedrooms:1,fullBathrooms:1,kitchens:1,halfBathrooms:0,livingRooms:0,additionalRooms:0,
+      oven:'yes',refrigerator:'empty',cabinets:'yes',cabinetsEmpty:'yes',cabinetCount:12,drawerCount:6,
+      roomConditions:{'bedrooms:1':{clutter:'heavy',dust:'heavy'},'fullBathrooms:1':{clutter:'low',buildup:'heavy',mold:'heavy'},'kitchens:1':{clutter:'low',grease:'some'}}};
+    const houseBooking={...fixture,estimate:{...fixture.estimate,eligibility:{...fixture.estimate.eligibility,propertyType:'house'}}};
+    for (const serviceKey of ['standard','deep']) {
+      const detailedDraft={serviceKey,unitDetails:[detailedUnit],eligibility:{houseFloorSelection:['Basement']}};
+      const detailedReview=await service.prepare(houseBooking,detailedDraft);
+      const sum=detailedReview.pricingRows.reduce((n,[,amount])=>n+(amount==='Included'?0:Math.round(Number(amount.slice(1))*100)),0);
+      assert.equal(sum,detailedReview.package.subtotalCents,'Displayed service, extras and condition charges reconcile to the trusted subtotal');
+      assert.equal(sum-detailedReview.package.promoDiscount.amountCents+detailedReview.package.taxCents,detailedReview.amountCents);
+      const labels=detailedReview.pricingRows.map(([label])=>label).join('\n');
+      for (const label of ['Inside oven','Inside refrigerator','cabinet','Basement - Bedroom: Heavy dust','Basement - Bedroom: Heavy clutter','Basement - Full bathroom: Heavy buildup','Basement - Full bathroom: Significant mold','Basement - Kitchen: Moderate grease']) assert.ok(labels.includes(label),label);
+    }
+
     let review=await service.prepare(await shared.getBooking(fixture.id),draft);
+    assert.deepEqual(review.pricingRows,[['Hourly Cleaning Service','$293.92']]);
     assert.equal(reservedHours,7,'Only two hours are added to the five-hour reservation; no travel gap between services');
     assert.equal(review.durationHours,2);
     await assert.rejects(service.confirm(await shared.getBooking(fixture.id),{...review,confirm:true,draft:{...draft,unitDetails:[{hours:5}]}}),/changed/);

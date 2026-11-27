@@ -60,6 +60,7 @@ async function prepare(booking, draft) {
   await shared.assertScheduleAvailable(booking.schedule, shared.bookingDurationHours(booking) + duration(booking, quote), booking.id);
   const id = crypto.randomUUID(), expires = Date.now() + 20 * 60 * 1000;
   return { id, expires, reviewKey: reviewKey(booking, quote, id, expires), package: quote.pkg,
+    pricingRows: require('../booking/_payment-receipt-pdf').pricingRows(model.serviceBooking(booking, { quote }), {}),
     amountCents: Math.round(quote.pkg.price * 100), totals: model.totals(booking),
     card: cardLabel(booking), durationHours: duration(booking, quote) };
 }

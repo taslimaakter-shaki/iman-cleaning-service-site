@@ -31,6 +31,10 @@ the transition function; only the server role is allowed.
   authorization, updated invoices and final invoices use that discounted amount.
   Previously authorized additions retain their saved prices, and the original
   service and its discounts are not recalculated.
+- After priorities, Review amount & payment method shows the invoice's service,
+  extras and room-condition line items before tax, followed by the discount,
+  discounted subtotal, tax and total hold. Hourly quotes also show work-hours
+  multiplied by the tax-inclusive hourly rate. This display does not change pricing.
 - The same team continues immediately after the preceding service. Work hours
   are divided by the booked cleaner count. One combined calendar reservation
   contains all services, followed by the existing protected extension and travel

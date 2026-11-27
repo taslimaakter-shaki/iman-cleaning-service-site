@@ -465,3 +465,7 @@ a { color: inherit; }
 .crm-added-price-breakdown > div { display: flex; justify-content: space-between; gap: 20px; padding: 9px 0; border-bottom: 1px solid var(--line); }
 .crm-added-price-breakdown dt { min-width: 0; }
 .crm-added-price-breakdown dd { margin: 0; white-space: nowrap; font-weight: 650; }
+.crm-added-price-section { margin: 20px 0; }
+.crm-added-price-section h4 { margin: 0 0 8px; font-size: 1rem; }
+.crm-added-price-section > .fine { margin: 8px 0; }
+.crm-added-price-breakdown .crm-added-price-total { padding: 12px; border: 0; border-radius: 8px; background: #edf7f8; font-weight: 650; }
