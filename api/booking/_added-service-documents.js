@@ -33,8 +33,7 @@ function invoiceData(booking) {
     paymentMethod:p.cardLast4 ? `${p.cardBrand || 'Card'} ending in ${p.cardLast4}` : 'Saved card'},
     update: {paymentStatus:data.totals.remaining > 0 ? 'Partially paid' : 'Paid', pricingRows:data.pricingRows, discountRows:data.discountRows, paymentRows:[['Original service payments received',money(data.totals.originalPaid)],
       ...data.orders.map(o => [`Added ${o.quote.pkg.serviceLabel} - ${o.status === 'captured' ? 'paid' : o.status === 'authorized' && (!o.captureBefore || Date.parse(o.captureBefore)>Date.now()) ? 'on hold (not paid)' : 'payment pending'}`, money(o.amountCents)]),
-      ['Total paid',money(data.totals.paid)],['Remaining balance',money(data.totals.remaining)]],
-      note:'Card holds are not payments. The remaining balance includes the added service and is collected when the booking is marked Completed. The added work follows the original work immediately, with no gap between services.'} };
+      ['Total paid',money(data.totals.paid)],['Remaining balance',money(data.totals.remaining)]]} };
 }
 async function buildDocuments(booking) {
   const invoice = invoiceData(booking);

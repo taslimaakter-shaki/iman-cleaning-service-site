@@ -353,8 +353,7 @@ function buildSections({ booking, record }) {
   for (const order of addedOrders) {
     sections.push({title:`Added service - ${order.quote.pkg.serviceLabel}`, rows:[
       ['Total work-hours', String(order.workHours)],
-      ['Appointment', 'The same team continues immediately after the preceding work, with no gap between services.'],
-      ['Payment', order.status === 'captured' ? 'Paid' : 'Separate authorization; collected when the booking is marked Completed.']
+      ['Payment', order.status === 'captured' ? 'Paid' : 'Not paid']
     ]});
     const added = addedModel.serviceBooking(booking, order);
     const details = buildSections({booking:added, record:{}}).filter(section =>
