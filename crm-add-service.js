@@ -31,13 +31,19 @@
         const reply = data => c.frame.contentWindow.postMessage({...data,channel:c.channel},location.origin);
         if (event.data.type === 'crm-quote-ready') { reply({type:'crm-quote-context',context:c.context}); return; }
         if (event.data.type === 'crm-quote-close') { close(); return; }
+        if (event.data.type === 'crm-quote-step') { c.dialog.scrollTop = 0; return; }
+        if (event.data.type === 'crm-quote-resize') {
+          const height = event.data.height;
+          if (Number.isFinite(height) && height > 0) c.frame.style.height = `${Math.min(30000, Math.ceil(height))}px`;
+          return;
+        }
         if (event.data.type !== 'crm-quote-review' || c.busy) return;
         c.busy = true;
         try {
           const draft = event.data.draft;
           const review = await api('/api/crm/add-service',{method:'POST',body:JSON.stringify({bookingId:c.booking.id,operation:'preview',draft})});
           if (current !== c) return;
-          c.review = review; c.draft = draft; c.frame.hidden = true;
+          c.review = review; c.draft = draft; c.frame.hidden = true; c.dialog.scrollTop = 0;
           const view = c.dialog.querySelector('[data-added-review]'); view.hidden=false;
           view.innerHTML = `<h3>Review added service</h3><p><strong>${escape(review.package.serviceLabel)}</strong> · ${escape(String(review.package.manHours))} total work-hours</p><div class="crm-detail-grid"><div class="crm-detail"><span>Added service, including tax</span><strong>${money(review.amountCents)}</strong></div><div class="crm-detail"><span>Updated booking total</span><strong>${money(review.totals.total + review.amountCents)}</strong></div><div class="crm-detail"><span>Already paid</span><strong>${money(review.totals.paid)}</strong></div><div class="crm-detail"><span>Remaining after addition</span><strong>${money(review.totals.remaining + review.amountCents)}</strong></div></div><p>The same team continues directly into the added service, with no gap. This adds ${escape(String(review.durationHours))} ${review.durationHours === 1 ? 'hour' : 'hours'} to this appointment.</p><p>Payment method: <strong>${escape(review.card)}</strong></p><p>${money(review.amountCents)} will be placed on hold. It will be collected only when you mark this booking Completed. The customer receives an updated invoice and booking record by email and a text confirmation.</p><p class="fine">If the bank's hold expires before completion, the CRM will require a new authorization.</p><p data-added-status role="status"></p><div class="crm-booking-edit-actions"><button type="button" class="crm-row-button" data-added-back>Back to questions</button><button type="button" class="crm-primary" data-added-confirm>Confirm & place ${money(review.amountCents)} hold</button></div>`;
           view.querySelector('[data-added-back]').onclick=()=>{if(c.busy)return;view.hidden=true;c.frame.hidden=false;reply({type:'crm-quote-edit'});};

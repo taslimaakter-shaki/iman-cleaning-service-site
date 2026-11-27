@@ -1767,6 +1767,7 @@
     if (mobileQuestionTime) mobileQuestionTime.textContent = time;
   };
   const syncMobileQuestion = () => {
+    if (crmQuoteMode) crmReply({type:'crm-quote-step'});
     const activeQuestions = mobileQuestions();
     mobileQuestionIndex = Math.min(mobileQuestionIndex, Math.max(0, activeQuestions.length - 1));
     syncStageProgress();
@@ -1798,7 +1799,7 @@
       state.conditionStep = Math.max(0, Math.min(state.conditionStep, kinds.length));
       conditionPicker.render(kinds[state.conditionStep] || "summary");
       if (mobileQuestionNav) mobileQuestionNav.hidden = false;
-      if (eligibilityButtonLabel) eligibilityButtonLabel.textContent = state.conditionStep === kinds.length ? "Continue to my quote" : "Continue";
+      if (eligibilityButtonLabel) eligibilityButtonLabel.textContent = state.conditionStep === kinds.length && !crmQuoteMode ? "Continue to my quote" : "Continue";
       setQuestionMeta(`Room conditions · ${Math.min(state.conditionStep + 1, kinds.length + 1)} of ${kinds.length + 1}`, "About 2 min left");
       return;
     }
@@ -1812,7 +1813,7 @@
       if (organizationForm) organizationForm.hidden = false;
       if (mobileQuestionNav) mobileQuestionNav.hidden = false;
       setQuestionMeta("Hourly cleaning details · Next: Your quote", "About 1 min left");
-      if (eligibilityButtonLabel) eligibilityButtonLabel.textContent = "See my price";
+      if (eligibilityButtonLabel) eligibilityButtonLabel.textContent = crmQuoteMode ? "Continue" : "See my price";
       return;
     }
     if (recurringDetailsMode) {
@@ -2122,10 +2123,12 @@
     unitCountMode = false;
     quoteDetailsMode = false;
     if (hourlyDetailsTitle) {
-      hourlyDetailsTitle.textContent = "How many work-hours do you need to hire us for?";
+      hourlyDetailsTitle.textContent = crmQuoteMode ? "How many additional work-hours?" : "How many work-hours do you need to hire us for?";
     }
     if (hourlyDetailsHelp) {
-      hourlyDetailsHelp.innerHTML = "<strong>Choose 4–23 work-hours.</strong>";
+      hourlyDetailsHelp.innerHTML = crmQuoteMode
+        ? "<strong>Minimum 4 work-hours.</strong> One work-hour is one person working for one hour. For example, 2 cleaners working for 2 hours = 4 work-hours."
+        : "<strong>Choose 4–23 work-hours.</strong>";
     }
     syncMobileQuestion();
     wizardDialog?.scrollTo({ top: 0, behavior: "smooth" });
@@ -5032,6 +5035,7 @@
   });
 
   function showCrmPriorities() {
+    crmReply({type:'crm-quote-step'});
     let section = form.querySelector('[data-crm-priorities]');
     if (!section) {
       section = document.createElement('section');
@@ -5059,6 +5063,15 @@
 
   if (crmQuoteMode) {
     document.body.classList.add('crm-quote-mode');
+    // Measure the content, not the iframe viewport, so short questions stay compact.
+    let lastHeight = 0;
+    new ResizeObserver(() => {
+      const height = Math.ceil(wizardDialog.getBoundingClientRect().height);
+      if (!wizardDialog.getBoundingClientRect().width || height <= 0 || height === lastHeight) return;
+      lastHeight = height;
+      crmReply({type:'crm-quote-resize', height});
+    }).observe(wizardDialog);
+    serviceChoiceForm.querySelector('h2').textContent = 'Which service would you like to add?';
     let initialized = false;
     window.addEventListener('message', event => {
       if (event.source !== window.parent || event.origin !== window.location.origin || event.data?.channel !== crmQuoteChannel) return;

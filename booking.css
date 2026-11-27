@@ -6530,9 +6530,23 @@ body.crm-quote-mode [data-area-confirmed],
 body.crm-quote-mode [data-booking-save-copy],
 body.crm-quote-mode [data-iman-cookie-banner],
 body.crm-quote-mode .booking-wizard-toolbar,
+body.crm-quote-mode .booking-wizard-backdrop,
+body.crm-quote-mode .booking-question-context,
+body.crm-quote-mode .booking-mobile-question-nav,
+body.crm-quote-mode .booking-help,
 body.crm-quote-mode .site-header,
 body.crm-quote-mode .site-footer { display: none !important; }
-body.crm-quote-mode .booking-wizard { padding: 0; background: white; }
-body.crm-quote-mode .booking-wizard-dialog { width: 100%; max-width: none; max-height: 100dvh; height: 100dvh; border-radius: 0; }
+body.crm-quote-mode { margin: 0; min-height: 0; background: #fff; }
+body.crm-quote-mode .booking-wizard-gate { position: static; display: block; padding: 0; background: #fff; }
+body.crm-quote-mode .booking-wizard-dialog { width: 100%; max-width: none; max-height: none; height: auto; overflow: visible; border: 0; border-radius: 0; background: #fff; box-shadow: none; animation: none; }
+body.crm-quote-mode .booking-wizard-dialog .booking-form { padding: 24px 27px 28px; }
+body.crm-quote-mode .booking-wizard-dialog [data-step="1"] { padding-top: 0; }
+body.crm-quote-mode .booking-wizard-dialog [data-hourly-details-help] { display: block; margin: 12px 0 0; text-align: left; font-size: .875rem; line-height: 1.6; color: var(--text-muted); }
+body.crm-quote-mode .booking-wizard-dialog [data-hourly-details-help] strong { display: block; color: var(--text-strong); }
+body.crm-quote-mode .booking-wizard-dialog input[name="organizationHours"] { min-height: 48px; font-size: 1rem; }
+body.crm-quote-mode .booking-wizard-dialog .booking-actions > button { min-height: 44px; }
 body.crm-quote-mode [data-crm-priorities] [data-crm-scope] { display: grid; gap: 24px; }
 body.crm-quote-mode [data-crm-priorities][hidden] { display: none; }
+@media (max-width: 580px) {
+  body.crm-quote-mode .booking-wizard-dialog .booking-form { padding: 20px; }
+}
