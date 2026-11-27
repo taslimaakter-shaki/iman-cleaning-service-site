@@ -1,7 +1,10 @@
 # CRM added services
 
-This change is prepared locally. It has not been deployed and the migration has
-not been applied to production.
+Deployed on November 27, 2026, from release commit `c3c2374` to
+`dpl_47QCiRSvxjttUriYoJAV98Ygd8NC` (the live www.imancleaningservice.com domain).
+Migration `20261127000000` is applied and recorded in the active production
+project `heapwshoauohspyoldkn`. The anonymous and customer roles cannot execute
+the transition function; only the server role is allowed.
 
 ## Release order
 
@@ -76,3 +79,9 @@ agreement fixture was updated to load production's existing 8 AM helper.
 The new payment/database/API checks and desktop/mobile quote checks pass on the
 release source. Its public ZIP entry is preserved. Production's calendar functions
 were inspected and support consecutive visits and `calendarReservationHours`.
+
+After activation, all seven changed public assets matched the committed release
+byte-for-byte. The new CRM action and existing bookings endpoint rejected
+unauthenticated requests. Desktop hourly and mobile residential flows passed
+against the live static assets, with all API/payment calls intercepted by local
+fixtures. No customer booking, live card charge, or notification was created.
