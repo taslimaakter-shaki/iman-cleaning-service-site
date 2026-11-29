@@ -69,6 +69,7 @@ function calendarReservationHoursForReschedule(teamHours) {
 
 function allowedBookingStatuses(booking) {
   const estimate = booking.estimate || {};
+  if (estimate.partialRefunds?.length) return booking.status === 'Completed' ? ['Completed'] : [];
   if (booking.status === "Cancelled" || estimate.cancellation?.cancelledAt
     || ["refunded", "partially_refunded", "deposit_retained"].includes(estimate.payment?.status)) {
     return [];
@@ -1039,7 +1040,7 @@ async function handler(request, response) {
       return require("../google-calendar/_handler")(request, response);
     }
     if (action === "staff-desk") return require("./_staff-desk").staffDesk(request, response);
-    if (!new Set(["add-service", "employees", "external-payment", "walkthroughs", "additional-work", "bookings", "quotes", "contacts", "email-suppressions", "marketing-campaign", "calls", "conversations", "callbacks", "concerns", "same-day", "voice-token", "voice-call", "customer-message", "customer-call", "payment-link-email", "photo-upload-url", "photo-record", "quote-photo-link", "quote-photo-reminders", "quote-photo-reminder-status"]).has(action)) {
+    if (!new Set(["partial-refund", "add-service", "employees", "external-payment", "walkthroughs", "additional-work", "bookings", "quotes", "contacts", "email-suppressions", "marketing-campaign", "calls", "conversations", "callbacks", "concerns", "same-day", "voice-token", "voice-call", "customer-message", "customer-call", "payment-link-email", "photo-upload-url", "photo-record", "quote-photo-link", "quote-photo-reminders", "quote-photo-reminder-status"]).has(action)) {
       return json(response, 404, { error: "CRM action not found." });
     }
     if (action === "voice-call") return handleVoiceCall(request, response);
@@ -1048,6 +1049,15 @@ async function handler(request, response) {
     }
 
     if (action === "employees") return await require("./_staff-desk").adminStaffDesk(request, response);
+    if (action === 'partial-refund') {
+      response.setHeader('Cache-Control','no-store');
+      if (request.method !== 'POST') return json(response,405,{error:'Method not allowed.'});
+      if (request.headers.origin && request.headers.origin !== new URL(getSiteUrl(request)).origin) return json(response,403,{error:'Origin not allowed.'});
+      const body = await readJsonBody(request);
+      const booking = await getBooking(String(body.bookingId || '').trim());
+      if (!booking) return json(response,404,{error:'Booking not found.'});
+      return json(response,200,await require('./_partial-refund').handle(booking,body));
+    }
     if (action === 'add-service') {
       response.setHeader('Cache-Control', 'no-store');
       if (request.method !== 'POST') return json(response, 405, {error:'Method not allowed.'});

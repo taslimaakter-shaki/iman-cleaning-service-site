@@ -393,6 +393,7 @@ async function refundBookingPayment({
   customerPortal = false,
   stripeCall = stripePost
 }) {
+  if (booking?.estimate?.partialRefunds?.length) throw Object.assign(new Error('Use the completed booking partial-refund workflow for further refunds.'), {statusCode:409});
   const refundCents = Math.max(0, Math.round(Number(amountCents || 0)));
   if (!refundCents) return { id: "", status: "not_refunded", amountCents: 0, refunds: [] };
   const payment = booking?.estimate?.payment || {};

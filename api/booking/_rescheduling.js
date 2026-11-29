@@ -149,6 +149,7 @@ async function settlePriceRefund(booking) {
   return save(booking,{...state,priceRefunds:refunds});
 }
 async function beginCancellation(booking, source) {
+  if (booking.estimate?.partialRefunds?.length) throw fail('This service stays Completed. Use Partial refund for any further refund.');
   const state = booking.estimate?.rescheduling || {};
   const refundDue = Number(state.request?.pricing?.refundCents || 0);
   const refundDone = (state.priceRefunds || []).filter(r=>r.requestId===state.request?.id && r.status==='succeeded').reduce((sum,r)=>sum+r.amountCents,0);

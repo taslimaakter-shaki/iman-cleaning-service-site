@@ -2189,7 +2189,7 @@
       </section>
       <section class="crm-detail-section">
         <h3>Payment</h3>
-        <div class="crm-payment-summary"><div><span>Total</span><strong>${money(payment.totalCents)}</strong></div><div><span>Paid</span><strong>${money(payment.paidCents)}</strong></div><div><span>Remaining</span><strong>${money(payment.remainingCents)}</strong></div></div>
+        <div class="crm-payment-summary"><div><span>Total</span><strong>${money(payment.totalCents)}</strong></div><div><span>${booking.estimate?.partialRefunds?.length ? 'Collected before refunds' : 'Paid'}</span><strong>${money(payment.paidCents)}</strong></div><div><span>Remaining</span><strong>${money(payment.remainingCents)}</strong></div></div>
         ${booking.estimate?.promoDiscount?.amountCents ? `<p class="crm-complete-note"><strong>${escapeHtml(window.imanBookingDiscountName(booking.estimate.promoCode || booking.estimate.promoDiscount.code, booking.estimate.promoDiscount.label))}</strong> applied: ${escapeHtml(String(booking.estimate.promoDiscount.percent || 0))}% off (${money(booking.estimate.promoDiscount.amountCents)}). Original total: ${money(booking.estimate.originalTotalCents || (payment.totalCents + booking.estimate.promoDiscount.amountCents))}.</p>` : ""}
         <p class="crm-complete-note">${booking.status === "Cancelled"
           ? (booking.estimate?.cancellation?.refundCents
@@ -2198,6 +2198,7 @@
           : booking.estimate?.payment?.provider === "external"
             ? `Payment received outside the website (${escapeHtml(({ zelle: "Zelle", cash: "Cash", check: "Check", bank_transfer: "Bank transfer" })[booking.estimate.payment.method] || "manual payment")}). ${money(payment.paidCents)} recorded as paid. No automatic deposit charge, card hold, or balance capture. ${payment.remainingCents > 0 ? `Collect and record the remaining ${money(payment.remainingCents)} separately; marking Completed does not mark it paid.` : "Paid in full."}`
             : `Balance status: ${escapeHtml(String(paymentStatus).replace(/_/g, " "))}. Marking this booking Completed will attempt to capture the remaining ${money(payment.remainingCents)}.`}</p>
+        ${partialRefundDesk?.markup(booking) || ''}
       </section>
       <section class="crm-detail-section">
         <h3>Update booking</h3>
@@ -2370,6 +2371,8 @@
   }
 
   const addedServiceDesk = window.ImanCrmAddService?.create({api, escapeHtml, money,
+    refresh: async id => { await loadBookings({quiet:true}); openBooking(id); }});
+  const partialRefundDesk = window.ImanCrmPartialRefund?.create({api, escapeHtml, money,
     refresh: async id => { await loadBookings({quiet:true}); openBooking(id); }});
 
   async function updateBookingStatus(booking, status, form) {
@@ -3108,6 +3111,16 @@
   });
 
   document.addEventListener("click", (event) => {
+    const refundButton = event.target.closest('[data-partial-refund], [data-check-refund]');
+    if (refundButton && !refundButton.closest('.crm-refund-dialog')) {
+      if (!partialRefundDesk) { toast('Reload the CRM to open Partial refund.', 'error'); return; }
+      const booking = state.bookings.find(item => item.id === state.selectedId);
+      if (booking) {
+        const operation = refundButton.hasAttribute('data-partial-refund') ? partialRefundDesk.open(booking) : partialRefundDesk.check(booking,refundButton);
+        operation.catch(error=>toast(error.message,'error'));
+      }
+      return;
+    }
     const addedServiceButton = event.target.closest('[data-add-service], [data-added-action]');
     if (addedServiceButton) {
       if (!addedServiceDesk) { toast('Reload the CRM to open Add service.', 'error'); return; }

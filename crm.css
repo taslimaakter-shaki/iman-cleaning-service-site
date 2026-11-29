@@ -458,6 +458,22 @@ a { color: inherit; }
 .crm-add-service-dialog .crm-dialog-head > div { min-width: 0; }
 .crm-add-service-dialog .crm-dialog-head > div > p:last-child { font-size: .875rem; line-height: 1.5; overflow-wrap: anywhere; }
 .crm-add-service-dialog .crm-dialog-close { min-width: 36px; min-height: 36px; }
+.crm-refund-dialog { width: min(680px, calc(100% - 28px)); max-height: calc(100dvh - 30px); }
+.crm-refund-dialog .crm-dialog-head p { margin: .35rem 0; }
+.crm-refund-fields { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(0, 2fr); gap: 16px; }
+.crm-refund-fields label { display: flex; flex-direction: column; gap: 8px; font-size: .875rem; font-weight: 600; }
+.crm-refund-fields input, .crm-refund-fields textarea { box-sizing: border-box; width: 100%; padding: 12px; border: 1px solid #b6dce0; border-radius: 10px; font: inherit; font-weight: 400; font-size: 16px; }
+.crm-refund-fields textarea { resize: vertical; }
+.crm-refund-review { margin: 16px 0; }
+.crm-refund-review > div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 14px; padding: 12px 0; border-bottom: 1px solid #d7e5e3; }
+.crm-refund-review dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.crm-refund-controls { margin-top: 20px; }
+.crm-refund-entry { padding: 14px 0; border-top: 1px solid #d7e5e3; overflow-wrap: anywhere; }
+.crm-refund-entry p { margin: 6px 0; white-space: pre-wrap; }
+@media (max-width: 520px) {
+  .crm-refund-fields { grid-template-columns: 1fr; }
+  .crm-refund-dialog .crm-booking-edit-actions { flex-wrap: wrap; }
+}
 .crm-added-service-order { margin-top: 1rem; padding: 1rem; border: 1px solid #d7e5e3; border-radius: 12px; }
 .crm-added-service-order .crm-row-button { margin: .3rem .3rem .3rem 0; }
 
