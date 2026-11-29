@@ -13,9 +13,17 @@ const clone = structuredClone;
     await db.exec(fs.readFileSync('supabase-schema.sql','utf8').match(/create table if not exists public.bookings \([\s\S]*?\n\);/)[0]);
     await db.exec(fs.readFileSync('supabase/migrations/20261127000000_crm_added_services.sql','utf8'));
     await db.exec(fs.readFileSync('supabase/migrations/20261129000000_completed_booking_partial_refunds.sql','utf8'));
+    await db.exec(fs.readFileSync('supabase/migrations/20261129010000_partial_refund_email_receipts.sql','utf8'));
     const fixture = {id:'BK-REFUND-TEST',status:'Completed',created_at:new Date().toISOString(),service:'deep',service_label:'Deep Cleaning',schedule:'2030-01-01T08:00:00-05:00',schedule_label:'',bedrooms_label:'',bathrooms_label:'',sqft:0,client_name:'Preview Customer',phone:'2025550100',email:'preview@example.test',address:'Test address',addons:[],notes:'',estimate:{total:630,payment:{status:'paid',paymentType:'deposit_25',stripeCustomerId:'cus_test',totalCents:63000,depositCents:15750,paidCents:63000,depositPaymentIntentId:'pi_deposit',remainingCents:0,remaining:{status:'captured',amountCents:47250,paymentIntentId:'pi_balance'}},addedServices:[{id:'extra',status:'captured',confirmedAt:'2026-11-20',amountCents:30400,paymentIntentId:'pi_added',quote:{pkg:{serviceLabel:'Hourly Cleaning'}}}]}};
     let additional = [], intents, refunds, keys, posts, loseResponse = false, failWrite = false, nextStatus = 'succeeded';
+    let emails=[], emailError=false;
+    require('../api/quote/_shared').getGoogleClients=()=>({gmail:{users:{messages:{send:async({requestBody})=>{
+      emails.push(Buffer.from(requestBody.raw,'base64url').toString());
+      if(emailError)throw new Error('Email response lost');
+      return {data:{id:'mock_email'}};
+    }}}}});
     function resetStripe() {
+      emails=[];emailError=false;
       refunds = new Map();keys = new Map();posts=[];nextStatus='succeeded';additional=[];
       intents=new Map(['deposit','balance','added','additional'].map((name,i)=>{
         const amount=[15750,47250,30400,16000][i];
@@ -23,6 +31,7 @@ const clone = structuredClone;
       }));
     }
     const current=async()=>clone((await db.query('select * from bookings where id=$1',[fixture.id])).rows[0]);
+    require('../api/booking/_shared').getBooking=async id=>id===fixture.id?current():null;
     const reset=async()=>{
       await db.exec('truncate bookings');
       await db.query('insert into bookings select * from jsonb_populate_record(null::bookings,$1)',[JSON.stringify(fixture)]);
@@ -30,9 +39,9 @@ const clone = structuredClone;
     };
     store.request=async path=>{assert.match(path,/^iman_additional_work_orders\?/);return clone(additional);};
     store.rpc=async(name,p)=>{
-      assert.equal(name,'iman_partial_refund_transition');
+      assert(['iman_partial_refund_transition','iman_partial_refund_notice'].includes(name));
       if(failWrite && p.p_operation==='record'){failWrite=false;throw new Error('database write lost');}
-      return (await db.query('select iman_partial_refund_transition($1,$2,$3,$4) result',[p.p_booking_id,p.p_id,p.p_operation,JSON.stringify(p.p_payload)])).rows[0].result;
+      return (await db.query(`select ${name}($1,$2,$3,$4) result`,[p.p_booking_id,p.p_id,p.p_operation,JSON.stringify(p.p_payload)])).rows[0].result;
     };
     process.env.STRIPE_SECRET_KEY='sk_test_mock';process.env.BOOKING_MANAGEMENT_SECRET='test-refund-key';
     global.fetch=async(url,options={})=>{
@@ -80,8 +89,11 @@ const clone = structuredClone;
     assert.equal(posts.length,0);
     const paidBefore=clone(fixture.estimate.payment);
     const result=await confirm(review);assert.equal(result.operation.status,'succeeded');
+    assert.equal(result.operation.emailReceipt.status,'sent');assert.equal(emails.length,1);
+    assert.match(emails[0],/IMAN-Refund-Receipt/);assert.match(emails[0],/application\/pdf/);
     assert.equal(posts.length,2);assert.equal(posts[0].metadata.staff_reason,'Incomplete area <review>');
     await confirm(review);assert.equal(posts.length,2,'A repeated confirmation never refunds twice');
+    assert.equal(emails.length,1,'A repeated confirmation never emails twice');
     assert.equal((await current()).status,'Completed');assert.deepEqual((await current()).estimate.payment,paidBefore,'Original paid history is preserved');
     assert.equal(model.summary(await current()).refundedCents,40000);
     assert.equal((await service.handle(await current(),{operation:'context'})).availableCents,53400);
@@ -105,10 +117,17 @@ const clone = structuredClone;
 
     await reset();review=await preview('100');nextStatus='pending';
     assert.equal((await confirm(review)).operation.status,'pending');assert.equal(model.summary(await current()).pendingCents,10000);
+    assert.equal(emails.length,0,'Pending refunds do not send a success receipt');
     refunds.get('re_1').status='succeeded';
-    assert.equal((await service.handle(await current(),{operation:'check',id:review.id})).operation.status,'succeeded');assert.equal(posts.length,1);
+    await service.handleRefundEvent({type:'refund.updated',data:{object:refunds.get('re_1')}});
+    assert.equal((await current()).estimate.partialRefunds[0].status,'succeeded');assert.equal(posts.length,1);assert.equal(emails.length,1,'A pending refund sends its receipt after the verified webhook confirms success');
+    await service.handleRefundEvent({type:'refund.updated',data:{object:refunds.get('re_1')}});assert.equal(emails.length,1,'Duplicate webhook cannot resend email');
+    refunds.get('re_1').status='failed';intents.get('pi_added').latest_charge.amount_refunded=0;
+    await service.handleRefundEvent({type:'refund.failed',data:{object:refunds.get('re_1')}});
+    assert.equal((await current()).estimate.partialRefunds[0].status,'failed','A later bank failure is not left marked as successful');assert.equal(emails.length,1);
     await reset();review=await preview('100');nextStatus='failed';
     assert.equal((await confirm(review)).operation.status,'failed');assert.equal(model.summary(await current()).refundedCents,0);
+    assert.equal(emails.length,0,'Failed refunds do not send a success receipt');
     assert.equal((await service.handle(await current(),{operation:'context'})).availableCents,93400);
 
     await reset();
@@ -117,6 +136,17 @@ const clone = structuredClone;
     assert.equal(concurrent.filter(r=>r.status==='fulfilled').length,1);assert.equal(posts.length,1,'Only one of two competing reviews is accepted');
     await reset();review=await preview('100');
     await Promise.all([confirm(review),confirm(review)]);assert.equal(posts.length,1,'Concurrent retries share one Stripe key');
+    assert.equal(emails.length,1,'Concurrent confirmations claim one email');
+    await reset();review=await preview('100');emailError=true;
+    assert.equal((await confirm(review)).operation.emailReceipt.status,'uncertain');
+    await confirm(review);assert.equal(emails.length,1,'Uncertain email delivery is never blindly resent');assert.equal(posts.length,1);
+    await reset();
+    await db.query('update bookings set email=$1 where id=$2',['',fixture.id]);
+    review=await preview('100');
+    assert.equal((await confirm(review)).operation.emailReceipt.status,'failed');assert.equal(emails.length,0);
+    await db.query('update bookings set email=$1 where id=$2',['corrected@example.test',fixture.id]);
+    const retryEmail=await service.handle(await current(),{operation:'check',id:review.id});
+    assert.equal(retryEmail.operation.emailReceipt.status,'sent');assert.equal(posts.length,1,'Retrying a receipt never refunds again');assert.match(emails[0],/To: corrected@example.test/);
 
     await reset();
     // A dashboard refund is included even if it was never saved in this CRM.

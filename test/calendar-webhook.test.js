@@ -5,13 +5,14 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { Readable } = require('node:stream');
 const secret = 'whsec_test_only';
-let confirmed = 0, expired = 0, additional = 0, approvals = 0, calendarStatus = 'created';
+let confirmed = 0, expired = 0, additional = 0, approvals = 0, refunds = 0, calendarStatus = 'created';
 const moduleBox = { exports: {} };
 const dependencies = {
   '../quote/_shared': { cleanText: value => String(value || ''), json: (r, status, body) => Object.assign(r, { status, body }) },
   '../quote/_payment-record': { sendPaymentRecordForSessionId: async ({ sessionId }) => { assert.equal(sessionId, 'cs_test_mock'); confirmed++; return { bookingConfirmed: true, calendarStatus }; } },
   '../booking/_additional-work': { recordAdditionalWorkPayment: async () => { additional++; return {}; } },
   '../booking/_additional-approval': { handlePaymentEvent: async () => { approvals++; return { orderId: 'mock-order', status: 'paid' }; } },
+  '../crm/_partial-refund': { handleRefundEvent: async () => { refunds++; return {processed:true}; } },
   '../booking/_calendar': { releaseExpiredSession: async () => { expired++; } }
 };
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../api/stripe/webhook.js'), 'utf8'), {
@@ -46,5 +47,13 @@ async function call(event, options = {}) {
     assert.equal((await call({ ...event, data: { object: { ...event.data.object, metadata: { payment_type: 'deposit_25' } } } })).body.processed, false);
   }
   assert.equal(approvals, 5);
+  for (const type of ['refund.created','refund.updated','refund.failed']) {
+    const event={type,data:{object:{id:'re_mock',metadata:{iman_refund_id:'refund-operation',booking_id:'BK-TEST'}}}};
+    assert.equal((await call(event,{noSignature:true})).status,400);
+    assert.equal((await call(event,{secret:'wrong'})).status,400);
+    assert.equal((await call(event)).body.processed,true);
+    assert.equal((await call({...event,data:{object:{...event.data.object,metadata:{}}}})).body.processed,false);
+  }
+  assert.equal(refunds,3,'Only signed CRM refund events reach receipt processing');
   console.log('Calendar webhook tests passed: signed raw body, invalid/stale signature rejection, paid-only processing, calendar retries, expiry, asynchronous payments and unchanged additional-work routing.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

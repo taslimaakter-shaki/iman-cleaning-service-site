@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const store = require('../booking/_additional-store');
 const model = require('../booking/_partial-refunds');
+const receipt = require('../booking/_partial-refund-receipt');
 const fail = (message, statusCode = 409) => Object.assign(new Error(message), {statusCode, safeRefundMessage:true});
 const idOf = value => typeof value === 'string' ? value : value?.id;
 const validId = id => /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id || '');
@@ -108,7 +109,7 @@ async function prepare(booking, body, reviewId = crypto.randomUUID(), expires = 
   const availableCents = payments.reduce((sum,p)=>sum+p.availableCents,0);
   const allocations = allocate(payments,amountCents);
   const review = {id:reviewId, expires, bookingId:booking.id, amountCents, reason, availableCents,
-    remainingRefundableCents:availableCents-amountCents, allocations};
+    remainingRefundableCents:availableCents-amountCents, allocations, receiptContext:receipt.context(booking,payments)};
   review.reviewKey = signature({review, estimate:booking.estimate, payments});
   return review;
 }
@@ -147,7 +148,27 @@ async function processOperation(booking, operation) {
       return {operation, needsAttention:true};
     }
   }
+  if (['succeeded','partially_succeeded'].includes(operation.status)) {
+    try {operation=await receipt.notify(booking.id,operation.id);}
+    catch {return {operation,receiptNeedsAttention:true};}
+  }
   return {operation};
+}
+
+async function handleRefundEvent(event) {
+  const incoming=event.data?.object;
+  if (!['refund.created','refund.updated','refund.failed'].includes(event.type) || !validId(incoming?.metadata?.iman_refund_id)) return {processed:false};
+  const booking=await require('../booking/_shared').getBooking(incoming.metadata.booking_id);
+  const operation=model.entries(booking).find(o=>o.id===incoming.metadata.iman_refund_id);
+  if (!operation) return {processed:false};
+  const refund=await stripe(`refunds/${encodeURIComponent(incoming.id)}`);
+  const part=operation.allocations.find(p=>p.chargeId===idOf(refund.charge));
+  if (!part) throw fail('Refund does not match this booking.');
+  await transition(booking.id,operation.id,'record',{chargeId:part.chargeId,verifiedCurrent:true,...verifyRefund(refund,booking.id,operation,part)});
+  const latest=await require('../booking/_shared').getBooking(booking.id);
+  const result=await processOperation(latest,model.entries(latest).find(o=>o.id===operation.id));
+  if (result.needsAttention || result.receiptNeedsAttention) throw fail('Refund follow-up needs another attempt.',503);
+  return {processed:true};
 }
 
 async function handle(booking, body) {
@@ -175,7 +196,7 @@ async function handle(booking, body) {
   if (typeof body.reviewKey !== 'string' || !/^[a-f0-9]{64}$/.test(body.reviewKey)
     || !crypto.timingSafeEqual(Buffer.from(body.reviewKey),Buffer.from(review.reviewKey))) throw fail('The payment or refund details changed. Review the refund again.');
   const operation = await transition(booking.id,review.id,'begin',{expectedEstimate:booking.estimate,
-    order:{id:review.id,amountCents:review.amountCents,reason:review.reason,allocations:review.allocations}});
+    order:{id:review.id,amountCents:review.amountCents,reason:review.reason,allocations:review.allocations,receiptContext:review.receiptContext}});
   return processOperation(booking,operation);
 }
-module.exports = {handle, prepare, input, allocate, sources, processOperation, verifyRefund};
+module.exports = {handle, prepare, input, allocate, sources, processOperation, verifyRefund, handleRefundEvent};

@@ -126,6 +126,10 @@ module.exports = async function handler(request, response) {
     verifyStripeSignature(rawBody, request.headers["stripe-signature"], webhookSecret);
 
     const event = JSON.parse(rawBody.toString("utf8"));
+    if (['refund.created','refund.updated','refund.failed'].includes(event.type) && event.data?.object?.metadata?.iman_refund_id) {
+      const result = await require('../crm/_partial-refund').handleRefundEvent(event);
+      return json(response,200,{received:true,...result});
+    }
     if (['payment_intent.succeeded', 'payment_intent.payment_failed', 'payment_intent.processing', 'payment_intent.requires_action', 'payment_intent.canceled'].includes(event.type)
         && event.data?.object?.metadata?.payment_type === 'additional_work_approval') {
       const result = await require('../booking/_additional-approval').handlePaymentEvent(event);

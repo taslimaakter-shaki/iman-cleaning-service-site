@@ -42,7 +42,9 @@ begin
       select value,(ordinality-1)::integer into part,part_idx from jsonb_array_elements(parts) with ordinality where value->>'chargeId'=p_payload->>'chargeId';
       if part is null or p_payload->>'status' not in ('succeeded','pending','requires_action','failed','canceled') or coalesce(p_payload->>'refundId','') !~ '^re_[a-zA-Z0-9_]+$' then raise exception 'Invalid refund result.'; end if;
       if part->>'refundId' is not null and part->>'refundId' is distinct from p_payload->>'refundId' then raise exception 'Refund identifier changed.'; end if;
-      if part->>'status' in ('succeeded','failed','canceled') then return o; end if;
+      if part->>'status' in ('succeeded','failed','canceled') and not (
+        part->>'status'='succeeded' and coalesce(p_payload->>'verifiedCurrent','')='true' and p_payload->>'status' in ('failed','canceled')
+      ) then return o; end if;
       part:=part||jsonb_build_object('refundId',p_payload->>'refundId','status',p_payload->>'status','checkedAt',now());
       parts:=jsonb_set(parts,array[part_idx::text],part);
       select count(*),count(*) filter(where x->>'status'='succeeded'),count(*) filter(where x->>'status' in ('failed','canceled')),count(*) filter(where x->>'status' in ('pending','requires_action'))
