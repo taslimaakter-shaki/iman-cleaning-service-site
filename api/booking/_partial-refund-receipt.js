@@ -30,7 +30,7 @@ function receiptFor(operation) {
 function message(r) {
   const first=String(r.customer || 'there').trim().split(/\s+/)[0];
   const paragraphs=[`Hi ${first},`,
-    `We've issued a refund of ${money(r.amountCents)} to your original payment method for booking ${r.orderNumber}.`,
+    `We've issued a refund of ${money(r.amountCents)} (including tax) to your original payment method for booking ${r.orderNumber}.`,
     `Reason: ${r.reason}`,
     'Your refund receipt is attached for your records. It shows the amount refunded and your updated payment totals.',
     'Your bank may take several business days to display the credit. If the refund covers more than one original payment, you may see separate credits.',
@@ -65,7 +65,7 @@ function buildPdf(r) {
     };
     brand();text('Refund Receipt',left,y,width,21,true);y+=34;
     doc.rect(left,y,width,46).fillAndStroke('#f1f7ec','#639b38');
-    text('AMOUNT REFUNDED',left+12,y+10,300,8,true,teal);text(money(r.amountCents),right-140,y+8,128,18,true,teal,'right');
+    text('AMOUNT REFUNDED (INCLUDING TAX)',left+12,y+10,300,8,true,teal);text(money(r.amountCents),right-140,y+8,128,18,true,teal,'right');
     text('Refund issued to the original payment method',left+12,y+29,width-24,8,false,muted);y+=49;
     title('Refund Information');
     info('Customer',r.customer,'Order number',r.orderNumber);
@@ -77,7 +77,7 @@ function buildPdf(r) {
     row('Service total before this refund',money(r.serviceTotalCents));
     row('Total payments collected',money(r.collectedCents));
     if(r.previousRefundsCents)row('Previous refunds',`-${money(r.previousRefundsCents)}`);
-    row('This refund',`-${money(r.amountCents)}`,true);
+    row('This refund (including tax)',`-${money(r.amountCents)}`,true);
     row('Total refunded',money(r.totalRefundedCents));
     row('Net amount paid after refunds',money(r.netPaidCents),true);
     title('Reason for Refund');
