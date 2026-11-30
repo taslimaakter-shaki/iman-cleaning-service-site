@@ -2114,6 +2114,15 @@
       quoteContactForm?.elements.quoteFirstName?.focus();
     }, 40);
   };
+  const requireQuoteEmail = () => {
+    if (crmQuoteMode) return true;
+    const emailInput = quoteContactForm.elements.quoteEmail;
+    emailInput.value = value("email").trim();
+    if (emailInput.checkValidity()) return true;
+    showQuoteContact();
+    setStatus(quoteContactStatus, "Enter a valid email address to continue.");
+    return false;
+  };
   const enterOrganizationDetails = () => {
     conditionMode = false;
     organizationMode = true;
@@ -4542,6 +4551,7 @@
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (startingCheckout) return;
+    if (!requireQuoteEmail()) return;
     const status = document.querySelector("[data-checkout-status]");
     if (belowBookingMinimum()) { showBookingMinimum(); return; }
     if (!state.agreementReview.accepted || state.agreementReview.contextFingerprint !== agreementContextFingerprint()) {
@@ -4737,6 +4747,7 @@
       closeZipGate();
       openWizard();
       goToStep(2);
+      if (!requireQuoteEmail()) return;
       if (state.serviceKey === "recurring" && (!value("recurringOrderNumber") || !value("recurringPlan"))) {
         goToStep(1);
         enterRecurringDetails();

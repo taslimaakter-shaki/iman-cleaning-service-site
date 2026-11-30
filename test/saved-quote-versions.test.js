@@ -63,9 +63,12 @@ const get=url=>handler({method:'GET',headers:{host:'example.test'},query:{token:
  assert.equal(opened.recurringPlan,'weekly');
  const source=fs.readFileSync('book-now.js','utf8');
  const controls=Object.fromEntries(['recurringOrderNumber','recurringPlan','firstName','lastName','email','phone','houseFloorSelection'].map(name=>[name,{value:''}]));
- const state={};let lookup;
+ const state={};let lookup,contactPrompted=false;
+ const quoteContactForm={elements:Object.fromEntries(['quoteFirstName','quoteLastName','quoteEmail','quotePhone'].map(name=>[name,{value:''}]))};
+ quoteContactForm.elements.quoteEmail.checkValidity=function(){return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(this.value);};
  const noop=()=>{};
- const browser=vm.createContext({state,form:{elements:controls},quoteContactForm:null,zipStatus:null,URL,
+ const browser=vm.createContext({state,form:{elements:controls},quoteContactForm,zipStatus:null,URL,crmQuoteMode:false,
+   showQuoteContact:()=>{contactPrompted=true},quoteContactStatus:{},setStatus:noop,
    window:{location:{href:recurring.quoteUrl}},value:name=>controls[name]?.value||'',serviceArea:{normalize:x=>x},canUseInstantQuoteZip:()=>false,
    allMobileQuestions:[],fetch:async(url,args)=>{
      if(!args)return{ok:true,json:async()=>opened};
@@ -74,12 +77,18 @@ const get=url=>handler({method:'GET',headers:{host:'example.test'},query:{token:
    },showQuoteLoadError:message=>{throw Error(message)},
    ...Object.fromEntries(['syncAnswerChoices','showQuoteLoading','syncServiceChoice','syncPropertyTypeChoice','syncUnitCount','renderQuoteOverview','syncQuotedServiceCopy',
      'renderPriceBreakdown','showSavedQuoteDelivery','hideQuoteLoading','closeZipGate','openWizard','goToStep'].map(name=>[name,noop]))});
- vm.runInContext(source.slice(source.indexOf('  const restoreSavedQuote ='),source.indexOf('  const savedQuoteToken ='))+
+ vm.runInContext(source.slice(source.indexOf('  const requireQuoteEmail ='),source.indexOf('  const enterOrganizationDetails ='))+
+   source.slice(source.indexOf('  const restoreSavedQuote ='),source.indexOf('  const savedQuoteToken ='))+
    source.slice(source.indexOf('  const availabilityRequest ='),source.indexOf('  const showSavedQuoteDelivery =')),browser);
  await vm.runInContext("restoreSavedQuote('test')",browser);
  await vm.runInContext('availabilityRequest()',browser);
  assert.equal(lookup.previousOrderNumber,'12345678');
  assert.equal(lookup.recurringPlan,'weekly');
+ assert.equal(contactPrompted,false,'An existing quote with email continues normally');
+ const savedEmail=opened.customer.email;opened.customer.email='';
+ await vm.runInContext("restoreSavedQuote('phone-only')",browser);
+ assert.equal(contactPrompted,true,'Older phone-only quotes prompt for email before booking');
+ opened.customer.email=savedEmail;
  delete opened.recurringOrderNumber;
  delete opened.recurringPlan;
  let recovery=false,restoredStep;
@@ -304,5 +313,18 @@ const get=url=>handler({method:'GET',headers:{host:'example.test'},query:{token:
  assert.equal(actual.calculateResidentialQuoteBundle(noClutterOpened.unitDetails,'move',noClutterOpened.eligibility).priceCents,21500);
  assert.equal((await get(clutteredMovingSaved.quoteUrl)).package.priceCents,clutteredMovingOpened.package.priceCents);
 
- console.log('Saved quote versions: immutable details/prices/contacts, changed-content delivery, concurrent deduplication, consent and partial-delivery retry passed. Providers mocked.');
+ // A phone-only quote saved before email became required can still be opened
+ // and updated with email, while the original record remains unchanged.
+ const phoneOnlyLegacy=structuredClone(records.values().next().value);
+ phoneOnlyLegacy.quoteId='SAVED-LEGACY-PHONE-ONLY';phoneOnlyLegacy.customer.email='';records.set(phoneOnlyLegacy.quoteId,phoneOnlyLegacy);
+ const phoneOnlyToken=handler.encodeSavedQuote({version:phoneOnlyLegacy.version,quoteId:phoneOnlyLegacy.quoteId,expiresAt:phoneOnlyLegacy.expiresAt});
+ const phoneOnlyUrl='https://example.test/book-now.html?quote='+encodeURIComponent(phoneOnlyToken);
+ assert.equal((await get(phoneOnlyUrl)).customer.email,'');
+ const updatedContact=await post({...body,previousQuoteToken:phoneOnlyToken,customer:{...body.customer,email:'updated@example.invalid',phone:''}});
+ assert.equal(updatedContact.status,201,updatedContact.error);
+ const updatedContactQuote=await get(updatedContact.quoteUrl);
+ assert.equal(updatedContactQuote.customer.email,'updated@example.invalid');assert.equal(updatedContactQuote.customer.phone,'');
+ assert.equal((await get(phoneOnlyUrl)).customer.email,'','Keep the original saved record immutable');
+
+ console.log('Saved quote versions: immutable details/prices/contacts, changed-content delivery, concurrent deduplication, consent, partial-delivery retry and legacy contact update passed. Providers mocked.');
 })().catch(e=>{console.error(e);process.exitCode=1});

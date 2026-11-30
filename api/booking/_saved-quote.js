@@ -407,30 +407,29 @@ function applySavedQuotePromotion(pkg, body, customer, bookings = []) {
   return eligible ? applyPromotion(pkg, eligible) : pkg;
 }
 
-function cleanCustomer(input = {}) {
-  const customer = {
+function normalizeCustomer(input = {}) {
+  return {
     firstName: cleanText(input.firstName, 80),
     lastName: cleanText(input.lastName, 80),
     email: cleanText(input.email, 180).toLowerCase(),
     phone: normalizePhoneNumber(input.phone)
   };
+}
+
+function cleanCustomer(input = {}) {
+  const customer = normalizeCustomer(input);
   if (!customer.firstName || !customer.lastName) {
     const error = new Error("Enter your first name and last name.");
     error.statusCode = 400;
     throw error;
   }
-  if (customer.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(customer.email)) {
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(customer.email)) {
     const error = new Error("Enter a valid email address.");
     error.statusCode = 400;
     throw error;
   }
   if (cleanText(input.phone, 40) && !customer.phone) {
     const error = new Error("Enter a valid phone number.");
-    error.statusCode = 400;
-    throw error;
-  }
-  if (!customer.phone) {
-    const error = new Error("Enter your mobile phone number.");
     error.statusCode = 400;
     throw error;
   }
@@ -451,7 +450,9 @@ function quoteDetailsKey(input) {
     : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]))
     : typeof value === "string" ? value.trim() : value;
   return JSON.stringify(canonical({ eligibility: input.eligibility, unitDetails: input.unitDetails,
-    pricingMode: input.pricingMode, customer: cleanCustomer(input.customer), ...recurringQuoteDetails(input) }));
+    // Older saved quotes may lack email. Compare their stored details without
+    // applying today's validation; the submitted customer is validated first.
+    pricingMode: input.pricingMode, customer: normalizeCustomer(input.customer), ...recurringQuoteDetails(input) }));
 }
 
 function deliveryKey(request, customer, consent = {}, quote = {}) {
@@ -580,8 +581,8 @@ module.exports = async function handler(request, response) {
       return json(response, 200, result);
     }
     const recent = recentDelivery(key);
-    if (recent && (recent.delivery.email === "sent" || (!customer.email && recent.delivery.email === "not_available")) && recent.delivery.sms === "sent") {
-      return json(response, 200, { saved: true, quoteUrl: recent.quoteUrl, delivery: { email: customer.email ? "already_sent" : "not_available", sms: "already_sent" } });
+    if (recent && recent.delivery.email === "sent" && (recent.delivery.sms === "sent" || (!customer.phone && recent.delivery.sms === "not_available"))) {
+      return json(response, 200, { saved: true, quoteUrl: recent.quoteUrl, delivery: { email: "already_sent", sms: customer.phone ? "already_sent" : "not_available" } });
     }
     const deliver = async () => {
       const quoteId = recent?.quoteId || `SAVED-${now.toString(36).toUpperCase()}-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
