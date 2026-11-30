@@ -2674,7 +2674,7 @@
     const match = String(dateString || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
     if (!match) return false;
     const weekday = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))).getUTCDay();
-    return weekday >= 2 && weekday <= 5;
+    return weekday === 5;
   };
   const scheduleDate = (schedule) => String(schedule || "").match(/^(\d{4}-\d{2}-\d{2})T/)?.[1] || "";
   const scheduleTime = (schedule) => String(schedule || "").match(/T(\d{2}:\d{2})/)?.[1] || "";

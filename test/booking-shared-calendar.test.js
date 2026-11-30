@@ -29,7 +29,7 @@ for (const events of [
 ]) {
   const original = JSON.stringify(events);
   assert.deepEqual(shared.availableSlotsForDate(smallCleaning, "2030-11-20", events), expectedAfternoon);
-  assert(shared.planBookingDay("2030-11-20T12:00:00-05:00", 3, events));
+  assert(shared.planBookingDay("2030-11-20T13:00:00-05:00", 3, events));
   assert.equal(shared.planBookingDay("2030-11-20T11:30:00-05:00", 3, events), null);
   assert.equal(JSON.stringify(events), original, "Calendar normalization must not rewrite source records");
 }
@@ -38,8 +38,8 @@ assert.deepEqual(
   shared.availableSlotsForDate(smallCleaning, "2030-11-20", [busy("span", "08:00", 3)]),
   "An unbookable gap between busy events must not hide the free afternoon"
 );
-const separated = [busy("a", "08:00", 1), busy("b", "16:00", 1)];
-assert(shared.planBookingDay("2030-11-20T11:00:00-05:00", 3, separated), "Keep genuinely bookable gaps");
+const separated = [busy("a", "08:00", 1), busy("b", "18:00", 1)];
+assert(shared.planBookingDay("2030-11-20T12:00:00-05:00", 3, separated), "Keep genuinely bookable gaps");
 assert.equal(shared.bookingDurationHours(vacation), 216);
 for (const day of ['2026-11-06', '2026-11-16', '2026-11-20']) {
   assert.deepEqual(shared.availableSlotsForDate(smallCleaning, day, [vacation]),
@@ -55,6 +55,8 @@ const afterBlock = shared.availableSlotsForDate(smallCleaning, '2026-11-15', [pa
 assert(afterBlock.some(slot => slot.time === '12:00'), 'The event ending at 8 AM allows service after its travel buffer');
 assert(!afterBlock.some(slot => slot.time === '08:00'), 'The travel buffer still applies');
 
+// This historical migration harness retains the former two-hour travel policy.
+// Current-policy database coverage lives in four-hour-scheduling-policy.test.js.
 async function database() {
   const db = new PGlite();
   await db.exec('create role anon; create role authenticated; create role service_role;');
@@ -82,8 +84,8 @@ async function insert(db, b) {
   await assert.rejects(insert(db, record('instant-too-soon', '18:30')), /conflicts/);
   await insert(db, record('instant-boundary', '19:00', 0.5));
   assert.deepEqual(shared.availableSlotsForDate({teamHours: 2}, '2030-09-12', [record('custom', '08:00', 9)]), []);
-  assert.deepEqual(shared.availableSlotsForDate({teamHours: 0.5}, '2030-09-12', [record('custom', '08:00', 9)]).map(s=>s.time)[0], '19:00');
-  assert.equal(shared.availableSlotsForDate({teamHours: 4}, '2030-09-12', [record('flexible', '08:00', 3, 'Confirmed', {calendarReservationHours:4})])[0].time, '14:00');
+  assert.deepEqual(shared.availableSlotsForDate({teamHours: 0.5}, '2030-09-12', [record('custom', '08:00', 9)]).map(s=>s.time)[0], '20:00');
+  assert.equal(shared.availableSlotsForDate({teamHours: 4}, '2030-09-12', [record('flexible', '08:00', 3, 'Confirmed', {calendarReservationHours:4})])[0].time, '15:00');
   // Price never determines time; fractional on-site duration is not forced to one hour.
   assert.equal(shared.bookingDurationHours(record('fractional', '08:00', .25)), .25);
   assert.equal(shared.bookingDurationHours(record('flexible', '08:00', 3, 'Confirmed', {calendarReservationHours: 4})), 4);

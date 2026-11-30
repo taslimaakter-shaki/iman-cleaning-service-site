@@ -43,6 +43,7 @@ function resume(preference, savedSlots) {
     monthKeyForDate: date => date.slice(0, 7), displayTime: time => time,
     setSchedulerStatus: noop, renderCalendar: noop, renderTimeSlots: noop, persistBookingDraft: noop });
   vm.runInContext([
+    section('  const isEightAmOnlyBookingDate =', '  const monthKeyForDate ='),
     section("  const slotsForDate =", "  const setSchedulerStatus ="),
     section("  const pairedSlot =", "  visitPlanControl?.addEventListener"),
     section("  const restoreDraftAppointment =", "  const restoreBookingDraft ="),

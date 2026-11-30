@@ -14,8 +14,8 @@ const TIME_ZONE = "America/New_York";
 const { OPEN_TIME, CLOSE_TIME, EXTENSION_HOURS, residentialDayReview, splitVisitHours, nextDate } = require("../../booking-day");
 // Every customer-facing arrival option reserves the expected on-site duration
 // plus one protected extension hour in calendarReservationHours. Keep another
-// two hours after that protected block for travel to the next appointment.
-const APPOINTMENT_GAP_HOURS = 2;
+// three hours after that protected block: four hours from the estimated finish.
+const APPOINTMENT_GAP_HOURS = 3;
 const SLOT_INTERVAL_MINUTES = 30;
 // Customers may book any available slot beginning at 8:00 AM on the next
 // calendar day, even when they book late the night before. Same-day slots are
@@ -1416,7 +1416,7 @@ async function supabaseRequest(path, options = {}) {
   const text = await response.text();
   const data = text ? JSON.parse(text) : null;
   if (!response.ok) {
-    if (data?.code === "23P01") throw Object.assign(new Error("That appointment conflicts with another booking's reserved service capacity or two-hour travel window. Please choose another time."), { statusCode: 409, code: '23P01' });
+    if (data?.code === "23P01") throw Object.assign(new Error("That appointment conflicts with another booking or the required time between jobs. Please choose another time."), { statusCode: 409, code: '23P01' });
     throw Object.assign(new Error(data?.message || "Booking storage request failed."), {
       statusCode: response.status,
       details: data
@@ -1791,7 +1791,7 @@ async function listActiveBookings() {
   const records = [];
   if (hasSupabaseConfig()) {
     for (let offset = 0; ; offset += 500) {
-      const page = await supabaseRequest(`?select=id,status,schedule,estimate,created_at&status=in.(New,Confirmed,Cleaner%20assigned,In%20progress,Completed)&order=id.asc&limit=500&offset=${offset}`);
+      const page = await supabaseRequest(`?select=id,status,schedule,estimate,created_at,calendar_policy_version&status=in.(New,Confirmed,Cleaner%20assigned,In%20progress,Completed)&order=id.asc&limit=500&offset=${offset}`);
       records.push(...(page || []));
       if (page.length < 500) break;
       if (offset >= 49500) throw Object.assign(new Error("Availability could not be checked completely. Please contact our team."), { statusCode: 503 });
@@ -1809,7 +1809,22 @@ async function assertScheduleAvailable(startIso, hours, excludeBookingId = '') {
   const start = new Date(startIso).getTime();
   if (!Number.isFinite(start) || start <= Date.now() || !Number.isFinite(hours) || hours <= 0 || hours > 200) throw Object.assign(new Error("Choose a future start time and valid on-site duration."), { statusCode: 400 });
   const [bookings, calendar] = await Promise.all([listActiveBookings(), googleCalendarBusyRecords(toZonedIso(localDateString(new Date(start)), '00:00'), toZonedIso(localDateString(new Date(start)), '23:59'))]);
-  if (!slotAvailable(startIso, hours, bookings.concat(calendar.records).filter(b => b.id !== excludeBookingId && b.id !== excludeBookingId + ":visit2"))) throw Object.assign(new Error("That appointment conflicts with another booking's reserved service capacity or two-hour travel window. Choose another time."), { statusCode: 409 });
+  const date = localDateString(new Date(start));
+  const own = bookings.find(b => (b.id === excludeBookingId || b.id === excludeBookingId + ':visit2')
+      && localDateString(new Date(b.schedule)) === date);
+  const preference = own?.estimate?.arrivalPreference;
+  const time = timeStringForDate(new Date(start));
+  const agreedStart = own && (Date.parse(own.schedule) === start || (own.calendar_policy_version === 1
+      && preference?.flexible && preference.confirmationStatus !== 'confirmed'
+      && time >= preference.windowStart && time <= preference.windowEnd));
+  if (isEightAmOnlyBookingDate(date)) {
+    if (!agreedStart && (time !== '08:00' || bookings.some(b => b.id !== excludeBookingId
+      && b.id !== excludeBookingId + ':visit2' && localDateString(new Date(b.schedule)) === date))) {
+      throw Object.assign(new Error('Friday has one appointment at 8:00 AM. Choose an available date.'), { statusCode: 409 });
+    }
+  }
+  const legacyCandidate = Boolean(agreedStart && own.calendar_policy_version === 1 && hours === bookingDurationHours(own));
+  if (!planBookingDay(startIso, hours, bookings.concat(calendar.records).filter(b => b.id !== excludeBookingId && b.id !== excludeBookingId + ":visit2"), Date.now(), legacyCandidate)) throw Object.assign(new Error("That appointment conflicts with another booking or the required time between jobs. Choose another time."), { statusCode: 409 });
 }
 
 // A flexible booking's schedule is provisional until an arrival time is confirmed.
@@ -1835,7 +1850,7 @@ function prepareBookingDay(date, records, now = Date.now()) {
     const { start, end } = bookingInterval(record);
     if (end + gap <= open || start - gap >= close) continue;
     if (!flexibleBooking(record, now) || localDateString(new Date(start)) !== date) {
-      fixed.push({ id: record.id, start, end });
+      fixed.push({ id: record.id, start, end, legacy: record.calendar_policy_version === 1 });
       continue;
     }
     const preference = record.estimate.arrivalPreference;
@@ -1845,7 +1860,8 @@ function prepareBookingDay(date, records, now = Date.now()) {
     const duration = end - start;
     const earliest = Math.max(open, now, Date.parse(toZonedIso(date, preference.windowStart)));
     const latest = Math.min(close - duration, Date.parse(toZonedIso(date, preference.windowEnd)));
-    jobs.push({ id: record.id, start, end, duration, earliest, latest, preference });
+    jobs.push({ id: record.id, start, end, duration, earliest, latest, preference,
+      legacyBefore: record.calendar_policy_version === 1, legacyAfter: record.calendar_policy_version === 1 });
   }
 
   // Existing fixed commitments occupy time regardless of how they were recorded.
@@ -1856,9 +1872,10 @@ function prepareBookingDay(date, records, now = Date.now()) {
     if (period && interval.start <= period.end + gap) {
       period.end = Math.max(period.end, interval.end);
       period.duration = period.end - period.start;
+      period.legacyAfter = period.end === interval.end ? interval.legacy : period.legacyAfter;
       period.members.push(interval);
     } else {
-      period = { ...interval, earliest: interval.start, latest: interval.start,
+      period = { ...interval, legacyBefore: interval.legacy, legacyAfter: interval.legacy, earliest: interval.start, latest: interval.start,
         duration: interval.end - interval.start, members: [interval] };
       jobs.push(period);
     }
@@ -1866,32 +1883,37 @@ function prepareBookingDay(date, records, now = Date.now()) {
   return { open, close, jobs };
 }
 
-function planBookingDay(startIso, reservedHours, records, now = Date.now()) {
+function planBookingDay(startIso, reservedHours, records, now = Date.now(), legacyCandidate = false) {
   const start = Date.parse(startIso);
   const day = prepareBookingDay(localDateString(new Date(start)), records, now);
-  return planStartOnDay(start, reservedHours, day);
+  return planStartOnDay(start, reservedHours, day, legacyCandidate);
 }
 
-function planStartOnDay(start, reservedHours, day) {
-  const gap = APPOINTMENT_GAP_HOURS * 3600000;
+function planStartOnDay(start, reservedHours, day, legacyCandidate = false) {
   const duration = reservedHours * 3600000;
   if (!Number.isFinite(start) || !Number.isFinite(duration) || duration <= 0 || start < day.open || start + duration > day.close) return null;
   const jobs = day.jobs.slice();
-  jobs.push({ id: '__candidate__', earliest: start, latest: start, duration });
+  jobs.push({ id: '__candidate__', earliest: start, latest: start, duration, legacyBefore: legacyCandidate, legacyAfter: legacyCandidate });
   // Earliest-deadline ordering is a search heuristic, not a greedy acceptance rule.
   jobs.sort((a, b) => a.latest - b.latest || a.id.localeCompare(b.id));
   const failed = new Set();
-  function search(remaining, cursor) {
+  // Only unchanged reservations made before the policy change may keep their
+  // old spacing with one another. Every gap next to a new candidate is three
+  // hours after the protected reservation (four after the estimated finish).
+  const minimumGap = (jobs.some(job => job.legacyBefore) ? 2 : APPOINTMENT_GAP_HOURS) * 3600000;
+  function search(remaining, cursor, previousLegacy = null) {
     if (!remaining.length) return [];
     const earliest = Math.max(cursor, Math.min(...remaining.map(j => j.earliest)));
     const deadline = Math.max(...remaining.map(j => j.latest + j.duration));
-    if (earliest + remaining.reduce((sum, j) => sum + j.duration, 0) + (remaining.length - 1) * gap > deadline) return null;
-    const key = remaining.map(j => j.id).join('|') + ':' + cursor;
+    if (earliest + remaining.reduce((sum, j) => sum + j.duration, 0) + (remaining.length - 1) * minimumGap > deadline) return null;
+    const key = remaining.map(j => j.id).join('|') + ':' + cursor + ':' + previousLegacy;
     if (failed.has(key)) return null;
     for (let index = 0; index < remaining.length; index++) {
-      const job = remaining[index], begins = Math.max(cursor, job.earliest);
+      const job = remaining[index];
+      const gap = previousLegacy === null ? 0 : (previousLegacy && job.legacyBefore ? 2 : APPOINTMENT_GAP_HOURS) * 3600000;
+      const begins = Math.max(cursor + gap, job.earliest);
       if (begins > job.latest) continue;
-      const tail = search(remaining.filter((_, i) => i !== index), begins + job.duration + gap);
+      const tail = search(remaining.filter((_, i) => i !== index), begins + job.duration, Boolean(job.legacyAfter));
       if (tail) {
         const intervals = job.members || [{ id: job.id, start: begins, end: begins + job.duration }];
         return intervals.map(({ id, start, end }) => ({
@@ -1962,7 +1984,9 @@ function slotsForPreparedDay(pkg, dateString, day, minimumStartMs) {
       anchors.add(Date.parse(toZonedIso(dateString, pref.windowStart)) + length + travel);
       anchors.add(Date.parse(toZonedIso(dateString, pref.windowEnd)) - travel - protectedDuration);
       for (const offset of [...offsets]) {
-        if (offset + length + travel <= close - open) offsets.add(offset + length + travel);
+        for (const spacing of job.legacyAfter ? [2 * 3600000, travel] : [travel]) {
+          if (offset + length + spacing <= close - open) offsets.add(offset + length + spacing);
+        }
       }
     }
   }
@@ -2198,11 +2222,13 @@ function isEightAmOnlyBookingDate(dateString) {
   const match = String(dateString || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!match) return false;
   const weekday = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))).getUTCDay();
-  return weekday >= 2 && weekday <= 5;
+  return weekday === 5;
 }
 
-function applyCustomerArrivalSchedulePolicy(slots, dateString) {
+function applyCustomerArrivalSchedulePolicy(slots, dateString, bookings = []) {
   if (!isEightAmOnlyBookingDate(dateString)) return slots;
+  if (bookings.some(booking => booking.source !== 'google-calendar'
+    && localDateString(new Date(booking.schedule)) === dateString)) return [];
   return slots
     .filter(slot => slot.time === "08:00")
     .map(slot => ({ ...slot, anytimeEligible: false, arrivalPolicy: "exact_8am" }));
@@ -2248,7 +2274,7 @@ async function availableSlotSets(packages, days = MAX_ADVANCE_BOOKING_DAYS, now 
         ...slot,
         anytimeEligible: !datesWithoutAnytime.has(dateString)
       }));
-      for (const slot of applyCustomerArrivalSchedulePolicy(candidateSlots, dateString)) {
+      for (const slot of applyCustomerArrivalSchedulePolicy(candidateSlots, dateString, bookings)) {
         const flexibleEligible = planStartOnDay(Date.parse(slot.value), extendedHours, day) !== null;
         slotSets[index].push({ ...slot, flexibleEligible, flexibleTeamHours: extendedHours, calendarChecked: calendarAvailability.connected });
       }

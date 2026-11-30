@@ -10,7 +10,7 @@ const slot={value:'test',time:'08:00',flexibleEligible:true,anytimeEligible:fals
 assert.equal(slotMatchesArrivalPreference(slot,'any_day'),false);assert.equal(slotMatchesArrivalPreference(slot,'morning'),true);
 const source=fs.readFileSync('book-now.js','utf8'),state={selectedDate:'2030-11-06',package:{teamHours:1}};
 let slots=[slot];const ctx=vm.createContext({state,slotsForDate:()=>slots});
-vm.runInContext(source.slice(source.indexOf('  const ARRIVAL_OPTIONS ='),source.indexOf('  const arrivalWindowText =')),ctx);
+vm.runInContext(source.slice(source.indexOf('  const isEightAmOnlyBookingDate ='),source.indexOf('  const monthKeyForDate ='))+source.slice(source.indexOf('  const selectedDateUsesEightAmOnlyPolicy ='),source.indexOf('  const arrivalWindowText =')),ctx);
 assert.equal(vm.runInContext('visibleArrivalOptions().map(o=>o.key).join(",")',ctx),'morning,afternoon');
 assert.equal(vm.runInContext('slotsForArrivalOption(arrivalOption("any_day")).length',ctx),0);
 slots=[{...slot,anytimeEligible:true}];assert.equal(vm.runInContext('visibleArrivalOptions().length',ctx),3);

@@ -42,9 +42,9 @@ const iso = (day,time='08:00') => shared.toZonedIso('2030-11-'+day,time);
     await insert(morningPair);
     for(const day of [25,26]) {
       const existing=[{...morningPair,schedule:iso(day)}];
-      assert(shared.planBookingDay(iso(day,'17:38'),2.5,existing),'A later 90-minute cleaning plus its buffer fits');
-      assert.equal(shared.planBookingDay(iso(day,'17:37'),2.5,existing),null,'Travel gap is required');
-      assert.equal(shared.planBookingDay(iso(day,'17:38'),3,existing),null,'Cleaning and buffer must finish before closing');
+      assert(shared.planBookingDay(iso(day,'18:38'),1.5,existing),'A later half-hour cleaning plus its buffer fits');
+      assert.equal(shared.planBookingDay(iso(day,'18:37'),1.5,existing),null,'Travel gap is required');
+      assert.equal(shared.planBookingDay(iso(day,'18:38'),2,existing),null,'Cleaning and buffer must finish before closing');
       await assert.rejects(insert(booking('too-early-'+day,iso(day,'17:37'),{calendarReservationHours:2.5})),/cannot fit|No daily schedule/);
       await assert.rejects(insert(booking('too-long-'+day,iso(day,'17:38'),{calendarReservationHours:3})),/within 8 AM to 8:30 PM|cannot fit|No daily schedule/);
       await insert(booking('later-'+day,iso(day,'17:38'),{teamHours:1.5,calendarReservationHours:2.5}));

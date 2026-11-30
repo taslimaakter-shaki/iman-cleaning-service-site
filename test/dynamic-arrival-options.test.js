@@ -32,8 +32,8 @@ function actualOptions(teamHours, records) {
   return arrival.markArrivalOptions(shared.availableSlotsForDate({ teamHours }, day, records).map(slot => ({ ...slot, flexibleEligible: !!shared.planBookingDay(slot.value, teamHours + 1, records) })))
     .flatMap(slot => slot.arrivalOptions.map(key => [key, slot.time]));
 }
-assert.deepEqual(actualOptions(2.5, [fixed]), [['morning', '08:00'], ['afternoon', '12:30']]);
-assert.deepEqual(actualOptions(4, [fixed]), [['morning', '11:00']]);
-assert.deepEqual(actualOptions(2.25, [fixed]), [['morning', '08:00'], ['afternoon', '12:45']]);
+assert.deepEqual(actualOptions(2.5, [fixed]), [['morning', '11:30']]);
+assert.deepEqual(actualOptions(4, [fixed]), [['morning', '10:00']]);
+assert.deepEqual(actualOptions(2.25, [fixed]), [['morning', '11:45']]);
 const flexible = { id: 'flex', status: 'Confirmed', schedule: shared.toZonedIso(day, '08:00'), estimate: { calendarReservationHours: 2.5, arrivalPreference: { flexible: true, windowStart: '08:00', windowEnd: '18:00', confirmationStatus: 'pending' } } };
 assert.deepEqual(actualOptions(2.5, [flexible]), [['morning','08:00'], ['afternoon','17:00']]);

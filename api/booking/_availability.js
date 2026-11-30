@@ -3,6 +3,7 @@ const {
   availableSlotsForPackage,
   residentialAvailability,
   EXTENSION_HOURS,
+  APPOINTMENT_GAP_HOURS,
   calculateHourlyCleaningQuote,
   calculateResidentialQuoteBundle,
   catalogForClient,
@@ -22,7 +23,7 @@ module.exports = async function handler(request, response) {
     }
     if (request.method === "GET" && request.query?.calendarStatus === "1") {
       await require('./_calendar').assertCalendarReady();
-      return json(response, 200, { ready: true, gapHours: 2, protectedExtensionHours: EXTENSION_HOURS, paymentFlow: process.env.BOOKING_PAYMENT_FLOW === "server" ? "server" : "hosted", prepaymentHold: process.env.BOOKING_PAYMENT_FLOW !== "hosted_unreserved" });
+      return json(response, 200, { ready: true, gapHours: APPOINTMENT_GAP_HOURS, protectedExtensionHours: EXTENSION_HOURS, paymentFlow: process.env.BOOKING_PAYMENT_FLOW === "server" ? "server" : "hosted", prepaymentHold: process.env.BOOKING_PAYMENT_FLOW !== "hosted_unreserved" });
     }
     if (request.method === "GET" && request.query?.googleCalendarStatus === "1") {
       try {

@@ -9,6 +9,7 @@ const context = vm.createContext({ state, visitPlanControl: null, scheduleSelect
   setSchedulerStatus() {}, renderCalendar() {}, renderTimeSlots() {}, persistBookingDraft() {},
   longDate: date => date, recurringPlanContext: { windowStart: '2030-12-01', windowEnd: '2030-12-31', percent: 10 }
 });
+vm.runInContext(source.slice(source.indexOf('  const isEightAmOnlyBookingDate ='), source.indexOf('  const monthKeyForDate =')), context);
 vm.runInContext(code, context);
 const slot = (date, flexibleEligible, anytimeEligible = true, arrivalOptions = []) => ({ date, flexibleEligible, anytimeEligible, arrivalOptions });
 context.slots = [slot('2030-12-01', false), slot('2030-12-02', true),

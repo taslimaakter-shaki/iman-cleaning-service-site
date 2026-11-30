@@ -13,8 +13,8 @@ const make = (id, time, labor, flexible = true, start = '08:00', end = '17:30') 
     arrivalPreference: { flexible, key: flexible ? 'any_day' : 'exact', windowStart: start, windowEnd: end, confirmationStatus: flexible ? 'pending' : 'confirmed' } }
 });
 const first = make('first', '08:00', 4);
-let plan = shared.planBookingDay(iso('13:00'), 3.5, [first]);
-assert(plan); assert.equal(plan.at(-1).end, new Date(iso('16:30')).toISOString());
+let plan = shared.planBookingDay(iso('14:00'), 3.5, [first]);
+assert(plan); assert.equal(plan.at(-1).end, new Date(iso('17:30')).toISOString());
 // A fixed later provisional start must not hide available capacity before/after it.
 const late = make('late', '15:00', 4);
 plan = shared.planBookingDay(iso('15:00'), 3.5, [late]);
@@ -41,12 +41,12 @@ const fixedMorning = make('fixed-morning', '08:00', 2, false);
 const tenToEleven = { ...external, schedule: iso('10:00'), estimate: { teamHours: 1 } };
 const movable = make('movable', '09:00', 2);
 const mixed = [movable, tenToEleven, fixedMorning];
-const afternoonPlan = shared.planBookingDay(iso('17:00'), 3, mixed);
+const afternoonPlan = shared.planBookingDay(iso('19:00'), 1.5, mixed);
 assert(afternoonPlan);
-for (const [id, expected] of [['fixed-morning','08:00'], [tenToEleven.id,'10:00'], ['movable','13:00']]) {
+for (const [id, expected] of [['fixed-morning','08:00'], [tenToEleven.id,'10:00'], ['movable','14:00']]) {
   assert.equal(Date.parse(afternoonPlan.find(job => job.id === id).start), Date.parse(iso(expected)));
 }
-assert.equal(shared.planBookingDay(iso('16:59'), 3, mixed), null, 'Travel also separates the moved booking from the new one');
+assert.equal(shared.planBookingDay(iso('18:59'), 1.5, mixed), null, 'Travel also separates the moved booking from the new one');
 for (const cleaning of [late, pinned]) {
   for (const time of ['10:00', '11:30', '12:00', '14:00', '17:00']) {
     assert.equal(

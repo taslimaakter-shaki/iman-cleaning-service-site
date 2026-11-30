@@ -44,7 +44,7 @@ async function googleTests() {
   events.push(event('free','2030-09-12T07:00:00-04:00','2030-09-12T22:00:00-04:00',{transparency:'transparent'}));
   events.push(event('busy','2030-09-12T08:00:00-04:00','2030-09-12T17:00:00-04:00'));
   let slots=await shared.availableSlotsForPackage({teamHours:.5},2,new Date('2030-09-10T12:00:00Z'));
-  assert.deepEqual(slots.filter(s=>s.date==='2030-09-12').map(s=>s.time).join(','),'19:00,19:30,20:00');
+  assert.deepEqual(slots.filter(s=>s.date==='2030-09-12').map(s=>s.time).join(','),'20:00');
   assert(calls.some(c=>c.pageToken==='page-two'),'All Google pages must be read');
   events[1].extendedProperties={private:{iman_booking_id:'booking-own'}};
   slots=await shared.availableSlotsForPackage({teamHours:9},2,new Date('2030-09-10T12:00:00Z'),'booking-own');
@@ -54,7 +54,7 @@ async function googleTests() {
   events.push(event('early-b', '2030-09-12T09:00:00-04:00', '2030-09-12T10:00:00-04:00'));
   slots = await shared.availableSlotsForPackage({ teamHours: 2 }, 2, new Date('2030-09-10T12:00:00Z'));
   assert(slots.some(s => s.date === '2030-09-12' && s.time === '14:00' && s.flexibleEligible), 'Back-to-back imported events leave the afternoon bookable');
-  await shared.assertScheduleAvailable('2030-09-12T12:00:00-04:00', 3);
+  await shared.assertScheduleAvailable('2030-09-12T13:00:00-04:00', 3);
   await assert.rejects(shared.assertScheduleAvailable('2030-09-12T11:30:00-04:00', 3), /conflicts with another booking/);
   events.length = 0;
   const onDay = time => `2030-09-12T${time}:00-04:00`;
@@ -62,14 +62,14 @@ async function googleTests() {
     .filter(slot => slot.date === '2030-09-12' && slot.flexibleEligible).map(slot => slot.time);
   events.push(event('one-block', onDay('08:00'), onDay('11:00')));
   const afterMorning = await protectedStarts();
-  assert.equal(afterMorning.length, 10);
+  assert.equal(afterMorning.length, 8);
   assert(afterMorning.includes('14:00'));
   stored = [{ id: 'confirmed', status: 'Confirmed', schedule: onDay('08:00'), estimate: { teamHours: 1, calendarReservationHours: 2 } }];
   for (const start of ['10:00', '09:30']) {
     events.splice(0, events.length, event('separate', onDay(start), onDay('11:00')));
     assert.deepEqual(await protectedStarts(), afterMorning, 'Fixed booking and adjacent or overlapping event occupy the same morning');
-    await shared.assertScheduleAvailable(onDay('13:00'), 3);
-    await assert.rejects(shared.assertScheduleAvailable(onDay('12:59'), 3), /conflicts with another booking/);
+    await shared.assertScheduleAvailable(onDay('14:00'), 3);
+    await assert.rejects(shared.assertScheduleAvailable(onDay('13:59'), 3), /conflicts with another booking/);
   }
   stored = [];
   events.length = 0;
@@ -87,7 +87,7 @@ async function googleTests() {
   await shared.assertScheduleAvailable('2030-11-20T08:00:00-05:00', 3);
   await assert.rejects(shared.assertScheduleAvailable('2030-11-10T08:00:00-05:00', 3), /conflicts with another booking/);
   await assert.rejects(shared.assertScheduleAvailable('2030-11-16T13:00:00-05:00', 3), /conflicts with another booking/);
-  await shared.assertScheduleAvailable('2030-11-16T13:30:00-05:00', 3);
+  await shared.assertScheduleAvailable('2030-11-16T14:30:00-05:00', 3);
   events.length = 0;
   for (const extra of [{ transparency: 'transparent' }, { status: 'cancelled' }]) {
     events.push(event('ignored-long-block', '2030-11-07T00:00:00-05:00', '2030-12-07T00:00:00-05:00', extra));
@@ -101,6 +101,15 @@ async function googleTests() {
   assert(slots.filter(s=>s.date==='2030-09-11').every(s=>s.anytimeEligible===true));
   slots=await shared.availableSlotsForPackage({teamHours:1},2,new Date('2030-09-10T12:00:00Z'),'long');
   assert(slots.every(s=>s.anytimeEligible===true),'Rescheduling excludes the current booking itself');
+  stored = [
+    {id:'legacy-first',status:'Confirmed',calendar_policy_version:1,schedule:onDay('08:00'),estimate:{calendarReservationHours:2}},
+    {id:'legacy-second',status:'Confirmed',calendar_policy_version:1,schedule:onDay('12:00'),estimate:{calendarReservationHours:2,arrivalPreference:{flexible:true,windowStart:'08:00',windowEnd:'18:30'}}}
+  ];
+  await shared.assertScheduleAvailable(onDay('12:00'),2,'legacy-second');
+  await assert.rejects(shared.assertScheduleAvailable(onDay('12:00'),2),/conflicts/);
+  stored = [{id:'legacy-friday',status:'Confirmed',calendar_policy_version:1,schedule:'2030-09-13T15:00:00-04:00',estimate:{calendarReservationHours:2,arrivalPreference:{flexible:true,windowStart:'08:00',windowEnd:'18:30'}}}];
+  await shared.assertScheduleAvailable('2030-09-13T14:00:00-04:00',2,'legacy-friday');
+  await assert.rejects(shared.assertScheduleAvailable('2030-09-13T08:00:00-04:00',2),/Friday/);
   stored=[];
   outage=true;await assert.rejects(shared.assertScheduleAvailable('2030-09-12T08:00:00-04:00',2),/could not be verified/);outage=false;
   const booking={id:'booking-own',schedule:'2030-09-12T08:00:00-04:00',estimate:{teamHours:9},client_name:'Test',email:''};
@@ -123,7 +132,7 @@ async function googleTests() {
   assert.deepEqual(mirrors.map(event=>event.start.dateTime),['2030-09-12T12:00:00.000Z','2030-09-13T12:00:00.000Z']);
   assert.notEqual(mirrors[0].id,mirrors[1].id);
   stored=[{...split,status:'Confirmed'}];
-  await assert.rejects(shared.assertScheduleAvailable(split.estimate.secondVisitSchedule,2),/conflicts/);
+  await assert.rejects(shared.assertScheduleAvailable(split.estimate.secondVisitSchedule,2),/conflicts|Friday already|Friday has/);
   await shared.assertScheduleAvailable(split.estimate.secondVisitSchedule,2,split.id);
 }
 async function rescheduleTests() {
