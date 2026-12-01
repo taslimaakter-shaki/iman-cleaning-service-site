@@ -42,7 +42,8 @@ async function resolve(body) {
       pkg = found.record.packageSnapshot || require('../booking/_saved-quote').validateAndPrice(found.record).pkg;
       pkg = require('../booking/_saved-quote').applySavedQuotePromotion(pkg, found.record, found.record.customer, bookings);
       pkg = require('../booking/_discount').applyPackageDiscount(pkg, found.state.manualDiscount);
-      let preference = arrival.arrivalPreferenceForKey(body.arrivalPreference || 'any_day', pkg.teamHours);
+      let preference = arrival.assertNewBookingArrivalPreferenceEligible(pkg,
+        arrival.arrivalPreferenceForKey(body.arrivalPreference || 'morning', pkg.teamHours));
       const slots = await shared.availableSlotsForPackage(pkg);
       const date = text(body.serviceDate, 10);
       const fixedSlot = preference.fixedStart ? slots.find(s => s.date === date && arrival.slotMatchesArrivalPreference(s, preference)) : null;

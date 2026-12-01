@@ -36,6 +36,7 @@ let requestedHours=24,availabilityCalls=0;
 const box={exports:{}};
 vm.runInNewContext(fs.readFileSync('api/booking/_availability.js','utf8'),{module:box,require:name=>{
   if(name==='./_service-policy') return require('../api/booking/_service-policy');
+  if(name==='./_arrival-preference') return require('../api/booking/_arrival-preference');
   assert.equal(name,'./_shared');
   return {...shared,readJsonBody:async()=>({pricingMode:'hourly_formula',serviceKey:'hourly',serviceZip:'11218',unitDetails:[{hours:requestedHours}]}),
     availableSlotsForPackage:async pkg=>{availabilityCalls++;return shared.availableSlotsForDate(pkg,'2030-11-20',[]).filter(slot=>shared.planBookingDay(slot.value,pkg.teamHours+1,[]))},
@@ -50,6 +51,7 @@ vm.runInNewContext(fs.readFileSync('api/booking/_availability.js','utf8'),{modul
  assert.equal(allowed.status,200);
  assert.equal(allowed.slots.length,1);
  assert.equal(allowed.slots[0].time,'08:00');
+ assert.equal(allowed.slots[0].anytimeEligible,false);
 })().catch(e=>{console.error(e);process.exitCode=1});
 
 for (let hours=4;hours<=23;hours++) {

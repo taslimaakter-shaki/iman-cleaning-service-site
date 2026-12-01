@@ -118,29 +118,18 @@ function load(file, dependencies, extras = {}) {
   }
   body.customer.phone = originalPhone;
 
-  const flexiblePkg = require('../api/booking/_arrival-preference').applyArrivalDiscount(pkg, 'any_day');
+  // Old pages and saved drafts must not create a new flexible booking or payment.
   body.arrivalPreference = 'any_day';
-  body.agreementReview.contextFingerprint = JSON.stringify({
-    packageId: flexiblePkg.id,
-    total: flexiblePkg.price,
-    laborHours: flexiblePkg.manHours,
-    schedule: slot.value
-  });
-  await handler(request, {});
-  assert.equal(result.status, 201, result.error);
-  assert.equal(stripe.get('line_items[0][price_data][unit_amount]'), String(Math.round(flexiblePkg.priceCents * 0.25)));
-  assert.equal(stripe.get('metadata[total_amount_cents]'), String(flexiblePkg.priceCents));
-  assert.equal(stripe.get('metadata[remaining_amount_cents]'), String(flexiblePkg.priceCents - Math.round(flexiblePkg.priceCents * 0.25)));
-  assert.equal(stripe.get('metadata[arrival_preference]'), 'any_day');
-  assert.equal(stripe.get('metadata[arrival_discount_cents]'), String(flexiblePkg.arrivalDiscount.amountCents));
-  assert.equal(booking.estimate.arrivalPreference.flexible, true);
-  assert.equal(booking.estimate.arrivalPreference.confirmationStatus, 'pending');
-  assert.equal(booking.estimate.arrivalPreference.windowLabel, '8:00 AM–5:30 PM');
-  assert.equal(booking.estimate.arrivalPreference.windowEnd, '17:30');
-  assert.equal(booking.estimate.calendarReservationHours, flexiblePkg.teamHours + 1);
-  assert.equal(booking.estimate.payment.totalCents, flexiblePkg.priceCents);
-  assert.equal(booking.estimate.payment.depositCents, Math.round(flexiblePkg.priceCents * 0.25));
-  assert.match(booking.schedule_label, /Estimated arrival 8:00 AM–5:30 PM/);
+  for (const flow of ['hosted', 'hosted_unreserved', 'server']) {
+    testEnv.BOOKING_PAYMENT_FLOW = flow;
+    const previousBooking = booking, previousSessions = f.sessions.length;
+    await handler(request, {});
+    assert.equal(result.status, 400);
+    assert.match(result.error, /Anytime arrival is no longer available for new bookings/);
+    assert.equal(booking, previousBooking, 'Retired arrival choices cannot create a booking');
+    assert.equal(f.sessions.length, previousSessions, 'Retired arrival choices cannot reach Stripe');
+  }
+  delete testEnv.BOOKING_PAYMENT_FLOW;
 
   const originalSlot = { ...slot };
   for (const [preferenceKey, time, value] of [

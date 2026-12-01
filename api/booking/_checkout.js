@@ -30,7 +30,7 @@ const { authenticatedUser } = require("../account/_shared");
 const calendar = require('./_calendar');
 const {
   applyArrivalDiscount,
-  assertArrivalPreferenceEligible,
+  assertNewBookingArrivalPreferenceEligible,
   arrivalPreferenceForKey,
   preferenceForSlot,
   arrivalWindowLabel,
@@ -320,7 +320,7 @@ module.exports = async function handler(request, response) {
     const visitHours = halfHours || pkg.teamHours;
     let arrivalPreference = arrivalPreferenceForKey(body.arrivalPreference || "exact", visitHours);
     if (halfHours && arrivalPreference.key === "exact") return json(response, 400, { error: "Choose an arrival option for both visits." });
-    arrivalPreference = assertArrivalPreferenceEligible(pkg, arrivalPreference);
+    arrivalPreference = assertNewBookingArrivalPreferenceEligible(pkg, arrivalPreference);
     const selectedSlot = cleanText(body.schedule, 80);
     const slots = halfHours ? await residentialAvailability(pkg, eligibilityZip, true) : await availableSlotsForPackage(pkg);
     const slot = slots.find((item) => item.value === selectedSlot && slotMatchesArrivalPreference(item, arrivalPreference));

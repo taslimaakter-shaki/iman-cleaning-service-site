@@ -35,6 +35,20 @@ function assertArrivalPreferenceEligible(pkg, preferenceValue) {
   return preference;
 }
 
+// Keep legacy arrival windows and discounts available for existing bookings,
+// but require a fixed arrival time when creating a new booking.
+function assertNewBookingArrivalPreferenceEligible(pkg, preferenceValue) {
+  const preference = assertArrivalPreferenceEligible(pkg, preferenceValue);
+  if (preference.key === "any_day" || preference.flexible) {
+    throw arrivalError("Anytime arrival is no longer available for new bookings. Please choose an available arrival time.");
+  }
+  return preference;
+}
+
+function newBookingArrivalSlots(slots) {
+  return slots.map(slot => ({ ...slot, anytimeEligible: false }));
+}
+
 function minutes(value) {
   const [hour, minute] = String(value || "").split(":").map(Number);
   return Number.isFinite(hour) && Number.isFinite(minute) ? hour * 60 + minute : NaN;
@@ -164,6 +178,8 @@ module.exports = {
   preferenceForSlot,
   applyArrivalDiscount,
   assertArrivalPreferenceEligible,
+  assertNewBookingArrivalPreferenceEligible,
+  newBookingArrivalSlots,
   arrivalPreferenceForKey,
   arrivalWindowEnd,
   arrivalWindowLabel,

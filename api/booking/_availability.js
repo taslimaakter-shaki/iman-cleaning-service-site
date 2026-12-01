@@ -1,4 +1,5 @@
 const { assertServiceAvailable } = require("./_service-policy");
+const { newBookingArrivalSlots } = require("./_arrival-preference");
 const {
   availableSlotsForPackage,
   residentialAvailability,
@@ -51,14 +52,14 @@ module.exports = async function handler(request, response) {
       if (serviceKey === "hourly" && body.pricingMode === "hourly_formula") {
         const pkg = calculateHourlyCleaningQuote(body.unitDetails?.[0]?.hours);
         const slots = await availableSlotsForPackage(pkg);
-        return json(response, 200, { package: packageForClient(pkg), slots });
+        return json(response, 200, { package: packageForClient(pkg), slots: newBookingArrivalSlots(slots) });
       }
       if (!["standard", "recurring", "deep", "move", "post"].includes(serviceKey) || body.pricingMode !== `${serviceKey}_formula`) {
         return json(response, 400, { error: "This pricing request is not supported." });
       }
       const pkg = calculateResidentialQuoteBundle(body.unitDetails, serviceKey, body.eligibility);
       const slots = await residentialAvailability(pkg, body.serviceZip);
-      return json(response, 200, { package: packageForClient(pkg), slots });
+      return json(response, 200, { package: packageForClient(pkg), slots: newBookingArrivalSlots(slots) });
     }
 
     const packageId = String(request.query?.packageId || "");
@@ -78,7 +79,7 @@ module.exports = async function handler(request, response) {
     if (!pkg) return json(response, 404, { error: "Cleaning package not found." });
 
     const slots = await residentialAvailability(pkg);
-    return json(response, 200, { package: packageForClient(pkg), slots });
+    return json(response, 200, { package: packageForClient(pkg), slots: newBookingArrivalSlots(slots) });
   } catch (error) {
     return json(response, error.statusCode || 500, {
       error: error.message || "Availability could not be loaded.",

@@ -8,7 +8,7 @@ function fixture(options={}) {
   if(options.saved) bookings=[];
   const calls=[], faults={};
   const get=id=>clone(bookings.find(b=>b.id===id)||null);
-  const shared={...sharedReal,availableSlotsForPackage:async()=>[{value:'2030-12-10T09:00:00-05:00',date:'2030-12-10',time:'09:00',flexibleEligible:true}],listAllBookings:async()=>clone(bookings),getBooking:async id=>get(id),assertScheduleAvailable:async()=>{if(faults.busy)throw new Error('Slot unavailable');},
+  const shared={...sharedReal,availableSlotsForPackage:async()=>[{value:'2030-12-10T09:00:00-05:00',date:'2030-12-10',time:'09:00',flexibleEligible:true,arrivalOptions:['morning']}],listAllBookings:async()=>clone(bookings),getBooking:async id=>get(id),assertScheduleAvailable:async()=>{if(faults.busy)throw new Error('Slot unavailable');},
     confirmBooking:async id=>{calls.push('calendar');return {booking:get(id),calendarSync:{status:'synced'}};},
     createBooking:async b=>{if(bookings.some(x=>x.id===b.id))throw new Error('duplicate');bookings.push(clone(b));return get(b.id);},
     supabaseRequest:async(query,options)=>{
@@ -83,16 +83,31 @@ function fixture(options={}) {
   const b=f.get('BK-TEST'),entry=b.estimate.payment.externalPayments[0];const message=content(b,entry);assert.match(message.text,/Zelle/);assert.match(message.text,/154.57/);assert.match(message.text,/No automatic card hold/);
   const saved={quoteId:'SAVED-TEST',pricingMode:'hourly_formula',eligibility:{serviceIntent:'cleaning',requestedService:'hourly',serviceZip:'11432'},unitDetails:[{hours:4}],customer:{firstName:'Jane',lastName:'Example',email:'jane@example.test',phone:'+12125550123'}};
   const savedFixture=fixture({saved});
-  const savedInput={source:'saved',id:'SAVED-TEST',serviceDate:'2030-12-10',serviceTime:'09:00',address:'123 Test St, Queens NY 11432',arrivalPreference:'any_day'};
+  const savedInput={source:'saved',id:'SAVED-TEST',serviceDate:'2030-12-10',serviceTime:'09:00',address:'123 Test St, Queens NY 11432',arrivalPreference:'morning'};
+  await assert.rejects(savedFixture.api.resolve({...savedInput,arrivalPreference:'any_day'}),/Anytime arrival is no longer available/);
+  assert.equal(savedFixture.bookings.length,0);
+  assert.equal(savedFixture.calls.length,0);
+  const defaultPreview=await savedFixture.api.resolve({...savedInput,arrivalPreference:undefined});
+  assert.equal(defaultPreview.booking.estimate.arrivalPreference.key,'morning');
   const savedPreview=await savedFixture.api.resolve(savedInput);
-  assert.equal(savedPreview.booking.estimate.arrivalDiscount.percent,5);
+  assert.equal(savedPreview.booking.estimate.arrivalDiscount,null);
   const savedRequest=await savedFixture.request({...savedInput,amountCents:Math.round(savedPreview.booking.estimate.payment.totalCents*.25)});
   const savedResult=await savedFixture.api.record(savedRequest);
   assert.equal(savedFixture.get(savedResult.bookingId).status,'Confirmed');
   assert.equal(savedFixture.get(savedResult.bookingId).estimate.savedQuoteId,'SAVED-TEST');
-  assert.equal(savedFixture.get(savedResult.bookingId).estimate.arrivalPreference.key,'any_day');
+  assert.equal(savedFixture.get(savedResult.bookingId).estimate.arrivalPreference.key,'morning');
   assert.equal(savedFixture.get(savedResult.bookingId).estimate.payment.totalCents,savedPreview.booking.estimate.payment.totalCents);
   await assert.rejects(savedFixture.api.resolve({...savedInput,source:'custom'}),/instant quotes/);
+  // Recording an existing Anytime customer's remaining payment preserves their agreement.
+  const legacy=fixture();
+  legacy.bookings[0].status='Confirmed';
+  legacy.bookings[0].estimate.arrivalPreference={key:'any_day',flexible:true,confirmationStatus:'pending'};
+  legacy.bookings[0].estimate.arrivalDiscount={percent:5,amountCents:1000};
+  legacy.bookings[0].estimate.payment={provider:'external',paidCents:5152,totalCents:20609,remainingCents:15457,status:'deposit_paid',externalPayments:[]};
+  await legacy.api.record(await legacy.request({amountCents:15457}));
+  assert.equal(legacy.get('BK-TEST').estimate.arrivalPreference.key,'any_day');
+  assert.equal(legacy.get('BK-TEST').estimate.arrivalDiscount.amountCents,1000);
+  assert.equal(legacy.get('BK-TEST').estimate.payment.remainingCents,0);
   const {captureRemainingBalance,processDuePaymentAuthorizations}=require('../api/booking/_payments');
   assert.equal((await captureRemainingBalance({bookingId:b.id,getBookingRecord:async()=>b,stripeCall:()=>{throw new Error('No card calls allowed');}})).status,'not_applicable');
   console.log('External payments: deposits/full/partial/balance, stale preview, card isolation, availability, duplicate and concurrent submissions, delivery claims, and receipt content passed. No live payments or messages.');

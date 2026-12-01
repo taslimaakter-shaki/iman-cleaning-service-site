@@ -48,7 +48,7 @@ for (const [hours, latest, tooLate, expected] of [[4, '17:30', '18:00', '8:00 AM
   assert.equal(vm.runInContext("slotsForArrivalOption(arrivalOption('any_day')).map(s => s.time).join(',')", context), latest);
 }
 
-assert.equal(vm.runInContext("visibleArrivalOptions().map(o => o.key).join(',')", context), 'any_day,morning,afternoon');
+assert.equal(vm.runInContext("visibleArrivalOptions().map(o => o.key).join(',')", context), 'morning,afternoon');
 for (const [hours, latest] of [[4, '17:30'], [5, '17:00'], [9.5, '14:45']]) {
  state.package = { manHours: hours, teamHours: hours / 2 };
  state.availableSlots = ['08:00','08:30',latest].map(time => ({ time, flexibleEligible:true }));
@@ -77,12 +77,12 @@ vm.runInContext('renderPriceBreakdown(state.package); renderPriceBreakdown(state
 assert.equal(state.package.priceCents, recurringPriced.priceCents, 'Rendering must preserve the recurring checkout amount');
 assert.equal(state.promo.application, 'after_tax');
 
-// Restoring a legacy Anytime draft removes its old 5% discount but keeps the slot and plan price.
+// Legacy recurring Anytime pricing remains supported for existing bookings.
 state.serviceKey = 'recurring';
 state.packageBeforeArrivalDiscount = recurringPriced;
 state.package = { ...recurringPriced, priceCents: recurringPriced.priceCents - 1000, price: recurringPriced.price - 10 };
 state.arrivalDiscount = {amountCents: 1000};
-assert.equal(vm.runInContext("visibleArrivalOptions().find(option => option.key === 'any_day').percent", context), 0);
+assert.equal(vm.runInContext("arrivalOption('any_day').percent", context), 0);
 vm.runInContext("applyArrivalDiscount(arrivalOption('any_day'))", context);
 const recurringAnytime = serverArrival(recurringPriced, 'any_day');
 assert.equal(recurringAnytime.arrivalPreference.flexible, true);

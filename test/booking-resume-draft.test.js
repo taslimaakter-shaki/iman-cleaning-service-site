@@ -52,9 +52,11 @@ function resume(preference, savedSlots) {
   return { state, select };
 }
 const resumed = resume("any_day", [slot]);
-assert.equal(resumed.select.value, slot.value);
-assert.equal(resumed.state.arrivalPreference, "any_day");
-assert.equal(resumed.state.package.price, 288);
+assert.equal(resumed.select.value, "");
+assert.equal(resumed.state.arrivalPreference, "");
+assert.equal(resumed.state.package.price, 304);
+assert.equal(resumed.state.arrivalDiscount, null);
+assert.equal(resumed.state.packageBeforeArrivalDiscount, null);
 const fixed = resume("morning", [slot]);
 assert.equal(fixed.select.value, slot.value);
 assert.equal(fixed.state.package.price, 304);

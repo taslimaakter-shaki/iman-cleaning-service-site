@@ -100,7 +100,7 @@ const post = (handler, body) => handler({method:"POST",headers:{},body},{});
   const optional = (await post(availability, justOver)).data;
   assert.equal(optional.package.manHours,20.5);
   const one = optional.slots.find(s=>!pairSlot(s) && s.arrivalOptions.includes("morning"));
-  const two = optional.slots.find(s=>pairSlot(s) && s.anytimeSecondStart);
+  const two = optional.slots.find(s=>pairSlot(s) && s.fixedSecondStart && s.arrivalOptions.includes("morning"));
   assert(one && two);
 
   const bookings = [], charges = [];
@@ -129,7 +129,7 @@ const post = (handler, body) => handler({method:"POST",headers:{},body},{});
       agreementReview:{version:AGREEMENT_VERSION,acceptanceText:AGREEMENT_ACCEPTANCE_TEXT,signedName:"Case Example",accepted:true,
         openedAt:timestamp,scrolledToEndAt:timestamp,acceptedAt:timestamp,contextFingerprint:JSON.stringify(context)}};
   }
-  const elective = bodyFor(justOver,optional.package,two,"any_day");
+  const elective = bodyFor(justOver,optional.package,two,"morning");
   const oneDay = bodyFor(justOver,optional.package,one,"morning");
   for (const body of [
     {...elective, ...twenty}, // cannot reserve only half of a 20-hour job
@@ -152,7 +152,7 @@ const post = (handler, body) => handler({method:"POST",headers:{},body},{});
     assert.equal(held.calendarReservation.state,expectedVisits===1 ? "draft" : "creating");
     assert.equal(held.agreementAcceptance.context.secondScheduledFor,body.secondSchedule);
     assert.equal(held.payment.totalCents,Math.round(JSON.parse(body.agreementReview.contextFingerprint).total*100));
-    assert.equal(held.arrivalDiscount?.amountCents || 0, expectedVisits===2 ? Math.round(optional.package.subtotalCents*0.05) : 0);
+    assert.equal(held.arrivalDiscount?.amountCents || 0, 0);
     assert.equal(Number(charged.get("line_items[0][price_data][unit_amount]")),Math.round(held.payment.totalCents/4));
     assert.equal(charged.get("line_items[0][quantity]"),"1");
   }

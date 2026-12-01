@@ -2728,6 +2728,7 @@
   const selectedDateUsesEightAmOnlyPolicy = () => isEightAmOnlyBookingDate(state.selectedDate)
     || slotsForDate(state.selectedDate).some(slot => slot.arrivalPolicy === "exact_8am");
   const ARRIVAL_OPTIONS = [
+    // Retained only to interpret legacy drafts; never offered for a new booking.
     { key: "any_day", title: "Anytime that day", detail: "Arrival window based on your service duration", percent: 5, start: "08:00", end: "20:30", flexible: true },
     { key: "morning", title: "Morning", detail: "Available morning arrival", percent: 0, start: "08:00", end: "08:00", flexible: false, fixedStart: true },
     { key: "afternoon", title: "Afternoon", detail: "Arrival before closing", percent: 0, start: "08:00", end: "20:30", flexible: false, fixedStart: true },
@@ -2755,9 +2756,8 @@
       && value <= timeMinutes(arrivalWindowEndTime(option));
   });
   const visibleArrivalOptions = () => ARRIVAL_OPTIONS
-    .filter(option => selectedDateUsesEightAmOnlyPolicy()
-      ? option.key === "morning"
-      : option.key !== "any_day" || !state.selectedDate || slotsForDate(state.selectedDate).some(slot => slot.anytimeEligible !== false))
+    .filter(option => option.key !== "any_day"
+      && (!selectedDateUsesEightAmOnlyPolicy() || option.key === "morning"))
     .map(option => arrivalOption(option.key));
   const arrivalWindowEndTime = (option) => {
     const serviceHours = state.availableSlots?.find(slot => slot.fixedSecondStart || slot.anytimeSecondStart)?.teamHours || Number(state.package?.teamHours);
@@ -3011,8 +3011,7 @@
     // Calendar dates must have an arrival choice that includes the reserved
     // extra hour, not merely enough room for the cleaning itself.
     slots = slots.filter(slot => slot.flexibleEligible === true
-      && (slot.anytimeEligible !== false
-        || slot.arrivalOptions?.some(key => key === "morning" || key === "afternoon")));
+      && slot.arrivalOptions?.some(key => key === "morning" || key === "afternoon"));
     if (state.serviceKey === "recurring") {
       if (!recurringPlanContext?.windowStart) throw new Error("Please verify your previous cleaning and recurring plan before choosing an appointment.");
       slots = slots.filter(slot => slot.date >= recurringPlanContext.windowStart && slot.date <= recurringPlanContext.windowEnd);
@@ -4805,7 +4804,8 @@
     loadSchedulerSlots(state.availableSlots, state.visitPlan);
     if (state.availableDates.includes(savedSelectedDate)) state.selectedDate = savedSelectedDate;
     state.calendarMonthIndex = Math.min(savedCalendarMonthIndex, Math.max(0, state.availableMonths.length - 1));
-    const offeredSlots = savedArrival ? slotsForArrivalOption(savedArrival) : [];
+    const offeredSlots = savedArrival && visibleArrivalOptions().some(option => option.key === savedArrival.key)
+      ? slotsForArrivalOption(savedArrival) : [];
     if (offeredSlots.length) {
       state.arrivalPreference = savedArrival.key;
       applyArrivalDiscount(savedArrival);

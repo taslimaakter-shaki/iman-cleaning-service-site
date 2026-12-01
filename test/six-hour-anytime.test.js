@@ -13,7 +13,7 @@ let slots=[slot];const ctx=vm.createContext({state,slotsForDate:()=>slots});
 vm.runInContext(source.slice(source.indexOf('  const isEightAmOnlyBookingDate ='),source.indexOf('  const monthKeyForDate ='))+source.slice(source.indexOf('  const selectedDateUsesEightAmOnlyPolicy ='),source.indexOf('  const arrivalWindowText =')),ctx);
 assert.equal(vm.runInContext('visibleArrivalOptions().map(o=>o.key).join(",")',ctx),'morning,afternoon');
 assert.equal(vm.runInContext('slotsForArrivalOption(arrivalOption("any_day")).length',ctx),0);
-slots=[{...slot,anytimeEligible:true}];assert.equal(vm.runInContext('visibleArrivalOptions().length',ctx),3);
+slots=[{...slot,anytimeEligible:true}];assert.equal(vm.runInContext('visibleArrivalOptions().length',ctx),2);
 (async()=>{
  const db=new PGlite();await db.exec('create role anon; create role authenticated; create role service_role;');
  await db.exec(fs.readFileSync('supabase-schema.sql','utf8').match(/create table if not exists public.bookings \([\s\S]*?\n\);/)[0]);
