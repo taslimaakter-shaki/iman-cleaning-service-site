@@ -29,7 +29,7 @@ assert.ok(detailLoader >= 0 && resumedUnitClamp > detailLoader && resumedUnitCla
 
 const section = (from, to) => script.slice(script.indexOf(from), script.indexOf(to));
 const day = "2030-11-05";
-const slot = { date: day, time: "08:00", value: day + "T08:00:00-05:00", flexibleEligible: true, anytimeEligible: true, arrivalOptions: ["morning"] };
+const slot = { arrivalPolicy: "sequential", date: day, time: "08:00", value: day + "T08:00:00-05:00", flexibleEligible: true, anytimeEligible: true, arrivalOptions: ["morning"] };
 const base = applyPromotion(calculateHourlyCleaningQuote(4), PROMOTIONS.RETURNING5);
 const flexible = applyArrivalDiscount(base, "any_day");
 function resume(preference, savedSlots) {
@@ -60,6 +60,10 @@ assert.equal(resumed.state.packageBeforeArrivalDiscount, null);
 const fixed = resume("morning", [slot]);
 assert.equal(fixed.select.value, slot.value);
 assert.equal(fixed.state.package.price, 304);
+const stale = resume("morning", [{ ...slot, arrivalPolicy: undefined }]);
+assert.equal(stale.select.value, "", "Old cached times must be refreshed before booking");
+assert.equal(stale.state.availableSlots.length, 0);
+assert.equal(stale.state.package.price, 304, "Refreshing availability preserves the returning-customer discount");
 for (const slots of [[], [{ ...slot, anytimeEligible: false }]]) {
   const unavailable = resume("any_day", slots);
   assert.equal(unavailable.select.value, "");

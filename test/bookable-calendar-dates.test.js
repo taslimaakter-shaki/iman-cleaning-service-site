@@ -11,7 +11,7 @@ const context = vm.createContext({ state, visitPlanControl: null, scheduleSelect
 });
 vm.runInContext(source.slice(source.indexOf('  const isEightAmOnlyBookingDate ='), source.indexOf('  const monthKeyForDate =')), context);
 vm.runInContext(code, context);
-const slot = (date, flexibleEligible, anytimeEligible = true, arrivalOptions = []) => ({ date, flexibleEligible, anytimeEligible, arrivalOptions });
+const slot = (date, flexibleEligible, anytimeEligible = true, arrivalOptions = []) => ({ arrivalPolicy: "sequential", date, flexibleEligible, anytimeEligible, arrivalOptions });
 context.slots = [slot('2030-12-01', false), slot('2030-12-02', true),
   slot('2030-12-03', true, false, ['morning']), slot('2030-12-04', true, false, ['afternoon']),
   slot('2030-12-05', true, false), slot('2031-01-01', false)];

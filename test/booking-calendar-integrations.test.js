@@ -44,7 +44,7 @@ async function googleTests() {
   events.push(event('free','2030-09-12T07:00:00-04:00','2030-09-12T22:00:00-04:00',{transparency:'transparent'}));
   events.push(event('busy','2030-09-12T08:00:00-04:00','2030-09-12T17:00:00-04:00'));
   let slots=await shared.availableSlotsForPackage({teamHours:.5},2,new Date('2030-09-10T12:00:00Z'));
-  assert.deepEqual(slots.filter(s=>s.date==='2030-09-12').map(s=>s.time).join(','),'20:00');
+  assert.deepEqual(slots.filter(s=>s.date==='2030-09-12').map(s=>s.time).join(','),'', 'Cleaning and buffer cannot fit after the calendar block');
   assert(calls.some(c=>c.pageToken==='page-two'),'All Google pages must be read');
   events[1].extendedProperties={private:{iman_booking_id:'booking-own'}};
   slots=await shared.availableSlotsForPackage({teamHours:9},2,new Date('2030-09-10T12:00:00Z'),'booking-own');
@@ -53,23 +53,23 @@ async function googleTests() {
   events.push(event('early-a', '2030-09-12T08:00:00-04:00', '2030-09-12T09:00:00-04:00'));
   events.push(event('early-b', '2030-09-12T09:00:00-04:00', '2030-09-12T10:00:00-04:00'));
   slots = await shared.availableSlotsForPackage({ teamHours: 2 }, 2, new Date('2030-09-10T12:00:00Z'));
-  assert(slots.some(s => s.date === '2030-09-12' && s.time === '14:00' && s.flexibleEligible), 'Back-to-back imported events leave the afternoon bookable');
+  assert(slots.some(s => s.date === '2030-09-12' && s.time === '13:00' && s.flexibleEligible), 'Back-to-back imported events leave the afternoon bookable');
   await shared.assertScheduleAvailable('2030-09-12T13:00:00-04:00', 3);
-  await assert.rejects(shared.assertScheduleAvailable('2030-09-12T11:30:00-04:00', 3), /conflicts with another booking/);
+  await assert.rejects(shared.assertScheduleAvailable('2030-09-12T11:30:00-04:00', 3), /conflicts|next available appointment/);
   events.length = 0;
   const onDay = time => `2030-09-12T${time}:00-04:00`;
   const protectedStarts = async () => (await shared.availableSlotsForPackage({ teamHours: 2 }, 2, new Date('2030-09-10T12:00:00Z')))
     .filter(slot => slot.date === '2030-09-12' && slot.flexibleEligible).map(slot => slot.time);
   events.push(event('one-block', onDay('08:00'), onDay('11:00')));
   const afterMorning = await protectedStarts();
-  assert.equal(afterMorning.length, 8);
+  assert.deepEqual(Array.from(afterMorning), ['14:00']);
   assert(afterMorning.includes('14:00'));
   stored = [{ id: 'confirmed', status: 'Confirmed', schedule: onDay('08:00'), estimate: { teamHours: 1, calendarReservationHours: 2 } }];
   for (const start of ['10:00', '09:30']) {
     events.splice(0, events.length, event('separate', onDay(start), onDay('11:00')));
     assert.deepEqual(await protectedStarts(), afterMorning, 'Fixed booking and adjacent or overlapping event occupy the same morning');
     await shared.assertScheduleAvailable(onDay('14:00'), 3);
-    await assert.rejects(shared.assertScheduleAvailable(onDay('13:59'), 3), /conflicts with another booking/);
+    await assert.rejects(shared.assertScheduleAvailable(onDay('13:59'), 3), /conflicts|next available appointment/);
   }
   stored = [];
   events.length = 0;
@@ -85,8 +85,8 @@ async function googleTests() {
   }
   events.push(event('long-checkout-block', '2030-11-07T11:30:00-05:00', '2030-11-16T11:30:00-05:00'));
   await shared.assertScheduleAvailable('2030-11-20T08:00:00-05:00', 3);
-  await assert.rejects(shared.assertScheduleAvailable('2030-11-10T08:00:00-05:00', 3), /conflicts with another booking/);
-  await assert.rejects(shared.assertScheduleAvailable('2030-11-16T13:00:00-05:00', 3), /conflicts with another booking/);
+  await assert.rejects(shared.assertScheduleAvailable('2030-11-10T08:00:00-05:00', 3), /conflicts|next available appointment/);
+  await assert.rejects(shared.assertScheduleAvailable('2030-11-16T13:00:00-05:00', 3), /conflicts|next available appointment/);
   await shared.assertScheduleAvailable('2030-11-16T14:30:00-05:00', 3);
   events.length = 0;
   for (const extra of [{ transparency: 'transparent' }, { status: 'cancelled' }]) {
@@ -96,17 +96,17 @@ async function googleTests() {
   }
   stored=[{id:'long',status:'Confirmed',schedule:'2030-09-12T08:00:00-04:00',estimate:{manHours:6,teamHours:3,calendarReservationHours:4,arrivalPreference:{key:'any_day',flexible:true,windowStart:'08:00',windowEnd:'16:30'}}}];
   slots=await shared.availableSlotsForPackage({teamHours:1},2,new Date('2030-09-10T12:00:00Z'));
-  assert(slots.some(s=>s.date==='2030-09-12'&&s.arrivalOptions.includes('morning')));
+  assert(slots.some(s=>s.date==='2030-09-12'&&s.time==='15:00'&&s.arrivalOptions.includes('afternoon')));
   assert(slots.filter(s=>s.date==='2030-09-12').every(s=>s.anytimeEligible===false));
-  assert(slots.filter(s=>s.date==='2030-09-11').every(s=>s.anytimeEligible===true));
+  assert(slots.filter(s=>s.date==='2030-09-11').every(s=>s.anytimeEligible===false));
   slots=await shared.availableSlotsForPackage({teamHours:1},2,new Date('2030-09-10T12:00:00Z'),'long');
-  assert(slots.every(s=>s.anytimeEligible===true),'Rescheduling excludes the current booking itself');
+  assert(slots.every(s=>s.anytimeEligible===false),'Rescheduling offers fixed starts and excludes the current booking itself');
   stored = [
     {id:'legacy-first',status:'Confirmed',calendar_policy_version:1,schedule:onDay('08:00'),estimate:{calendarReservationHours:2}},
     {id:'legacy-second',status:'Confirmed',calendar_policy_version:1,schedule:onDay('12:00'),estimate:{calendarReservationHours:2,arrivalPreference:{flexible:true,windowStart:'08:00',windowEnd:'18:30'}}}
   ];
   await shared.assertScheduleAvailable(onDay('12:00'),2,'legacy-second');
-  await assert.rejects(shared.assertScheduleAvailable(onDay('12:00'),2),/conflicts/);
+  await assert.rejects(shared.assertScheduleAvailable(onDay('12:00'),2),/conflicts|next available appointment/);
   stored = [{id:'legacy-friday',status:'Confirmed',calendar_policy_version:1,schedule:'2030-09-13T15:00:00-04:00',estimate:{calendarReservationHours:2,arrivalPreference:{flexible:true,windowStart:'08:00',windowEnd:'18:30'}}}];
   await shared.assertScheduleAvailable('2030-09-13T14:00:00-04:00',2,'legacy-friday');
   await assert.rejects(shared.assertScheduleAvailable('2030-09-13T08:00:00-04:00',2),/Friday/);

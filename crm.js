@@ -1511,9 +1511,9 @@
           <label>Full service address, including ZIP<input name="address" required maxlength="400" value="${escapeHtml(/^ZIP\s/i.test(f.address || '') ? '' : f.address || '')}"></label>
           <label>Appointment date (New York)<input type="date" name="serviceDate" required value="${escapeHtml(f.serviceDate || '')}"></label>
           <label>Appointment start time (New York)<input type="time" name="serviceTime" required value="${escapeHtml(f.serviceTime || '')}"></label>
-          ${!quote.usesEditedPricing ? `<label>Customer's arrival choice<select name="arrivalPreference"><option value="morning">Morning available start — no arrival discount</option><option value="afternoon">Afternoon latest start — no arrival discount</option></select></label>` : '<p>This revised quote uses the agreed edited price. Review any discount in the quote editor.</p>'}
+          ${!quote.usesEditedPricing ? `<label>Customer's arrival choice<select name="arrivalPreference"><option value="morning">Morning available start — no arrival discount</option><option value="afternoon">Afternoon available start — no arrival discount</option></select></label>` : '<p>This revised quote uses the agreed edited price. Review any discount in the quote editor.</p>'}
           ${!quote.usesEditedPricing && /recurring/i.test(quote.service || '') ? '<label>Previous completed order<input name="previousOrderNumber" required></label><label>Recurring plan<select name="recurringPlan"><option value="weekly">Weekly</option><option value="biweekly">Biweekly</option><option value="monthly">Monthly</option></select></label>' : ''}
-        </div><p>Morning and Afternoon starts are calculated from the day’s available capacity, service duration, buffer and travel time. Review the confirmed time below before recording payment.</p>` : ''}
+        </div><p>Only the next available start is offered, based on existing appointments and the required time between jobs. Friday has one appointment at 8 AM. Review the confirmed time below before recording payment.</p>` : ''}
         <button type="button" class="crm-row-button" data-preview-external-payment>Review total & payment</button>
         <div data-external-payment-preview hidden></div>
         <fieldset data-external-payment-fields hidden disabled>

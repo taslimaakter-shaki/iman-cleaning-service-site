@@ -5,7 +5,7 @@ const fail = (message, statusCode = 409) => Object.assign(new Error(message), { 
 async function assertCalendarReady() {
   const url = process.env.SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) throw fail('Shared booking availability is not configured. Please contact our team.', 503);
-  const response = await fetch(`${url.replace(/\/$/, '')}/rest/v1/rpc/iman_booking_scheduling_policy_version`, {
+  const response = await fetch(`${url.replace(/\/$/, '')}/rest/v1/rpc/iman_booking_sequence_policy_version`, {
     headers: { apikey: key, Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(10000)
   });
   const version = response.ok ? Number(await response.json()) : 0;
@@ -49,7 +49,7 @@ async function reserveBooking(bookingId, existingSession) {
   let booking = await store().getBooking(bookingId);
   if (booking) booking = await reconcileReservation(booking);
   if (!booking || booking.status !== 'New') throw fail('This booking is no longer awaiting payment.');
-  if (process.env.BOOKING_PAYMENT_FLOW === 'hosted_unreserved' && !booking.estimate?.secondVisitSchedule) {
+  if (process.env.BOOKING_PAYMENT_FLOW === 'hosted_unreserved' && !booking.estimate?.secondVisitSchedule && !booking.estimate?.arrivalSequence) {
     if (existingSession) {
       existingSession = await stripeSession(existingSession.id);
       if (existingSession.status !== 'open') throw fail('This checkout expired. Please reopen your quote to start a new payment.');
@@ -79,7 +79,7 @@ async function attachCheckout(bookingId, attempt, session) {
     await stripeSession(session.id, 'POST');
     throw fail('Your reservation changed. Please reopen the payment link.');
   }
-  const unreserved = process.env.BOOKING_PAYMENT_FLOW === 'hosted_unreserved' && !booking.estimate?.secondVisitSchedule;
+  const unreserved = process.env.BOOKING_PAYMENT_FLOW === 'hosted_unreserved' && !booking.estimate?.secondVisitSchedule && !booking.estimate?.arrivalSequence;
   await changeReservation(booking, { ...booking.estimate.calendarReservation, state: unreserved ? 'draft' : 'open', sessionId: session.id, expiresAt: unreserved ? new Date(session.expires_at * 1000).toISOString() : hostedDeadline(session) });
 }
 

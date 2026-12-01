@@ -1814,8 +1814,7 @@ async function assertScheduleAvailable(startIso, hours, excludeBookingId = '') {
       && localDateString(new Date(b.schedule)) === date);
   const preference = own?.estimate?.arrivalPreference;
   const time = timeStringForDate(new Date(start));
-  const agreedStart = own && (Date.parse(own.schedule) === start || (own.calendar_policy_version === 1
-      && preference?.flexible && preference.confirmationStatus !== 'confirmed'
+  const agreedStart = own && (Date.parse(own.schedule) === start || (preference?.flexible && preference.confirmationStatus !== 'confirmed'
       && time >= preference.windowStart && time <= preference.windowEnd));
   if (isEightAmOnlyBookingDate(date)) {
     if (!agreedStart && (time !== '08:00' || bookings.some(b => b.id !== excludeBookingId
@@ -1823,8 +1822,12 @@ async function assertScheduleAvailable(startIso, hours, excludeBookingId = '') {
       throw Object.assign(new Error('Friday has one appointment at 8:00 AM. Choose an available date.'), { statusCode: 409 });
     }
   }
+  const remaining = bookings.concat(calendar.records).filter(b => b.id !== excludeBookingId && b.id !== excludeBookingId + ":visit2");
+  if (!agreedStart && nextSequentialStart(date, hours, remaining) !== start) {
+    throw Object.assign(new Error("That start is no longer the next available appointment. Please choose an available time again."), { statusCode: 409 });
+  }
   const legacyCandidate = Boolean(agreedStart && own.calendar_policy_version === 1 && hours === bookingDurationHours(own));
-  if (!planBookingDay(startIso, hours, bookings.concat(calendar.records).filter(b => b.id !== excludeBookingId && b.id !== excludeBookingId + ":visit2"), Date.now(), legacyCandidate)) throw Object.assign(new Error("That appointment conflicts with another booking or the required time between jobs. Choose another time."), { statusCode: 409 });
+  if (!planBookingDay(startIso, hours, remaining, Date.now(), legacyCandidate)) throw Object.assign(new Error("That appointment conflicts with another booking or the required time between jobs. Choose another time."), { statusCode: 409 });
 }
 
 // A flexible booking's schedule is provisional until an arrival time is confirmed.
@@ -1894,6 +1897,12 @@ function planStartOnDay(start, reservedHours, day, legacyCandidate = false) {
   if (!Number.isFinite(start) || !Number.isFinite(duration) || duration <= 0 || start < day.open || start + duration > day.close) return null;
   const jobs = day.jobs.slice();
   jobs.push({ id: '__candidate__', earliest: start, latest: start, duration, legacyBefore: legacyCandidate, legacyAfter: legacyCandidate });
+  return planJobsOnDay(day, jobs);
+}
+
+function planJobsOnDay(day, inputJobs) {
+  if (!inputJobs.length) return [];
+  const jobs = inputJobs.slice();
   // Earliest-deadline ordering is a search heuristic, not a greedy acceptance rule.
   jobs.sort((a, b) => a.latest - b.latest || a.id.localeCompare(b.id));
   const failed = new Set();
@@ -2225,13 +2234,63 @@ function isEightAmOnlyBookingDate(dateString) {
   return weekday === 5;
 }
 
-function applyCustomerArrivalSchedulePolicy(slots, dateString, bookings = []) {
-  if (!isEightAmOnlyBookingDate(dateString)) return slots;
-  if (bookings.some(booking => booking.source !== 'google-calendar'
-    && localDateString(new Date(booking.schedule)) === dateString)) return [];
-  return slots
-    .filter(slot => slot.time === "08:00")
-    .map(slot => ({ ...slot, anytimeEligible: false, arrivalPolicy: "exact_8am" }));
+// One start is exposed per day. Confirmed appointments advance the sequence;
+// a checkout hold must settle before another appointment can be offered.
+function nextSequentialStart(dateString, reservedHours, records = [], minimumStartMs = 0, now = Date.now()) {
+  const active = records.filter(record => record.source === 'google-calendar' || activeBooking(record, now));
+  const appointments = active.filter(record => record.source !== 'google-calendar');
+  const today = appointments.filter(record => localDateString(new Date(record.schedule)) === dateString);
+  if (today.some(record => record.status === 'New')) return null;
+  const friday = isEightAmOnlyBookingDate(dateString);
+  if (friday && today.length) return null;
+  const day = prepareBookingDay(dateString, active, now);
+  const plan = planJobsOnDay(day, day.jobs);
+  if (!plan) return null;
+  let start = day.open;
+  const travel = APPOINTMENT_GAP_HOURS * 3600000;
+  for (const record of today) {
+    const planned = plan.find(item => item.id === record.id);
+    if (!planned) return null;
+    // Older manually entered appointments may not include a protected hour.
+    const missingBuffer = record.estimate?.calendarReservationHours == null ? EXTENSION_HOURS * 3600000 : 0;
+    start = Math.max(start, Date.parse(planned.end) + missingBuffer + travel);
+  }
+  // Published starts have minute precision; round up to preserve the full gap.
+  start = Math.ceil(start / 60000) * 60000;
+  const duration = Math.ceil(reservedHours * 60) * 60000;
+  const ids = new Set(appointments.map(record => record.id));
+  const blocks = active.filter(record => record.source === 'google-calendar' && !ids.has(record.id))
+    .map(bookingInterval).sort((a, b) => a.start - b.start);
+  for (const block of blocks) {
+    if (start < block.end + travel && start + duration + travel > block.start) {
+      if (friday) return null;
+      start = Math.ceil(Math.max(start, block.end + travel) / 60000) * 60000;
+    }
+  }
+  // A later time is not a substitute when the next start misses the notice cutoff.
+  if (start < minimumStartMs || !planStartOnDay(start, reservedHours, day)) return null;
+  return start;
+}
+
+function sequenceSnapshot(dateString, start, records) {
+  return { date: dateString, start: typeof start === 'number' ? start : Date.parse(start), predecessors: records
+    .filter(record => record.source !== 'google-calendar' && activeBooking(record)
+      && localDateString(new Date(record.schedule)) === dateString)
+    .map(record => ({ id: record.id.replace(/:visit2$/, ''), start: Date.parse(record.schedule),
+      hours: bookingDurationHours(record), preference: record.estimate?.arrivalPreference || null }))
+    .sort((a, b) => a.id.localeCompare(b.id) || a.start - b.start) };
+}
+
+function applyCustomerArrivalSchedulePolicy(slots, dateString, bookings = [], minimumStartMs = 0, now = Date.now()) {
+  if (!slots.length) return [];
+  const reservedHours = Number(slots[0].teamHours) + EXTENSION_HOURS;
+  const start = nextSequentialStart(dateString, reservedHours, bookings, minimumStartMs, now);
+  if (start === null) return [];
+  const time = timeStringForDate(new Date(start));
+  return [{ value: toZonedIso(dateString, time), label: formatSlotLabel(dateString, time),
+    date: dateString, time, teamHours: slots[0].teamHours, gapHours: APPOINTMENT_GAP_HOURS,
+    closesAt: CLOSE_TIME, flexibleEligible: true, anytimeEligible: false, arrivalPolicy: 'sequential',
+    sequenceSnapshot: sequenceSnapshot(dateString, start, bookings) }];
 }
 
 // Evaluate both visit lengths against the same calendar snapshot.
@@ -2274,7 +2333,7 @@ async function availableSlotSets(packages, days = MAX_ADVANCE_BOOKING_DAYS, now 
         ...slot,
         anytimeEligible: !datesWithoutAnytime.has(dateString)
       }));
-      for (const slot of applyCustomerArrivalSchedulePolicy(candidateSlots, dateString, bookings)) {
+      for (const slot of applyCustomerArrivalSchedulePolicy(candidateSlots, dateString, bookings, minimumStartMs, currentTime.getTime())) {
         const flexibleEligible = planStartOnDay(Date.parse(slot.value), extendedHours, day) !== null;
         slotSets[index].push({ ...slot, flexibleEligible, flexibleTeamHours: extendedHours, calendarChecked: calendarAvailability.connected });
       }
@@ -2307,6 +2366,7 @@ function consecutiveArrivalSlots(slots) {
       if (!arrivalOptions.length && !anytimeEligible) continue;
       pairs.push({ ...slot, arrivalOptions, anytimeEligible,
         ...(pairUsesEightAmOnlyPolicy ? { arrivalPolicy: "exact_8am" } : {}),
+        ...(slot.sequenceSnapshot && secondDay.get(slot.time)?.sequenceSnapshot ? { sequenceSnapshots: [slot.sequenceSnapshot, secondDay.get(slot.time).sequenceSnapshot] } : {}),
         fixedSecondStart: arrivalOptions.length ? secondDay.get(slot.time).value : "",
         anytimeSecondStart: anytimeEligible ? flexibleSecond.value : "" });
     }
@@ -2382,6 +2442,8 @@ module.exports = {
   MAX_ADVANCE_BOOKING_DAYS,
   advanceBookingDays,
   applyCustomerArrivalSchedulePolicy,
+  nextSequentialStart,
+  sequenceSnapshot,
   MIN_BOOKING_NOTICE_HOURS,
   NY_SALES_TAX_RATE,
   OPEN_TIME,

@@ -46,7 +46,7 @@ function assertNewBookingArrivalPreferenceEligible(pkg, preferenceValue) {
 }
 
 function newBookingArrivalSlots(slots) {
-  return slots.map(slot => ({ ...slot, anytimeEligible: false }));
+  return slots.map(({ sequenceSnapshot, sequenceSnapshots, ...slot }) => ({ ...slot, anytimeEligible: false }));
 }
 
 function minutes(value) {

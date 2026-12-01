@@ -366,7 +366,9 @@ async function handler(request, response) {
       const slots = !booking.estimate?.secondVisitSchedule && ["Confirmed", "Cleaner assigned"].includes(booking.status)
         ? await availableSlotsForPackage(pkg, undefined, new Date(), booking.id)
         : [];
-      return json(response, 200, { booking: safeBooking(booking), slots: customerRescheduleSlots(booking, slots), appointmentChoices: require("./_reschedule-pricing").choices(booking, slots) });
+      // Do not expose internal booking identifiers in customer responses.
+      const publicSlots = slots.map(({ sequenceSnapshot, sequenceSnapshots, ...slot }) => slot);
+      return json(response, 200, { booking: safeBooking(booking), slots: customerRescheduleSlots(booking, publicSlots), appointmentChoices: require("./_reschedule-pricing").choices(booking, publicSlots) });
     }
 
     const action = cleanText(body.action, 30);

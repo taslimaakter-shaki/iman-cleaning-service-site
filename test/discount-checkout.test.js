@@ -49,7 +49,7 @@ function load(file, dependencies, extras = {}) {
     './_arrival-preference': require('../api/booking/_arrival-preference'),
     './_promo': promo,
     '../../booking-discount-names': require('../booking-discount-names'),
-    './_calendar': { newReservation: () => ({ attempt: 'test' }), attachCheckout: async () => {}, cleanupCheckout: async () => {} }
+    './_calendar': { newReservation: () => ({ state: 'creating', attempt: 'test' }), attachCheckout: async () => {}, cleanupCheckout: async () => {} }
   }, { fetch: async (url, options) => {
     assert.equal(url, 'https://api.stripe.com/v1/checkout/sessions');
     stripe = new URLSearchParams(options.body);
@@ -85,6 +85,26 @@ function load(file, dependencies, extras = {}) {
   assert.equal(booking.estimate.total, 270); assert.equal(booking.estimate.payment.depositCents, 6750);
   assert.equal(booking.estimate.agreementAcceptance.context.totalCents, 27000);
   assert.equal(booking.estimate.customQuotePricing.discountLabel, 'Welcome');
+
+  // New sequential appointments reserve hosted checkout capacity even when an
+  // older deployment used the unreserved hosted mode. The payment UI stays hosted.
+  const priorSlot = { ...slot }, priorSchedule = body.schedule, priorFingerprint = body.agreementReview.contextFingerprint;
+  Object.assign(slot, {value:'2030-09-15T08:00:00-04:00',time:'08:00'});
+  slot.sequenceSnapshot = shared.sequenceSnapshot(slot.date,slot.value,[]);
+  body.schedule = slot.value;
+  body.agreementReview.contextFingerprint = JSON.stringify({packageId:pkg.id,total:270,laborHours:4,schedule:slot.value});
+  for (const flow of ['hosted_unreserved','hosted','server']) {
+    testEnv.BOOKING_PAYMENT_FLOW = flow;
+    await handler(request, {});
+    assert.equal(result.status,201,result.error);
+    assert.equal(booking.estimate.calendarReservation.state,flow==='server'?'draft':'creating');
+    assert.equal(booking.estimate.acceptPaidConflict,false);
+    assert.deepEqual(booking.estimate.arrivalSequence,[slot.sequenceSnapshot]);
+    assert.equal(booking.estimate.payment.depositCents,6750);
+  }
+  delete testEnv.BOOKING_PAYMENT_FLOW;
+  delete slot.sequenceSnapshot;Object.assign(slot,priorSlot);
+  body.schedule=priorSchedule;body.agreementReview.contextFingerprint=priorFingerprint;
 
   const originalPhone = body.customer.phone;
   body.customer.phone = '';

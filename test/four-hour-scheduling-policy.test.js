@@ -43,9 +43,8 @@ for (const day of ['2030-11-18','2030-11-19','2030-11-20','2030-11-21','2030-11-
     assert.equal(offered[0].anytimeEligible, false);
     assert.deepEqual(shared.applyCustomerArrivalSchedulePolicy(slots, day, [row('legacy-friday','15:00',1,{},day)]), []);
   } else {
-    assert(offered.some(s=>s.arrivalOptions.includes('morning')));
-    assert(offered.some(s=>s.arrivalOptions.includes('afternoon')));
-    assert(offered.some(s=>s.anytimeEligible !== false));
+    assert.deepEqual(offered.map(s=>s.time), ['08:00']);
+    assert(offered.every(s=>s.anytimeEligible === false));
   }
 }
 

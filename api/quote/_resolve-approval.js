@@ -11,7 +11,7 @@ module.exports = async function handler(request, response) {
     const slots = !quote.serviceDate && quote.laborHours && quote.cleanerCount
       ? await require("../booking/_shared").availableSlotsForPackage({ teamHours: quote.laborHours / quote.cleanerCount })
       : [];
-    return json(response, 200, { quote, slots });
+    return json(response, 200, { quote, slots: require("../booking/_arrival-preference").newBookingArrivalSlots(slots) });
   } catch (error) {
     return json(response, error.statusCode || 500, {
       error: error.message || "Quote approval link could not be opened."

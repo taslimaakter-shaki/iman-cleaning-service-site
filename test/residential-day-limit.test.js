@@ -149,10 +149,12 @@ const post = (handler, body) => handler({method:"POST",headers:{},body},{});
     const held=bookings.at(-1).estimate, charged=charges.at(-1);
     assert.equal(held.secondVisitSchedule,body.secondSchedule);
     assert.equal(held.calendarReservationHours,1+(expectedVisits===1 ? optional.package.teamHours : policy.splitVisitHours(optional.package)));
-    assert.equal(held.calendarReservation.state,expectedVisits===1 ? "draft" : "creating");
+    assert.equal(held.calendarReservation.state,"creating");
     assert.equal(held.agreementAcceptance.context.secondScheduledFor,body.secondSchedule);
     assert.equal(held.payment.totalCents,Math.round(JSON.parse(body.agreementReview.contextFingerprint).total*100));
     assert.equal(held.arrivalDiscount?.amountCents || 0, 0);
+    assert.equal(held.arrivalSequence.length,expectedVisits);
+    assert.equal(held.acceptPaidConflict,false);
     assert.equal(Number(charged.get("line_items[0][price_data][unit_amount]")),Math.round(held.payment.totalCents/4));
     assert.equal(charged.get("line_items[0][quantity]"),"1");
   }

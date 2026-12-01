@@ -69,6 +69,7 @@ async function resolve(body) {
         client_name: text(`${customer.firstName || ''} ${customer.lastName || ''}`), email: customer.email, phone: customer.phone,
         address: text(body.address,400), notes: '',
         estimate: { ...pkg, total: pkg.price, hours: pkg.teamHours, units: pkg.units || found.record.unitDetails,
+          ...(fixedSlot?.sequenceSnapshot ? { arrivalSequence: [fixedSlot.sequenceSnapshot] } : {}),
           eligibility: found.record.eligibility, savedQuoteId: found.id, communicationConsent: found.record.communicationConsent,
           arrivalPreference: { ...preference, windowLabel, windowEnd: preference.flexible ? arrival.arrivalWindowEnd(preference, pkg.teamHours) : preference.end, provisionalStart: schedule, confirmationStatus: preference.flexible ? 'pending' : 'confirmed' },
           calendarReservationHours: pkg.teamHours + 1,
