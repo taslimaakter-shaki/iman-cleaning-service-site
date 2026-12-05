@@ -17,7 +17,6 @@
 
   function createHolidayOffer({ dialog, storage, focusQuote = () => {}, now = () => Date.now() }) {
     const seen = new Set();
-    const currency = cents => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
     const close = () => { dialog.close(); focusQuote(); };
     dialog.querySelector("[data-holiday-close]").addEventListener("click", close);
     dialog.querySelector("[data-holiday-continue]").addEventListener("click", close);
@@ -29,8 +28,6 @@
         const key = "imanHolidayOfferSeen:" + quoteId;
         if (seen.has(key)) return false;
         try { if (storage?.getItem(key)) return false; } catch { /* Private browsing still supports the in-memory guard. */ }
-        dialog.querySelector("[data-holiday-savings]").textContent = currency(details.savingsCents);
-        dialog.querySelector("[data-holiday-total]").textContent = currency(details.totalCents);
         dialog.querySelector("[data-holiday-minimum]").hidden = !details.belowMinimum;
         dialog.querySelector("[data-holiday-continue]").textContent = details.belowMinimum ? "Review my quote" : "View my discounted quote";
         dialog.showModal();

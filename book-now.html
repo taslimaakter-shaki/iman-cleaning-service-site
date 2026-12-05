@@ -26,7 +26,7 @@
   <link rel="stylesheet" href="./design-system.css">
   <link rel="stylesheet" href="./site.css?v=20260929-restored-menu-size">
   <link rel="stylesheet" href="./booking.css?v=20261127-crm-quote-layout">
-  <link rel="stylesheet" href="./booking-holiday-offer.css?v=20261204">
+  <link rel="stylesheet" href="./booking-holiday-offer.css?v=20261204-snow">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -900,6 +900,40 @@
     </div>
   </dialog>
   <dialog class="booking-holiday-offer" data-holiday-offer aria-labelledby="holiday-offer-title" aria-describedby="holiday-offer-description">
+    <div class="holiday-offer-snow" aria-hidden="true">
+      <span style="--snow-x:3%;--snow-size:3px;--snow-duration:9s;--snow-delay:0s;--snow-drift:12px"></span>
+      <span style="--snow-x:40%;--snow-size:4.2px;--snow-duration:10s;--snow-delay:-7s;--snow-drift:-20px"></span>
+      <span style="--snow-x:77%;--snow-size:5.4px;--snow-duration:11s;--snow-delay:-14s;--snow-drift:28px"></span>
+      <span style="--snow-x:14%;--snow-size:6.6px;--snow-duration:12s;--snow-delay:-6s;--snow-drift:-36px"></span>
+      <span style="--snow-x:51%;--snow-size:3px;--snow-duration:13s;--snow-delay:-13s;--snow-drift:44px"></span>
+      <span style="--snow-x:88%;--snow-size:4.2px;--snow-duration:14s;--snow-delay:-5s;--snow-drift:-12px"></span>
+      <span style="--snow-x:25%;--snow-size:5.4px;--snow-duration:15s;--snow-delay:-12s;--snow-drift:20px"></span>
+      <span style="--snow-x:62%;--snow-size:6.6px;--snow-duration:9s;--snow-delay:-4s;--snow-drift:-28px"></span>
+      <span style="--snow-x:99%;--snow-size:3px;--snow-duration:10s;--snow-delay:-11s;--snow-drift:36px"></span>
+      <span style="--snow-x:36%;--snow-size:4.2px;--snow-duration:11s;--snow-delay:-3s;--snow-drift:-44px"></span>
+      <span style="--snow-x:73%;--snow-size:5.4px;--snow-duration:12s;--snow-delay:-10s;--snow-drift:12px"></span>
+      <span style="--snow-x:10%;--snow-size:6.6px;--snow-duration:13s;--snow-delay:-2s;--snow-drift:-20px"></span>
+      <span style="--snow-x:47%;--snow-size:3px;--snow-duration:14s;--snow-delay:-9s;--snow-drift:28px"></span>
+      <span style="--snow-x:84%;--snow-size:4.2px;--snow-duration:15s;--snow-delay:-1s;--snow-drift:-36px"></span>
+      <span style="--snow-x:21%;--snow-size:5.4px;--snow-duration:9s;--snow-delay:-8s;--snow-drift:44px"></span>
+      <span style="--snow-x:58%;--snow-size:6.6px;--snow-duration:10s;--snow-delay:0s;--snow-drift:-12px"></span>
+      <span style="--snow-x:95%;--snow-size:3px;--snow-duration:11s;--snow-delay:-7s;--snow-drift:20px"></span>
+      <span style="--snow-x:32%;--snow-size:4.2px;--snow-duration:12s;--snow-delay:-14s;--snow-drift:-28px"></span>
+      <span style="--snow-x:69%;--snow-size:5.4px;--snow-duration:13s;--snow-delay:-6s;--snow-drift:36px"></span>
+      <span style="--snow-x:6%;--snow-size:6.6px;--snow-duration:14s;--snow-delay:-13s;--snow-drift:-44px"></span>
+      <span style="--snow-x:43%;--snow-size:3px;--snow-duration:15s;--snow-delay:-5s;--snow-drift:12px"></span>
+      <span style="--snow-x:80%;--snow-size:4.2px;--snow-duration:9s;--snow-delay:-12s;--snow-drift:-20px"></span>
+      <span style="--snow-x:17%;--snow-size:5.4px;--snow-duration:10s;--snow-delay:-4s;--snow-drift:28px"></span>
+      <span style="--snow-x:54%;--snow-size:6.6px;--snow-duration:11s;--snow-delay:-11s;--snow-drift:-36px"></span>
+      <span style="--snow-x:91%;--snow-size:3px;--snow-duration:12s;--snow-delay:-3s;--snow-drift:44px"></span>
+      <span style="--snow-x:28%;--snow-size:4.2px;--snow-duration:13s;--snow-delay:-10s;--snow-drift:-12px"></span>
+      <span style="--snow-x:65%;--snow-size:5.4px;--snow-duration:14s;--snow-delay:-2s;--snow-drift:20px"></span>
+      <span style="--snow-x:2%;--snow-size:6.6px;--snow-duration:15s;--snow-delay:-9s;--snow-drift:-28px"></span>
+      <span style="--snow-x:39%;--snow-size:3px;--snow-duration:9s;--snow-delay:-1s;--snow-drift:36px"></span>
+      <span style="--snow-x:76%;--snow-size:4.2px;--snow-duration:10s;--snow-delay:-8s;--snow-drift:-44px"></span>
+      <span style="--snow-x:13%;--snow-size:5.4px;--snow-duration:11s;--snow-delay:0s;--snow-drift:12px"></span>
+      <span style="--snow-x:50%;--snow-size:6.6px;--snow-duration:12s;--snow-delay:-7s;--snow-drift:-20px"></span>
+    </div>
     <div class="holiday-offer-hero">
       <button type="button" class="holiday-offer-close" data-holiday-close aria-label="Close holiday offer">×</button>
       <svg class="holiday-offer-tree" viewBox="0 0 90 94" aria-hidden="true" focusable="false">
@@ -916,13 +950,9 @@
     </div>
     <div class="holiday-offer-body">
       <p class="holiday-offer-message" id="holiday-offer-description">Your discount has been automatically applied to your quote. Enjoy a cleaner home this holiday season!</p>
-      <dl class="holiday-offer-totals">
-        <div><dt>You save, including tax</dt><dd data-holiday-savings></dd></div>
-        <div><dt>Your updated total</dt><dd data-holiday-total></dd></div>
-      </dl>
       <p class="holiday-offer-minimum" data-holiday-minimum hidden>The $200 booking minimum applies after discounts and taxes. Review your quote to add services or see your available options.</p>
       <button type="button" class="holiday-offer-continue" data-holiday-continue>View my discounted quote</button>
-      <p class="holiday-offer-terms">5% off eligible cleaning charges, applied before tax.<br>Book by December 31, 2026.</p>
+      <p class="holiday-offer-terms">Book by December 31, 2026.</p>
     </div>
   </dialog>
   <script src="./booking-service-area.js?v=20261006-pause-bronx-staten-island"></script>
@@ -932,7 +962,7 @@
   <script src="./booking-conditions.js?v=20261124-standard-pricing-dust-options"></script>
   <script src="./booking-condition-picker.js?v=20261124-dust-options"></script>
   <script src="./booking-moving-kitchens.js?v=20261115-moving-kitchen-copy"></script>
-  <script src="./booking-holiday-offer.js?v=20261204"></script>
+  <script src="./booking-holiday-offer.js?v=20261204-snow"></script>
   <script src="./book-now.js?v=20261204-holiday"></script>
 <script defer src="./site-reviews.js?v=20260911-trusted-title"></script>
 </body>

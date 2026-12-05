@@ -11,6 +11,34 @@
   box-shadow: 0 28px 90px #06241e55;
 }
 .booking-holiday-offer::backdrop { background: #082f2ccc; backdrop-filter: blur(5px); }
+.holiday-offer-snow {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  z-index: -1;
+}
+.holiday-offer-snow span {
+  position: absolute;
+  top: -12px;
+  left: var(--snow-x);
+  width: var(--snow-size);
+  height: var(--snow-size);
+  border-radius: 50%;
+  background: #fffdf4;
+  opacity: .65;
+  box-shadow: 0 0 4px #fff8;
+  animation: holiday-snowfall var(--snow-duration) linear var(--snow-delay) infinite;
+}
+@keyframes holiday-snowfall {
+  from { transform: translate3d(0, -12px, 0); }
+  to { transform: translate3d(var(--snow-drift), calc(100dvh + 24px), 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .holiday-offer-snow { display: none; }
+  .holiday-offer-snow span { animation: none; }
+}
 .holiday-offer-hero {
   position: relative;
   padding: 32px 32px 28px;
@@ -41,11 +69,6 @@
 .booking-holiday-offer h2 { margin: 0; color: inherit; font-size: clamp(1.55rem, 4.7vw, 2rem); line-height: 1.2; letter-spacing: -.035em; }
 .holiday-offer-body { padding: 26px 32px 28px; text-align: center; }
 .holiday-offer-message { margin: 0 0 20px; color: #52685e; font-size: 1rem; line-height: 1.6; }
-.holiday-offer-totals { display: grid; grid-template-columns: 1fr 1fr; margin: 0 0 20px; border: 1px solid #ddd5bf; border-radius: 16px; background: #fff; }
-.holiday-offer-totals > div { padding: 16px 10px; }
-.holiday-offer-totals > div + div { border-left: 1px solid #ddd5bf; }
-.holiday-offer-totals dt { font-size: .75rem; color: #597164; line-height: 1.5; }
-.holiday-offer-totals dd { margin: 5px 0 0; color: #164d38; font-size: 1.65rem; font-weight: 800; letter-spacing: -.035em; }
 .holiday-offer-minimum { padding: 12px; border: 1px solid #e6c68a; border-radius: 12px; background: #fff2d8; color: #6c4c19; font-size: .85rem; line-height: 1.5; }
 .holiday-offer-continue { width: 100%; min-height: 52px; padding: 13px 16px; border: 1px solid #9b3833; border-radius: 999px; background: #a63c35; color: white; font: inherit; font-weight: 750; cursor: pointer; box-shadow: 0 6px 18px #8e352518; }
 .holiday-offer-continue:hover { background: #8e302c; }
