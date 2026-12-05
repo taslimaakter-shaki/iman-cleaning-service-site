@@ -65,7 +65,20 @@
   cursor: pointer;
 }
 .holiday-offer-close:hover { background: #ffffff20; }
-.holiday-offer-tree { display: block; width: 90px; height: 94px; margin: 0 auto 12px; }
+.holiday-offer-tree { display: block; width: 104px; height: 110px; margin: 0 auto 12px; }
+.holiday-tree-star { filter: drop-shadow(0 0 4px #ffd77caa); }
+.holiday-tree-light {
+  fill: currentColor;
+  filter: drop-shadow(0 0 2px currentColor) drop-shadow(0 0 4px currentColor);
+  animation: holiday-light-glow 3.6s ease-in-out var(--light-delay, 0s) infinite alternate;
+}
+@keyframes holiday-light-glow {
+  from { opacity: .7; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .holiday-tree-light { animation: none; opacity: 1; }
+}
 .holiday-offer-kicker { margin: 0 0 10px; color: #f0d39b; font-size: .72rem; font-weight: 800; letter-spacing: .19em; text-transform: uppercase; }
 .booking-holiday-offer h2 { margin: 0; color: inherit; font-size: clamp(1.55rem, 4.7vw, 2rem); line-height: 1.2; letter-spacing: -.035em; }
 .holiday-offer-body { padding: 26px 32px 28px; text-align: center; }
@@ -77,5 +90,5 @@
 @media (max-width: 480px) {
   .holiday-offer-hero { padding: 24px 22px; }
   .holiday-offer-body { padding: 20px 22px 24px; }
-  .holiday-offer-tree { width: 72px; height: 76px; }
+  .holiday-offer-tree { width: 84px; height: 90px; }
 }
