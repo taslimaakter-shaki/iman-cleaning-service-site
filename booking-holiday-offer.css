@@ -21,10 +21,10 @@
 }
 .holiday-offer-snow span {
   position: absolute;
-  top: -12px;
+  top: -32px;
   left: var(--snow-x);
-  width: calc(var(--snow-size) + 12px);
-  height: calc(var(--snow-size) + 12px);
+  width: calc(var(--snow-size) + 24px);
+  height: calc(var(--snow-size) + 24px);
   -webkit-mask: url("./assets/holiday-snowflake.svg") center / contain no-repeat;
   mask: url("./assets/holiday-snowflake.svg") center / contain no-repeat;
   background: #fffdf4;
@@ -34,7 +34,7 @@
 }
 @keyframes holiday-snowfall {
   from { transform: translate3d(0, -12px, 0); }
-  to { transform: translate3d(var(--snow-drift), calc(100dvh + 24px), 0); }
+  to { transform: translate3d(var(--snow-drift), calc(100dvh + 40px), 0); }
 }
 @media (prefers-reduced-motion: reduce) {
   .holiday-offer-snow { display: none; }
