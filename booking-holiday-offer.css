@@ -69,7 +69,6 @@
 .holiday-offer-kicker { margin: 0 0 10px; color: #f0d39b; font-size: .72rem; font-weight: 800; letter-spacing: .19em; text-transform: uppercase; }
 .booking-holiday-offer h2 { margin: 0; color: inherit; font-size: clamp(1.55rem, 4.7vw, 2rem); line-height: 1.2; letter-spacing: -.035em; }
 .holiday-offer-body { padding: 26px 32px 28px; text-align: center; }
-.holiday-offer-message { margin: 0 0 20px; color: #52685e; font-size: 1rem; line-height: 1.6; }
 .holiday-offer-minimum { padding: 12px; border: 1px solid #e6c68a; border-radius: 12px; background: #fff2d8; color: #6c4c19; font-size: .85rem; line-height: 1.5; }
 .holiday-offer-continue { width: 100%; min-height: 52px; padding: 13px 16px; border: 1px solid #9b3833; border-radius: 999px; background: #a63c35; color: white; font: inherit; font-weight: 750; cursor: pointer; box-shadow: 0 6px 18px #8e352518; }
 .holiday-offer-continue:hover { background: #8e302c; }
