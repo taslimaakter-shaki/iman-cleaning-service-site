@@ -15,8 +15,8 @@ function unit(overrides = {}, service = 'standard') {
 }
 const adjustment = { dust: 'dustAdjustment', buildup: 'buildupAdjustment', grease: 'buildupAdjustment', mold: 'moldAdjustment' };
 const base = unit();
-assert.equal(model.VERSION, 4);
-assert.ok([1, 2, 3, 4].every(model.supportedVersion));
+assert.equal(model.VERSION, 5);
+assert.ok([1, 2, 3, 4, 5].every(model.supportedVersion));
 assert.deepEqual(model.choicesFor('dust').map(level => level.value), ['none', 'heavy']);
 assert.equal(model.levelFor('dust', 'some').rate, 0, 'Saved Moderate answers remain valid and free');
 assert.deepEqual(model.choicesFor('buildup').map(level => level.value), ['none', 'some', 'heavy']);
@@ -31,7 +31,7 @@ for (const room of model.roomsForUnit(base)) {
       const deep = quote([selected], 'deep', { ...eligibility, requestedService: 'deep' });
       const field = adjustment[kind];
       const rateBase = room.key === 'halfBathrooms' ? 60 : room.key === 'combinedLivingDining' ? 100 : 80;
-      assert.equal(standard[field].amountCents, Math.round(rateBase * level.rate), `${room.label}/${kind}/${level.value}`);
+      assert.equal(standard[field].amountCents, Math.round(rateBase * model.levelFor(kind, level.value, 4).rate), `${room.label}/${kind}/${level.value}`);
       assert.equal(standard[field].amountCents, deep[field].amountCents);
       assert.equal(standard.basePrice, 360);
       assert.equal(standard.priceCents, 36000 + standard[field].totalCents);

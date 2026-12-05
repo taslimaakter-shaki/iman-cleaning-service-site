@@ -251,6 +251,19 @@ const get=url=>handler({method:'GET',headers:{host:'example.test'},query:{token:
  assert.equal((await get(roomsEdited.quoteUrl)).package.buildupAdjustment.amount,90);
  assert.equal((await get(roomsEdited.quoteUrl)).package.moldAdjustment.amount,50);
 
+ // New grease percentages survive saving/reopening without repricing v4 links.
+ const currentGrease=structuredClone(currentStandard);
+ currentGrease.eligibility.roomConditionVersion=5;
+ const currentGreaseSaved=await post(currentGrease);
+ assert.equal(currentGreaseSaved.status,201,currentGreaseSaved.error);
+ const currentGreaseOpened=await get(currentGreaseSaved.quoteUrl);
+ assert.equal(currentGreaseOpened.eligibility.roomConditionVersion,5);
+ assert.equal(currentGreaseOpened.package.buildupAdjustment.amount,178); // bathroom 48 + kitchen/oven grease 130
+ assert.equal(currentGreaseOpened.package.moldAdjustment.amount,80);
+ assert.equal(currentGreaseOpened.package.dustAdjustment.amount,32);
+ assert.equal(currentGreaseOpened.package.clutterAdjustment.amount,30);
+ assert.equal((await get(currentStandardSaved.quoteUrl)).package.buildupAdjustment.amount,126);
+
  const legacyRoomBody=structuredClone(roomBody);
  legacyRoomBody.eligibility.roomConditionVersion=1;
  legacyRoomBody.unitDetails[0].roomConditions['kitchens:1'].buildup='some';

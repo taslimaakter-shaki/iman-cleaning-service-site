@@ -9,8 +9,9 @@
   // Version 2 keeps bathroom-only buildup and existing Moving clutter charges.
   // Version 3 omits clutter for new Moving quotes; editing reconciles to it.
   // Version 4 uses Deep room rates for Standard dust, buildup, grease and mold extras.
-  const VERSION = 4;
-  const supportedVersion = version => [1, 2, 3, VERSION].includes(version);
+  // Version 5 increases new kitchen grease extras to 80% Moderate and 100% Heavy.
+  const VERSION = 5;
+  const supportedVersion = version => [1, 2, 3, 4, VERSION].includes(version);
   const definitions = {
     clutter: {
       title: "How cluttered are the rooms?", label: "Clutter",
@@ -44,8 +45,8 @@
       singularTitle: "How much grease buildup is in the kitchen?", selectionLabel: "kitchens",
       levels: [
         { value: "none", label: "Light", rate: 0, description: "Minor grease splatters or light cooking residue. No sticky or thick buildup.", photo: "./assets/grease/light" },
-        { value: "some", label: "Moderate", rate: 50, description: "Visible grease, sticky surfaces, or cooking residue on the stovetop, backsplash, cabinets, or range hood that requires extra scrubbing.", photo: "./assets/grease/moderate" },
-        { value: "heavy", label: "Heavy", rate: 60, description: "Thick, sticky, or hardened grease covering multiple surfaces that requires intensive degreasing and scrubbing.", photo: "./assets/grease/heavy" }
+        { value: "some", label: "Moderate", rate: 80, description: "Visible grease, sticky surfaces, or cooking residue on the stovetop, backsplash, cabinets, or range hood that requires extra scrubbing.", photo: "./assets/grease/moderate" },
+        { value: "heavy", label: "Heavy", rate: 100, description: "Thick, sticky, or hardened grease covering multiple surfaces that requires intensive degreasing and scrubbing.", photo: "./assets/grease/heavy" }
       ]
     },
     mold: {
@@ -89,7 +90,13 @@
     : kind === "buildup" ? ["fullBathrooms", "halfBathrooms"].includes(room.key) || (version === 1 && room.key === "kitchens")
     : kind === "grease" ? room.key === "kitchens"
     : kind === "mold" ? ["fullBathrooms", "halfBathrooms"].includes(room.key) : true;
-  const levelFor = (kind, value) => definitions[kind]?.levels.find(level => level.value === value);
+  const levelFor = (kind, value, version = VERSION) => {
+    const level = definitions[kind]?.levels.find(level => level.value === value);
+    if (level && kind === "grease" && version < 5) {
+      return { ...level, rate: value === "some" ? 50 : value === "heavy" ? 60 : 0 };
+    }
+    return level;
+  };
   // Retired answers remain readable on saved quotes, but are not new choices.
   const choicesFor = kind => definitions[kind]?.levels.filter(level => !level.legacyOnly) || [];
   // Used when room counts change: retain existing room answers, drop removed

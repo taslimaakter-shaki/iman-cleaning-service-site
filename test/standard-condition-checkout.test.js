@@ -76,7 +76,7 @@ async function run() {
     agreements: { laborHours: true, completion: true, condition: true, terms: true }
   };
   const terms = h.checkout._test;
-  for (const version of [4, 3, 2]) {
+  for (const version of [5, 4, 3, 2]) {
     body.eligibility.roomConditionVersion = version;
     const available = await h.availability(request(body), {});
     assert.equal(available.status, 200, available.error);
@@ -90,7 +90,7 @@ async function run() {
     assert.equal(result.status, 201, result.error);
     assert.equal(result.checkoutUrl, 'https://checkout.stripe.test/test-only');
     const stripe = state.sessions.at(-1), booking = state.bookings.at(-1), cents = Math.round(pkg.price * 100);
-    assert.equal(cents, version === 4 ? 45557 : 38698);
+    assert.equal(cents, version === 5 ? 51219 : version === 4 ? 45557 : 38698);
     assert.equal(stripe.get('metadata[total_amount_cents]'), String(cents));
     assert.equal(stripe.get('line_items[0][price_data][unit_amount]'), String(Math.round(cents * 0.25)));
     assert.equal(stripe.get('metadata[remaining_amount_cents]'), String(cents - Math.round(cents * 0.25)));
@@ -124,7 +124,7 @@ async function run() {
   state.slots = [];
   assert.equal((await h.checkout(request(body), {})).status, 409, 'Unavailable appointment cannot proceed');
   assert.deepEqual([state.bookings.length, state.sessions.length], before, 'Invalid requests never create bookings or Stripe sessions');
-  console.log('Standard quote → availability → signed agreement → Stripe: v4 and legacy amounts, saved details, deposit/balance, both payment flows and validation passed. External providers mocked.');
+  console.log('Standard quote → availability → signed agreement → Stripe: v5, v4 and legacy amounts, saved details, deposit/balance, both payment flows and validation passed. External providers mocked.');
 }
 module.exports = { harness };
 if (require.main === module) run().catch(error => { console.error(error); process.exitCode = 1; });
