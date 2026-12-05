@@ -23,9 +23,10 @@
   position: absolute;
   top: -12px;
   left: var(--snow-x);
-  width: var(--snow-size);
-  height: var(--snow-size);
-  border-radius: 50%;
+  width: calc(var(--snow-size) + 12px);
+  height: calc(var(--snow-size) + 12px);
+  -webkit-mask: url("./assets/holiday-snowflake.svg") center / contain no-repeat;
+  mask: url("./assets/holiday-snowflake.svg") center / contain no-repeat;
   background: #fffdf4;
   opacity: .65;
   box-shadow: 0 0 4px #fff8;
