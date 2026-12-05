@@ -4251,15 +4251,15 @@
   const minimumDialog = document.querySelector("[data-minimum-dialog]");
   const belowBookingMinimum = () => {
     const cents = Math.round(Number(state.package?.price) * 100);
-    return !Number.isSafeInteger(cents) || cents <= 0 || (state.serviceKey !== "recurring" && cents < 12000);
+    return !Number.isSafeInteger(cents) || cents <= 0 || (state.serviceKey !== "recurring" && cents < 20000);
   };
   const showBookingMinimum = () => {
     minimumDialog.querySelector("[data-minimum-current-total]").textContent = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(state.package?.price) || 0);
-    minimumDialog.querySelector("[data-minimum-shortfall]").textContent = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Math.max(0, 12000 - Math.round(Number(state.package?.price || 0) * 100)) / 100);
+    minimumDialog.querySelector("[data-minimum-shortfall]").textContent = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Math.max(0, 20000 - Math.round(Number(state.package?.price || 0) * 100)) / 100);
     const undiscounted = packageWithoutPromo(state.packageBeforeArrivalDiscount || state.package);
     const continueWithoutDiscounts = minimumDialog.querySelector("[data-minimum-without-discounts]");
     if (continueWithoutDiscounts) {
-      continueWithoutDiscounts.hidden = state.serviceKey === "recurring" || (!state.promo && !state.arrivalDiscount) || !Number.isFinite(undiscounted?.price) || Math.round(undiscounted.price * 100) < 12000;
+      continueWithoutDiscounts.hidden = state.serviceKey === "recurring" || (!state.promo && !state.arrivalDiscount) || !Number.isFinite(undiscounted?.price) || Math.round(undiscounted.price * 100) < 20000;
       continueWithoutDiscounts.textContent = `Continue at ${money(undiscounted?.price || 0)} without discounts`;
     }
     if (!minimumDialog.open) minimumDialog.showModal();
@@ -4278,7 +4278,7 @@
 
   minimumDialog.querySelector("[data-minimum-without-discounts]")?.addEventListener("click", () => {
     const undiscounted = packageWithoutPromo(state.packageBeforeArrivalDiscount || state.package);
-    if (state.serviceKey === "recurring" || !Number.isFinite(undiscounted?.price) || Math.round(undiscounted.price * 100) < 12000) return;
+    if (state.serviceKey === "recurring" || !Number.isFinite(undiscounted?.price) || Math.round(undiscounted.price * 100) < 20000) return;
     state.pendingQuoteSave = null;
     removePromo({ preserveArrival: false });
     resetAppointmentSelection();

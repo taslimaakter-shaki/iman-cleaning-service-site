@@ -46,9 +46,9 @@ function fixture(units) {
     if (method === "GET") return reply(200, { data: sessions, has_more: false });
     assert.equal(method, "POST");assert.equal(bookings.size, 1, "Booking must pass storage constraints before checkout");
     const params = new URLSearchParams(options.body);
-    assert.equal(params.get("line_items[0][price_data][unit_amount]"), "4355");
-    assert.equal(params.get("metadata[total_amount_cents]"), "17420");
-    assert.equal(params.get("metadata[remaining_amount_cents]"), "13065");
+    assert.equal(params.get("line_items[0][price_data][unit_amount]"), "5444");
+    assert.equal(params.get("metadata[total_amount_cents]"), "21775");
+    assert.equal(params.get("metadata[remaining_amount_cents]"), "16331");
     assert.equal(params.get("metadata[balance_collection]"), "automatic_48h_authorization");
     assert.equal(params.get("payment_intent_data[setup_future_usage]"), "off_session");
     assert.equal(params.get("metadata[agreement_signature]"), "Example Customer");
@@ -84,7 +84,7 @@ function fixture(units) {
     "../booking/_shared": bookingStore, "../quote/_shared": { getGoogleClients: () => ({ drive, config: { parentFolderId: "mock-parent" } }) }
   });
   const fields = { customerName: "Example Customer", email: "customer@example.test", phone: "+12125550123", address: "123 Example St",
-    service: "Deep Cleaning", amountCents: 17420, rushFeeCents: 0, serviceDate: "2030-09-15", serviceTime: "08:00",
+    service: "Deep Cleaning", amountCents: 21775, rushFeeCents: 0, serviceDate: "2030-09-15", serviceTime: "08:00",
     cleanerCount: 1, laborHours: 2, packageItems: "", details: "Agreed scope", units, submittedFields: [] };
   record = { quoteId: "QUOTE-STORAGE-TEST", crmQuote: { revision: "revision-storage", checkoutFlow: "instant_booking", fields } };
   const resolve = () => admin.resolveManaged({ quoteId: record.quoteId, managedSource: "custom", managedId: record.quoteId });
@@ -109,10 +109,17 @@ function fixture(units) {
   return { request, bookings, sessions, calls, fields, admin, resolve, get record() { return record; }, get creates() { return creates; },
     setRejectInsert(value) { rejectInsert = value; } };
 }
-const room = (name, quantity = 1, kind = "room") => ({ name, quantity, kind, unitPriceCents: 8000, lineTotalCents: quantity * 8000 });
+const room = (name, quantity = 1, kind = "room") => ({ name, quantity, kind, unitPriceCents: 10000, lineTotalCents: quantity * 10000 });
 
 (async () => {
-  const f = fixture([{ name: "Unit 1", subtotalCents: 16000, items: [room("Bedrooms"), room("Full bathrooms")] }]);
+  const belowMinimum = fixture([]);
+  belowMinimum.fields.amountCents = 19999;
+  const rejected = await belowMinimum.request();
+  assert.equal(rejected.statusCode, 400);
+  assert.match(rejected.body.error, /\$200 after discounts and taxes/);
+  assert.equal(belowMinimum.creates, 0);
+  assert.equal(belowMinimum.sessions.length, 0);
+  const f = fixture([{ name: "Unit 1", subtotalCents: 20000, items: [room("Bedrooms"), room("Full bathrooms")] }]);
   for (const invalid of [{ agreementScrolled: "false" }, { agreementAccepted: "false" }, { agreementSignature: "" }, { revision: "old" }]) {
     const result = await f.request(invalid);assert(result.statusCode >= 400);assert.equal(f.creates, 0);assert.equal(f.sessions.length, 0);
   }
@@ -121,7 +128,7 @@ const room = (name, quantity = 1, kind = "room") => ({ name, quantity, kind, uni
   const booking = [...f.bookings.values()][0];
   assert.equal(booking.bedrooms_label, "1 bedroom");assert.equal(booking.bathrooms_label, "1 full bathroom");assert.equal(booking.sqft, 0);
   assert.equal(booking.estimate.acceptPaidConflict, true);
-  assert.equal(booking.estimate.payment.depositCents, 4355);assert.equal(booking.estimate.payment.remainingCents, 13065);
+  assert.equal(booking.estimate.payment.depositCents, 5444);assert.equal(booking.estimate.payment.remainingCents, 16331);
   assert.equal(booking.estimate.teamHours, 2);assert.equal(booking.schedule, "2030-09-15T08:00:00-04:00");
   assert.equal(f.record.crmQuote.bookingId, booking.id);assert.equal(booking.status, "New", "Only payment completion confirms a booking");
   result = await f.request();assert.equal(result.statusCode, 200);assert.equal(f.creates, 1);assert.equal(f.sessions.length, 1);
