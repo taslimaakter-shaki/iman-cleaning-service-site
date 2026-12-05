@@ -63,6 +63,7 @@ api.state.token='mock-admin';api.state.quotes=[quote,{...quote,id:'OTHER'}];
   const priceRow = js.slice(js.indexOf("    const discountRow = document.querySelector('[data-quote-discount-row]')"), js.indexOf("    const discountedSubtotalRow = document.querySelector('[data-quote-discounted-subtotal-row]')"));
   for (const [code, label, percent, application] of [
     ['FALL10', 'Fall Cleaning Discount', 5, 'before_tax'],
+    ['HOLIDAY5', 'Holiday Cleaning Discount', 5, 'before_tax'],
     ['RETURNING5', 'Returning Customer Discount', 5, 'before_tax'],
     ['WEEKLY20', 'Recurring Client Discount', 20, 'after_tax'],
     ['BIWEEKLY15', 'Recurring Client Discount', 15, 'after_tax'],

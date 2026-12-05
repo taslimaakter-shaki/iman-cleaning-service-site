@@ -5,14 +5,14 @@
   const storageKey = "imanBookingPromoDismissedAt";
   const dismissalWindow = 6 * 60 * 60 * 1000;
   const scrollDelay = 5 * 1000;
-  const fallOfferEndsAt = Date.parse("2026-12-21T04:59:59.999Z");
+  const holidayOfferEndsAt = Date.parse("2027-01-01T04:59:59.999Z");
   let timer;
   let shown = false;
   let scrollStarted = false;
 
-  const fallOfferActive = Date.now() <= fallOfferEndsAt;
-  promo.classList.toggle("is-fall-promo", fallOfferActive);
-  if (!fallOfferActive) {
+  const holidayOfferActive = Date.now() >= Date.parse("2026-12-04T05:00:00.000Z") && Date.now() <= holidayOfferEndsAt;
+  promo.classList.toggle("is-holiday-promo", holidayOfferActive);
+  if (!holidayOfferActive) {
     promo.querySelector("[data-home-booking-promo-icon]").textContent = "✓";
     promo.querySelector("[data-home-booking-promo-kicker]").textContent = "Personalized online price";
     promo.querySelector("[data-home-booking-promo-title]").textContent = "Ready for a cleaner space?";

@@ -1061,7 +1061,7 @@
     const label = channel === "email" ? "emails" : "SMS messages";
     const preview = await refreshMarketingCampaign();
     if (!preview || !preview.remaining[channel]) return;
-    if (!window.confirm(`Send the Fall Cleaning Discount campaign to ${preview.remaining[channel]} eligible ${label}? Opt-outs and prior deliveries will be suppressed.`)) return;
+    if (!window.confirm(`Send the ${preview.name} campaign to ${preview.remaining[channel]} eligible ${label}? Opt-outs and prior deliveries will be suppressed.`)) return;
     const status = $("[data-marketing-campaign-status]");
     $$('[data-send-marketing-channel]').forEach((item) => { item.disabled = true; });
     let totalSent = 0;
@@ -1071,7 +1071,7 @@
         status.textContent = `Sending ${label}… ${totalSent} delivered so far.`;
         const result = await api("/api/crm/marketing-campaign", {
           method: "POST",
-          body: JSON.stringify({ channel, confirmation: `SEND FALL10-2026 ${channel.toUpperCase()}`, batchSize: 10 })
+          body: JSON.stringify({ channel, confirmation: `SEND ${preview.campaignId.toUpperCase()} ${channel.toUpperCase()}`, batchSize: 10 })
         });
         totalSent += Number(result.sent || 0);
         totalFailed += Array.isArray(result.failures) ? result.failures.length : 0;

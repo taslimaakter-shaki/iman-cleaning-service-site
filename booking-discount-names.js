@@ -1,6 +1,7 @@
 (() => {
   const names = {
     FALL10: "Fall Cleaning Discount",
+    HOLIDAY5: "Holiday Cleaning Discount",
     RETURNING5: "Returning Customer Discount",
     WEEKLY20: "Recurring Client Discount",
     BIWEEKLY15: "Recurring Client Discount",

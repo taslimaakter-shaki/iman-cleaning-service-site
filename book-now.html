@@ -26,6 +26,7 @@
   <link rel="stylesheet" href="./design-system.css">
   <link rel="stylesheet" href="./site.css?v=20260929-restored-menu-size">
   <link rel="stylesheet" href="./booking.css?v=20261127-crm-quote-layout">
+  <link rel="stylesheet" href="./booking-holiday-offer.css?v=20261204">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -898,14 +899,41 @@
       <button class="booking-secondary" type="button" data-minimum-cancel>Cancel</button>
     </div>
   </dialog>
+  <dialog class="booking-holiday-offer" data-holiday-offer aria-labelledby="holiday-offer-title" aria-describedby="holiday-offer-description">
+    <div class="holiday-offer-hero">
+      <button type="button" class="holiday-offer-close" data-holiday-close aria-label="Close holiday offer">×</button>
+      <svg class="holiday-offer-tree" viewBox="0 0 90 94" aria-hidden="true" focusable="false">
+        <path d="m45 2 2.8 6 6.5.8-4.8 4.6 1.2 6.5-5.7-3.2-5.7 3.2 1.2-6.5-4.8-4.6 6.5-.8Z" fill="#f1cf83"/>
+        <path d="m45 18-20 26h11L18 65h13L10 84h70L59 65h13L54 44h11Z" fill="#b4cfac"/>
+        <path d="M45 18v66h35L59 65h13L54 44h11Z" fill="#82ad87"/>
+        <path d="M39 84h12v10H39Z" fill="#d3b47c"/>
+        <path d="m29 44 27 10M25 66l35 11" fill="none" stroke="#f3d795" stroke-width="2"/>
+        <g fill="#bd4943"><circle cx="40" cy="35" r="3"/><circle cx="51" cy="59" r="3"/><circle cx="32" cy="76" r="3"/></g>
+        <g fill="#fff8df"><circle cx="13" cy="26" r="1.7"/><circle cx="77" cy="42" r="1.7"/><circle cx="16" cy="55" r="1.4"/><path d="M72 13v8m-4-4h8M8 73v6m-3-3h6" stroke="#fff8df" stroke-width="1.4"/></g>
+      </svg>
+      <p class="holiday-offer-kicker">A little holiday cheer</p>
+      <h2 id="holiday-offer-title">You’ve received a 5% Holiday Cleaning Discount!</h2>
+    </div>
+    <div class="holiday-offer-body">
+      <p class="holiday-offer-message" id="holiday-offer-description">Your discount has been automatically applied to your quote. Enjoy a cleaner home this holiday season!</p>
+      <dl class="holiday-offer-totals">
+        <div><dt>You save, including tax</dt><dd data-holiday-savings></dd></div>
+        <div><dt>Your updated total</dt><dd data-holiday-total></dd></div>
+      </dl>
+      <p class="holiday-offer-minimum" data-holiday-minimum hidden>The $200 booking minimum applies after discounts and taxes. Review your quote to add services or see your available options.</p>
+      <button type="button" class="holiday-offer-continue" data-holiday-continue>View my discounted quote</button>
+      <p class="holiday-offer-terms">5% off eligible cleaning charges, applied before tax.<br>Book by December 31, 2026.</p>
+    </div>
+  </dialog>
   <script src="./booking-service-area.js?v=20261006-pause-bronx-staten-island"></script>
-  <script src="./booking-discount-names.js?v=20261105"></script>
+  <script src="./booking-discount-names.js?v=20261204-holiday"></script>
   <script src="./booking-day.js?v=20261105"></script>
   <dialog class="booking-room-picker" data-condition-room-picker aria-labelledby="condition-room-picker-title"></dialog>
   <script src="./booking-conditions.js?v=20261124-standard-pricing-dust-options"></script>
   <script src="./booking-condition-picker.js?v=20261124-dust-options"></script>
   <script src="./booking-moving-kitchens.js?v=20261115-moving-kitchen-copy"></script>
-  <script src="./book-now.js?v=20261204-minimum-200"></script>
+  <script src="./booking-holiday-offer.js?v=20261204"></script>
+  <script src="./book-now.js?v=20261204-holiday"></script>
 <script defer src="./site-reviews.js?v=20260911-trusted-title"></script>
 </body>
 </html>

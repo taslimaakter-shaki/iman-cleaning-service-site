@@ -38,7 +38,7 @@ function load(file, dependencies, extras = {}) {
   const promo = load('api/booking/_promo.js', {
     './_shared': shared, '../../booking-discount-names': require('../booking-discount-names')
   }, { Date: class extends Date {
-    constructor(...args) { super(...(args.length ? args : ['2026-11-05T12:00:00Z'])); }
+    constructor(...args) { super(...(args.length ? args : ['2026-12-05T12:00:00Z'])); }
   } });
   const handler = load('api/booking/_checkout.js', {
     './_shared': { ...shared, listAllBookings: async () => priorBookings, readJsonBody: async () => body, json: (_, status, value) => { result = { status, ...value }; },
@@ -229,7 +229,7 @@ function load(file, dependencies, extras = {}) {
   assert.equal(offer.code, 'RETURNING5');
   const emailOnlyOffer = await promoLookup({ method: 'POST', body: { automatic: true, serviceKey: 'hourly', customer: { ...body.customer, phone: '' } } }, {});
   assert.equal(emailOnlyOffer.code, 'RETURNING5', 'Email-only customers retain their returning-customer discount');
-  for (const selectedCode of [offer.code, 'FALL10', '']) {
+  for (const selectedCode of [offer.code, 'FALL10', 'HOLIDAY5', '']) {
     body.promoCode = selectedCode;
     const acceptedPrice = selectedCode ? 304 : 320;
     body.agreementReview.contextFingerprint = JSON.stringify({ packageId: pkg.id, total: acceptedPrice, laborHours: 4, schedule: slot.value });
@@ -245,7 +245,7 @@ function load(file, dependencies, extras = {}) {
   }
   priorBookings = [];
   const seasonalOffer = await promoLookup({ method: 'POST', body: { automatic: true, serviceKey: 'hourly', customer: body.customer } }, {});
-  assert.equal(seasonalOffer.code, 'FALL10');
+  assert.equal(seasonalOffer.code, 'HOLIDAY5');
   for (const code of [undefined, '', seasonalOffer.code]) {
     if (code === undefined) delete body.promoCode;
     else body.promoCode = code;

@@ -18,35 +18,35 @@
   animation: homePromoIn .38s cubic-bezier(.22, .61, .36, 1) both;
 }
 
-.home-booking-promo.is-fall-promo {
+.home-booking-promo.is-holiday-promo {
   background:
-    radial-gradient(circle at 100% 0, rgba(243, 184, 92, .3), transparent 38%),
-    radial-gradient(circle at 0 100%, rgba(151, 73, 31, .32), transparent 42%),
-    linear-gradient(145deg, #633416, #8b4d20 52%, #164f54);
+    radial-gradient(circle at 100% 0, rgba(226, 194, 130, .25), transparent 38%),
+    radial-gradient(circle at 0 100%, rgba(33, 101, 69, .32), transparent 42%),
+    linear-gradient(145deg, #123f32, #1c503c 52%, #103b31);
   border-color: rgba(255, 224, 174, .28);
-  box-shadow: 0 24px 68px rgba(72, 34, 14, .36);
+  box-shadow: 0 24px 68px rgba(8, 42, 29, .36);
 }
 
-.home-booking-promo.is-fall-promo .home-booking-promo-icon {
-  color: #633416;
-  background: linear-gradient(145deg, #ffe1a3, #e8a64d);
+.home-booking-promo.is-holiday-promo .home-booking-promo-icon {
+  color: #163f31;
+  background: linear-gradient(145deg, #f4dda4, #d2b77a);
   box-shadow: 0 8px 20px rgba(67, 29, 10, .2);
 }
 
-.home-booking-promo.is-fall-promo .home-booking-promo-copy > span,
-.home-booking-promo.is-fall-promo .home-booking-promo-trust span::before {
+.home-booking-promo.is-holiday-promo .home-booking-promo-copy > span,
+.home-booking-promo.is-holiday-promo .home-booking-promo-trust span::before {
   color: #ffdda0;
 }
 
-.home-booking-promo.is-fall-promo a {
+.home-booking-promo.is-holiday-promo a {
   color: #123f3e;
   background: linear-gradient(135deg, #d4e7a7, #94c45d);
   border: 1px solid rgba(234, 246, 204, .5);
   box-shadow: 0 12px 28px rgba(37, 73, 38, .3);
 }
 
-.home-booking-promo.is-fall-promo a:hover,
-.home-booking-promo.is-fall-promo a:focus-visible {
+.home-booking-promo.is-holiday-promo a:hover,
+.home-booking-promo.is-holiday-promo a:focus-visible {
   background: linear-gradient(135deg, #e1efbd, #a7d16f);
 }
 

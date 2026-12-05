@@ -378,13 +378,17 @@ function validateAndPrice(body) {
 function applySavedQuotePromotion(pkg, body, customer, bookings = []) {
   if (!pkg || pkg.manualDiscount || body?.crmQuote?.manualDiscount) return pkg;
   const recurring = pkg.serviceKey === "recurring";
-  if (recurring && !["FALL10", "RETURNING5"].includes(pkg.promoDiscount?.code)) return pkg;
+  if (recurring && !["FALL10", "HOLIDAY5", "RETURNING5"].includes(pkg.promoDiscount?.code)) return pkg;
   if (!recurring && !body?.quoteId && body?.promoCode === "") return pkg;
-  const { customerPromotion, applyPromotion } = require("./_promo");
+  const { customerPromotion, applyPromotion, promotionForCode } = require("./_promo");
   const eligible = recurring ? null : customerPromotion(bookings, customer);
   const previous = pkg.promoDiscount;
   if (previous) {
     if (previous.code === eligible?.code) return pkg;
+    if (previous.code === "FALL10" && eligible?.code === "HOLIDAY5") {
+      try { promotionForCode("FALL10"); return pkg; }
+      catch (error) { if (error.code !== "PROMO_EXPIRED") throw error; }
+    }
     if (eligible && previous.percent === eligible.percent) {
       // Update the offer on a saved quote without repricing its purchased work.
       return {
@@ -564,7 +568,7 @@ module.exports = async function handler(request, response) {
       const record = await loadQuoteRecord(previous.quoteId);
       await assertQuoteUnused(previous.quoteId, bookings);
       if (!record.crmQuote?.fields && quoteDetailsKey(record) === quoteDetailsKey({ eligibility, unitDetails, pricingMode: calculatedPackage.pricingMode, customer, ...recurringDetails })) {
-        return json(response, 200, { saved: true, unchanged: true,
+        return json(response, 200, { saved: true, unchanged: true, quoteId: previous.quoteId,
           quoteUrl: `${getSiteUrl(request)}/book-now.html?quote=${encodeURIComponent(body.previousQuoteToken)}`,
           quoteRevision: record.crmQuote?.revision || '',
           package: record.packageSnapshot ? packageForClient(require('./_discount').applyPackageDiscount(
@@ -582,7 +586,7 @@ module.exports = async function handler(request, response) {
     }
     const recent = recentDelivery(key);
     if (recent && recent.delivery.email === "sent" && (recent.delivery.sms === "sent" || (!customer.phone && recent.delivery.sms === "not_available"))) {
-      return json(response, 200, { saved: true, quoteUrl: recent.quoteUrl, delivery: { email: "already_sent", sms: customer.phone ? "already_sent" : "not_available" } });
+      return json(response, 200, { saved: true, quoteId: recent.quoteId, package: packageForClient(pkg), quoteUrl: recent.quoteUrl, delivery: { email: "already_sent", sms: customer.phone ? "already_sent" : "not_available" } });
     }
     const deliver = async () => {
       const quoteId = recent?.quoteId || `SAVED-${now.toString(36).toUpperCase()}-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
@@ -618,6 +622,8 @@ module.exports = async function handler(request, response) {
       const [emailResult, smsResult] = await Promise.allSettled([emailPromise, smsPromise]);
       const result = {
         saved: true,
+        quoteId,
+        package: packageForClient(pkg),
         quoteUrl,
         delivery: {
           email: !customer.email ? "not_available" : emailResult.status === "fulfilled" ? "sent" : "failed",

@@ -2454,8 +2454,8 @@
       total: totalCents / 100
     };
   };
-  const sendSavedQuote = ({ previousQuoteUrl = state.savedQuoteUrl } = {}) => {
-    const saveRequest = {};
+  const sendSavedQuote = ({ previousQuoteUrl = state.savedQuoteUrl, showHolidayOffer = false } = {}) => {
+    const saveRequest = { showHolidayOffer };
     state.pendingQuoteSave = saveRequest;
     saveRequest.done = saveQuoteLink(saveRequest, previousQuoteUrl);
     return saveRequest.done;
@@ -2493,16 +2493,18 @@
       if (!response.ok) throw new Error(data.error || "Your secure quote link could not be sent.");
       state.savedQuoteUrl = data.quoteUrl || state.savedQuoteUrl;
       state.quoteRevision = data.quoteRevision || '';
-      if (data.unchanged) {
-        // Once the customer is choosing an appointment, the active package
-        // includes their arrival selection. A saved link contains only the base quote.
-        if (data.package && state.step === 2 && !state.arrivalPreference) {
-          state.package = data.package;
-          state.promo = data.package.promoDiscount || null;
-          state.packageBeforePromo = state.promo ? packageWithoutPromo(data.package) : null;
-          renderQuoteOverview(state.package);
-          renderPriceBreakdown(state.package);
+      // Use the saved server price for both the quote and its holiday announcement.
+      if (data.package && state.step === 2 && !state.arrivalPreference) {
+        state.package = data.package;
+        state.promo = data.package.promoDiscount || null;
+        state.packageBeforePromo = state.promo ? packageWithoutPromo(data.package) : null;
+        renderQuoteOverview(state.package);
+        renderPriceBreakdown(state.package);
+        if (saveRequest.showHolidayOffer && !crmQuoteMode) {
+          window.imanHolidayOffer?.show({ pkg: data.package, quoteId: data.quoteId });
         }
+      }
+      if (data.unchanged) {
         showSavedQuoteDelivery("Your quote is unchanged. Your previous link still works; no new email or text was sent.", "success");
         return state.savedQuoteUrl;
       }
@@ -4238,7 +4240,7 @@
       state.quoteRevision = "";
       if (!await calculateAndShowQuote({ sendLink: false })) return;
       if (promoData) applyPromoData(promoData);
-      await sendSavedQuote({ previousQuoteUrl });
+      await sendSavedQuote({ previousQuoteUrl, showHolidayOffer: true });
       track("quote_complete", { quote_type: "instant", service: state.serviceKey || "" });
     } catch (error) {
       setStatus(quoteContactStatus, error.message || "Your quote could not be prepared.");

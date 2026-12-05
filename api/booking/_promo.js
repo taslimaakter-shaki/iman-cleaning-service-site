@@ -3,6 +3,15 @@ const bookingDiscountName = require("../../booking-discount-names");
 
 const eligibleServices = Object.freeze(["standard", "deep", "move", "hourly", "post", "commercial"]);
 const PROMOTIONS = Object.freeze({
+  HOLIDAY5: Object.freeze({
+    code: "HOLIDAY5",
+    label: bookingDiscountName("HOLIDAY5"),
+    percent: 5,
+    startsAt: "2026-12-04T05:00:00.000Z",
+    expiresAt: "2027-01-01T04:59:59.999Z",
+    expiresLabel: "December 31, 2026",
+    eligibleServices
+  }),
   FALL10: Object.freeze({
     code: "FALL10",
     label: bookingDiscountName("FALL10"),
@@ -131,7 +140,8 @@ function customerPromotion(bookings, customer, now = new Date()) {
     return PROMOTIONS.RETURNING5;
   }
   try {
-    return promotionForCode("FALL10", now);
+    const code = new Date(now).getTime() >= Date.parse(PROMOTIONS.HOLIDAY5.startsAt) ? "HOLIDAY5" : "FALL10";
+    return promotionForCode(code, now);
   } catch (error) {
     if (["PROMO_NOT_STARTED", "PROMO_EXPIRED"].includes(error.code)) return null;
     throw error;
@@ -141,17 +151,19 @@ function customerPromotion(bookings, customer, now = new Date()) {
 function assertCustomerPromotion(code, eligible) {
   const requested = promotionForCode(code);
   if (requested.code === eligible?.code) return requested;
+  // Honor still-valid Fall quotes without relabeling their saved discount.
+  if (requested.code === "FALL10" && eligible?.code === "HOLIDAY5") return requested;
   if (requested.code === "RETURNING5") {
     throw promoError("The returning customer discount requires a previous paid booking with your email or phone number.", 409, "PROMO_RETURNING_ONLY");
   }
-  throw promoError("The Fall Cleaning Discount is available only to first-time customers.", 409, "PROMO_FIRST_TIME_ONLY");
+  throw promoError(`The ${requested.label} is available only to first-time customers.`, 409, "PROMO_FIRST_TIME_ONLY");
 }
 
 function applyQuotedPromotion(pkg, code, bookings, customer) {
   const eligible = customerPromotion(bookings, customer);
-  // A customer can pay for another booking between receiving a fall quote and
+  // A customer can pay for another booking between receiving a seasonal quote and
   // using it. Both offers use the same percentage and the same pretax subtotal.
-  const promotion = normalizeCode(code) === "FALL10" && eligible?.code === "RETURNING5"
+  const promotion = ["FALL10", "HOLIDAY5"].includes(normalizeCode(code)) && eligible?.code === "RETURNING5"
     ? eligible
     : assertCustomerPromotion(code, eligible);
   return applyPromotion(pkg, promotion);
