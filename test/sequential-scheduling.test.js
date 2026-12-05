@@ -10,12 +10,12 @@ const row=(id,time='08:00',hours=2,extra={},day=date)=>({id,status:'Confirmed',c
 const offered=(day,records=[],hours=2,minimum=0)=>shared.applyCustomerArrivalSchedulePolicy(
  shared.availableSlotsForDate({teamHours:hours},day,records,minimum),day,records,minimum);
 for(const day of ['2030-11-18','2030-11-19','2030-11-20','2030-11-21','2030-11-22','2030-11-23','2030-11-24']){
- assert.deepEqual(offered(day).map(s=>s.time),['08:00']);
  const first=row('first','08:00',2,{},day), friday=day==='2030-11-22';
+ assert.deepEqual(offered(day).map(s=>s.time),friday?[]:['08:00']);
  assert.deepEqual(offered(day,[first]).map(s=>s.time),friday?[]:['14:00']);
  assert.equal(offered(day,[{...first,status:'New',estimate:{...first.estimate,calendarReservation:{state:'open'}}}]).length,0);
- for(const state of ['draft','released'])assert.deepEqual(offered(day,[{...first,status:'New',estimate:{...first.estimate,calendarReservation:{state}}}]).map(s=>s.time),['08:00']);
- assert.deepEqual(offered(day,[{...first,status:'Cancelled'}]).map(s=>s.time),['08:00']);
+ for(const state of ['draft','released'])assert.deepEqual(offered(day,[{...first,status:'New',estimate:{...first.estimate,calendarReservation:{state}}}]).map(s=>s.time),friday?[]:['08:00']);
+ assert.deepEqual(offered(day,[{...first,status:'Cancelled'}]).map(s=>s.time),friday?[]:['08:00']);
 }
 for(const [hours,time,nextHours] of [[2,'14:00',2],[4,'16:00',2],[6,'18:00',1],[2.25,'14:15',2],[2.23,'14:14',2]]){
  assert.deepEqual(offered(date,[row('first','08:00',hours)],nextHours).map(s=>s.time),[time]);
@@ -82,6 +82,6 @@ assert(!('sequenceSnapshot' in newBookingArrivalSlots(offered(date,[row('first')
   assert.equal((await db.query("select count(*)::int n from booking_calendar_slots where booking_id='pair'")).rows[0].n,2);
   assert.equal((await db.query("select has_function_privilege('anon','iman_booking_sequence_policy_version()','execute') allowed")).rows[0].allowed,false);
   assert.equal((await db.query('select iman_booking_sequence_policy_version() v')).rows[0].v,1);
-  console.log('Sequential scheduling: daily 8 AM, Friday-only cap, exact four-hour boundary, closing buffer, holds/releases, external blocks, unchanged appointments, atomic races and stale offers passed.');
+  console.log('Sequential scheduling: open-day 8 AM, Fridays closed, exact four-hour boundary, closing buffer, holds/releases, external blocks, unchanged appointments, atomic races and stale offers passed.');
  }finally{await db.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

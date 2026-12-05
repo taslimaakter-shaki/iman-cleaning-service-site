@@ -9,12 +9,12 @@ const context = vm.createContext({ state, visitPlanControl: null, scheduleSelect
   setSchedulerStatus() {}, renderCalendar() {}, renderTimeSlots() {}, persistBookingDraft() {},
   longDate: date => date, recurringPlanContext: { windowStart: '2030-12-01', windowEnd: '2030-12-31', percent: 10 }
 });
-vm.runInContext(source.slice(source.indexOf('  const isEightAmOnlyBookingDate ='), source.indexOf('  const monthKeyForDate =')), context);
+vm.runInContext(source.slice(source.indexOf('  const isClosedBookingDate ='), source.indexOf('  const monthKeyForDate =')), context);
 vm.runInContext(code, context);
 const slot = (date, flexibleEligible, anytimeEligible = true, arrivalOptions = []) => ({ arrivalPolicy: "sequential", date, flexibleEligible, anytimeEligible, arrivalOptions });
 context.slots = [slot('2030-12-01', false), slot('2030-12-02', true),
   slot('2030-12-03', true, false, ['morning']), slot('2030-12-04', true, false, ['afternoon']),
-  slot('2030-12-05', true, false), slot('2031-01-01', false)];
+  slot('2030-12-05', true, false), slot('2030-12-06', true, false, ['morning']), slot('2031-01-01', false)];
 vm.runInContext('loadSchedulerSlots(slots)', context);
 assert.deepEqual(Array.from(state.availableDates), ['2030-12-03', '2030-12-04']);
 assert.deepEqual(Array.from(state.availableMonths), ['2030-12']);

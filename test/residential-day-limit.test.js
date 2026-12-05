@@ -170,7 +170,8 @@ const post = (handler, body) => handler({method:"POST",headers:{},body},{});
   stored=[{id:"busy",status:"Confirmed",schedule:"2030-11-21T08:00:00-05:00",estimate:{teamHours:12.5}}];
   const blocked = await scheduling.residentialAvailability(large);
   assert(!blocked.some(s=>s.date==="2030-11-20" || s.date==="2030-11-21"));
-  assert(blocked.some(s=>s.date==="2030-11-22"));
+  assert(!blocked.some(s=>s.date==="2030-11-22"), "Friday cannot be either visit of a new booking");
+  assert(blocked.some(s=>s.date==="2030-11-23"));
   stored=Array.from({length:48},(_,i)=>{
     const date=new Date(Date.UTC(2030,10,21+i*2)).toISOString().slice(0,10);
     return {id:"block-"+date,status:"Confirmed",schedule:scheduling.toZonedIso(date,"08:00"),estimate:{teamHours:12.5}};

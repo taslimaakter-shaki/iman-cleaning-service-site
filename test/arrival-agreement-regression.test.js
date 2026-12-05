@@ -13,7 +13,7 @@ const original = { id: 'standard-test', serviceKey: 'standard', manHours: 4, tea
 const promoPackage = applyPromotion(original, PROMOTIONS.FALL10);
 const state = { package: structuredClone(promoPackage), packageBeforePromo: original, promo: promoPackage.promoDiscount };
 const context = vm.createContext({ state, displayTime: time => { const [h, m] = time.split(':'); return `${Number(h) % 12 || 12}:${m} ${Number(h) >= 12 ? 'PM' : 'AM'}`; }, slotsForDate: () => state.availableSlots || [] });
-const dayPolicyCode = source.slice(source.indexOf('  const isEightAmOnlyBookingDate ='), source.indexOf('  const scheduleDate ='));
+const dayPolicyCode = source.slice(source.indexOf('  const isClosedBookingDate ='), source.indexOf('  const scheduleDate ='));
 const windowCode = source.slice(source.indexOf('  const selectedDateUsesEightAmOnlyPolicy ='), source.indexOf('  const clearArrivalDiscount ='));
 vm.runInContext(dayPolicyCode, context);
 vm.runInContext(windowCode, context);

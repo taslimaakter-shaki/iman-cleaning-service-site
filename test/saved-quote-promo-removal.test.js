@@ -56,7 +56,7 @@ function browser(original) {
   vm.runInContext([
     section('  const bookingDeposit =', '  const hours ='),
     section('  const packageWithoutPromo =', '  const openSameDayDialog ='),
-    section('  const isEightAmOnlyBookingDate =', '  const monthKeyForDate ='),
+    section('  const isClosedBookingDate =', '  const monthKeyForDate ='),
     section('  const slotsForDate =', '  const setSchedulerStatus ='),
     // Run the real pricing normalization; only the DOM display is omitted.
     section('  const renderPriceBreakdown =', '    const breakdown = document.querySelector("[data-price-breakdown]")') + '\n};',

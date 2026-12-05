@@ -79,7 +79,7 @@ async function googleTests() {
   ]) {
     events.push(block);
     slots = await shared.availableSlotsForPackage({ teamHours: 2 }, 20, new Date('2026-10-31T12:00:00Z'));
-    assert(slots.some(s => s.date === '2026-11-20' && s.time === '08:00'), 'A long imported event must not stop unrelated quotes');
+    assert(slots.some(s => s.date === '2026-11-19' && s.time === '08:00'), 'A long imported event must not stop unrelated quotes');
     assert(!slots.some(s => s.date === '2026-11-07'), 'The imported event still blocks overlapping dates');
     events.length = 0;
   }
@@ -111,6 +111,8 @@ async function googleTests() {
   await shared.assertScheduleAvailable('2030-09-13T14:00:00-04:00',2,'legacy-friday');
   await assert.rejects(shared.assertScheduleAvailable('2030-09-13T08:00:00-04:00',2),/Friday/);
   stored=[];
+  await assert.rejects(shared.assertScheduleAvailable('2030-09-13T08:00:00-04:00',2),/closed on Fridays/);
+  await assert.rejects(shared.assertScheduleAvailable('2030-09-13T14:00:00-04:00',2),/closed on Fridays/);
   outage=true;await assert.rejects(shared.assertScheduleAvailable('2030-09-12T08:00:00-04:00',2),/could not be verified/);outage=false;
   const booking={id:'booking-own',schedule:'2030-09-12T08:00:00-04:00',estimate:{teamHours:9},client_name:'Test',email:''};
   const first=await shared.updateBookingGoogleCalendar(booking);
@@ -132,7 +134,7 @@ async function googleTests() {
   assert.deepEqual(mirrors.map(event=>event.start.dateTime),['2030-09-12T12:00:00.000Z','2030-09-13T12:00:00.000Z']);
   assert.notEqual(mirrors[0].id,mirrors[1].id);
   stored=[{...split,status:'Confirmed'}];
-  await assert.rejects(shared.assertScheduleAvailable(split.estimate.secondVisitSchedule,2),/conflicts|Friday already|Friday has/);
+  await assert.rejects(shared.assertScheduleAvailable(split.estimate.secondVisitSchedule,2),/closed on Fridays/);
   await shared.assertScheduleAvailable(split.estimate.secondVisitSchedule,2,split.id);
 }
 async function rescheduleTests() {

@@ -26,21 +26,20 @@ assert(shared.planBookingDay(iso('17:00'), 2, flexibleLegacy));
 assert.equal(JSON.stringify(legacy.map(b => b.schedule)), JSON.stringify([iso('08:00'),iso('12:00')]), 'Existing starts are never rewritten');
 
 const source = fs.readFileSync('book-now.js', 'utf8');
-const clientCode = source.slice(source.indexOf('  const isEightAmOnlyBookingDate ='), source.indexOf('  const monthKeyForDate ='));
+const clientCode = source.slice(source.indexOf('  const isClosedBookingDate ='), source.indexOf('  const monthKeyForDate ='));
 const context = vm.createContext({});
 vm.runInContext(clientCode, context);
 for (const day of ['2030-11-18','2030-11-19','2030-11-20','2030-11-21','2030-11-22','2030-11-23','2030-11-24']) {
   const friday = day === '2030-11-22';
   const slots = shared.availableSlotsForDate({teamHours:2}, day).map(slot => ({...slot,flexibleEligible:true}));
   const offered = markArrivalOptions(shared.applyCustomerArrivalSchedulePolicy(slots, day));
-  assert.equal(shared.isEightAmOnlyBookingDate(day), friday);
+  assert.equal(shared.isClosedBookingDate(day), friday);
   context.slots = offered;
-  assert.equal(vm.runInContext(`isEightAmOnlyBookingDate('${day}')`, context), friday);
+  assert.equal(vm.runInContext(`isClosedBookingDate('${day}')`, context), friday);
   const client = JSON.parse(vm.runInContext('JSON.stringify(applyClientArrivalSchedulePolicy(slots))', context));
   assert.deepEqual(client.map(s=>s.time), offered.map(s=>s.time));
   if (friday) {
-    assert.deepEqual(offered.map(s=>s.time), ['08:00']);
-    assert.equal(offered[0].anytimeEligible, false);
+    assert.deepEqual(offered, []);
     assert.deepEqual(shared.applyCustomerArrivalSchedulePolicy(slots, day, [row('legacy-friday','15:00',1,{},day)]), []);
   } else {
     assert.deepEqual(offered.map(s=>s.time), ['08:00']);
@@ -107,12 +106,13 @@ for (const day of ['2030-11-18','2030-11-19','2030-11-20','2030-11-21','2030-11-
     await insert(row('after-combined','16:00',1));
     assert.equal((await db.query("select schedule from bookings where id='combined'")).rows[0].schedule,iso('08:00'));
     await db.exec('delete from bookings where id is not null');
-    // A Thursday/Friday pair still reserves both days at the same 8 AM start.
+    // This historical migration allowed a Thursday/Friday pair. The separate
+    // Friday-closure migration is tested against these existing commitments.
     await insert(row('pair','08:00',2,{secondVisitSchedule:iso('08:00','2030-11-22'),arrivalPreference:{key:'morning',flexible:false}},'2030-11-21'));
     assert.equal((await db.query("select count(*)::int n from booking_calendar_slots where booking_id='pair'")).rows[0].n,2);
     await assert.rejects(insert(row('second-visit-conflict','16:00',1,{},'2030-11-22')),/Friday/);
     assert.equal((await db.query("select has_function_privilege('anon','iman_booking_scheduling_policy_version()','execute') allowed")).rows[0].allowed,false);
     assert.equal((await db.query("select has_function_privilege('service_role','iman_booking_scheduling_policy_version()','execute') allowed")).rows[0].allowed,true);
-    console.log('Four-hour scheduling: all weekdays, Friday-only 8 AM, exact boundaries, legacy preservation, competing reservations, added-service continuity and both visits passed.');
+    console.log('Four-hour scheduling: current weekday filtering and historical migration boundaries, legacy preservation, competing reservations, added-service continuity and both visits passed.');
   } finally { await db.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});

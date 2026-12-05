@@ -2679,7 +2679,7 @@
     const [year, month, day] = String(dateString || "").split("-").map(Number);
     return new Date(year, month - 1, day, 12);
   };
-  const isEightAmOnlyBookingDate = (dateString) => {
+  const isClosedBookingDate = (dateString) => {
     const match = String(dateString || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
     if (!match) return false;
     const weekday = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))).getUTCDay();
@@ -2688,19 +2688,9 @@
   const scheduleDate = (schedule) => String(schedule || "").match(/^(\d{4}-\d{2}-\d{2})T/)?.[1] || "";
   const scheduleTime = (schedule) => String(schedule || "").match(/T(\d{2}:\d{2})/)?.[1] || "";
   const applyClientArrivalSchedulePolicy = (slots = []) => slots.flatMap((slot) => {
-    const paired = Boolean(slot.fixedSecondStart || slot.anytimeSecondStart);
     const secondDate = scheduleDate(slot.fixedSecondStart || slot.anytimeSecondStart);
-    const restricted = isEightAmOnlyBookingDate(slot.date) || isEightAmOnlyBookingDate(secondDate);
-    if (!restricted) return slot.arrivalPolicy === "sequential" ? [slot] : [];
-    if (slot.time !== "08:00") return [];
-    if (paired && scheduleTime(slot.fixedSecondStart) !== "08:00") return [];
-    return [{
-      ...slot,
-      arrivalOptions: ["morning"],
-      anytimeEligible: false,
-      anytimeSecondStart: "",
-      arrivalPolicy: "sequential"
-    }];
+    if (isClosedBookingDate(slot.date) || isClosedBookingDate(secondDate)) return [];
+    return slot.arrivalPolicy === "sequential" ? [slot] : [];
   });
   const monthKeyForDate = (dateString) => String(dateString || "").slice(0, 7);
   const longDate = (dateString) => new Intl.DateTimeFormat("en-US", {
@@ -2725,8 +2715,7 @@
     return `${displayHour}:${minute} ${suffix}`;
   };
   const slotsForDate = (dateString) => state.availableSlots.filter((slot) => slot.date === dateString);
-  const selectedDateUsesEightAmOnlyPolicy = () => isEightAmOnlyBookingDate(state.selectedDate)
-    || slotsForDate(state.selectedDate).some(slot => slot.arrivalPolicy === "exact_8am");
+  const selectedDateUsesEightAmOnlyPolicy = () => slotsForDate(state.selectedDate).some(slot => slot.arrivalPolicy === "exact_8am");
   const selectedDateUsesSequencePolicy = () => slotsForDate(state.selectedDate).some(slot => slot.arrivalPolicy === "sequential");
   const ARRIVAL_OPTIONS = [
     // Retained only to interpret legacy drafts; never offered for a new booking.

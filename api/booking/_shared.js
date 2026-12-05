@@ -1816,11 +1816,8 @@ async function assertScheduleAvailable(startIso, hours, excludeBookingId = '') {
   const time = timeStringForDate(new Date(start));
   const agreedStart = own && (Date.parse(own.schedule) === start || (preference?.flexible && preference.confirmationStatus !== 'confirmed'
       && time >= preference.windowStart && time <= preference.windowEnd));
-  if (isEightAmOnlyBookingDate(date)) {
-    if (!agreedStart && (time !== '08:00' || bookings.some(b => b.id !== excludeBookingId
-      && b.id !== excludeBookingId + ':visit2' && localDateString(new Date(b.schedule)) === date))) {
-      throw Object.assign(new Error('Friday has one appointment at 8:00 AM. Choose an available date.'), { statusCode: 409 });
-    }
+  if (isClosedBookingDate(date) && !agreedStart) {
+    throw Object.assign(new Error('We are closed on Fridays. Choose another available date.'), { statusCode: 409 });
   }
   const remaining = bookings.concat(calendar.records).filter(b => b.id !== excludeBookingId && b.id !== excludeBookingId + ":visit2");
   if (!agreedStart && nextSequentialStart(date, hours, remaining) !== start) {
@@ -2227,7 +2224,7 @@ async function availableSlotsForPackage(pkg, days = MAX_ADVANCE_BOOKING_DAYS, no
   return slots;
 }
 
-function isEightAmOnlyBookingDate(dateString) {
+function isClosedBookingDate(dateString) {
   const match = String(dateString || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!match) return false;
   const weekday = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))).getUTCDay();
@@ -2237,12 +2234,11 @@ function isEightAmOnlyBookingDate(dateString) {
 // One start is exposed per day. Confirmed appointments advance the sequence;
 // a checkout hold must settle before another appointment can be offered.
 function nextSequentialStart(dateString, reservedHours, records = [], minimumStartMs = 0, now = Date.now()) {
+  if (isClosedBookingDate(dateString)) return null;
   const active = records.filter(record => record.source === 'google-calendar' || activeBooking(record, now));
   const appointments = active.filter(record => record.source !== 'google-calendar');
   const today = appointments.filter(record => localDateString(new Date(record.schedule)) === dateString);
   if (today.some(record => record.status === 'New')) return null;
-  const friday = isEightAmOnlyBookingDate(dateString);
-  if (friday && today.length) return null;
   const day = prepareBookingDay(dateString, active, now);
   const plan = planJobsOnDay(day, day.jobs);
   if (!plan) return null;
@@ -2263,7 +2259,6 @@ function nextSequentialStart(dateString, reservedHours, records = [], minimumSta
     .map(bookingInterval).sort((a, b) => a.start - b.start);
   for (const block of blocks) {
     if (start < block.end + travel && start + duration + travel > block.start) {
-      if (friday) return null;
       start = Math.ceil(Math.max(start, block.end + travel) / 60000) * 60000;
     }
   }
@@ -2345,7 +2340,7 @@ async function availableSlotSets(packages, days = MAX_ADVANCE_BOOKING_DAYS, now 
 function consecutiveArrivalSlots(slots) {
   const byDate = new Map();
   for (const slot of slots) {
-    if (!slot.flexibleEligible) continue;
+    if (!slot.flexibleEligible || isClosedBookingDate(slot.date)) continue;
     if (!byDate.has(slot.date)) byDate.set(slot.date, new Map());
     byDate.get(slot.date).set(slot.time, slot);
   }
@@ -2473,7 +2468,7 @@ module.exports = {
   getPackageBundle,
   getBooking,
   isNYCServiceZip,
-  isEightAmOnlyBookingDate,
+  isClosedBookingDate,
   temporarilyPausedServiceBorough,
   packageForClient,
   json,
