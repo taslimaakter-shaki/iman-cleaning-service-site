@@ -73,6 +73,10 @@ async function googleTests() {
   }
   stored = [];
   events.length = 0;
+  stored = ['creating','open','processing','requires_action',''].map(state => ({id:'unpaid-'+state,status:'New',schedule:onDay('08:00'),created_at:new Date().toISOString(),estimate:{teamHours:2,calendarReservationHours:3,calendarReservation:{state}}}));
+  assert.deepEqual(Array.from(await protectedStarts()),['08:00'],'Public availability stays open throughout unpaid checkout and bank verification');
+  await shared.assertScheduleAvailable(onDay('08:00'),3);
+  stored = [];
   for (const block of [
     { id: 'vacation', start: { date: '2026-11-07' }, end: { date: '2026-11-16' } },
     event('vacation-across-dst', '2026-10-31T00:00:00-04:00', '2026-11-09T00:00:00-05:00')

@@ -63,10 +63,10 @@ async function cancel(order) {
   try { intent=await stripe(`payment_intents/${intent.id}/cancel`,{},`booking-cancel-${order.attempt}`); }
   catch { intent=await intentFor(order); }
  }
- return record(order,intent); // Only Stripe's canceled status frees capacity.
+ return record(order,intent); // Only verified Stripe status ends a payment attempt.
 }
 async function finish(order, intent) {
- // Confirm capacity before returning. The signed webhook and confirmation page
+ // Confirm the appointment only after payment. The signed webhook and confirmation page
  // deliver receipts, so email/PDF outages never delay a customer's Pay response.
  return record(order,intent);
 }
@@ -110,7 +110,7 @@ async function pay(order, confirmationToken) {
  if (intent.status==='requires_payment_method' || intent.status==='requires_confirmation') {
   try { intent=await stripe(`payment_intents/${intent.id}/confirm`,{confirmation_token:order.confirmation_token,use_stripe_sdk:'true',return_url:`${ORIGIN}/booking-payment.html#${token(order.id)}`},`booking-confirm-${order.attempt}`); }
   catch(error) {
-   // A timeout is not a failure. Re-read Stripe; keep capacity if still uncertain.
+   // A timeout is not a failure. Re-read Stripe without reserving the appointment.
    intent=await intentFor(order);
    if (intent.status==='requires_payment_method') { await cancel(order); throw fail('Payment was not completed. Please check your card details and try again.',402); }
    if (intent.status==='requires_confirmation') throw fail('Payment is still being verified. Use Check payment status before trying again.',503);

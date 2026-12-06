@@ -13,8 +13,7 @@ for(const day of ['2030-11-18','2030-11-19','2030-11-20','2030-11-21','2030-11-2
  const first=row('first','08:00',2,{},day), friday=day==='2030-11-22';
  assert.deepEqual(offered(day).map(s=>s.time),friday?[]:['08:00']);
  assert.deepEqual(offered(day,[first]).map(s=>s.time),friday?[]:['14:00']);
- assert.equal(offered(day,[{...first,status:'New',estimate:{...first.estimate,calendarReservation:{state:'open'}}}]).length,0);
- for(const state of ['draft','released'])assert.deepEqual(offered(day,[{...first,status:'New',estimate:{...first.estimate,calendarReservation:{state}}}]).map(s=>s.time),friday?[]:['08:00']);
+ for(const state of ['', 'draft','released','creating','open','processing','requires_action'])assert.deepEqual(offered(day,[{...first,status:'New',estimate:{...first.estimate,calendarReservation:{state}}}]).map(s=>s.time),friday?[]:['08:00']);
  assert.deepEqual(offered(day,[{...first,status:'Cancelled'}]).map(s=>s.time),friday?[]:['08:00']);
 }
 for(const [hours,time,nextHours] of [[2,'14:00',2],[4,'16:00',2],[6,'18:00',1],[2.25,'14:15',2],[2.23,'14:14',2]]){

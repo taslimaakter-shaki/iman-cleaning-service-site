@@ -16,11 +16,11 @@
    message('Your bank needs to verify this payment.');
    if(verifyCard && data.clientSecret){
     const result=await stripe.handleNextAction({clientSecret:data.clientSecret});
-    if(result.error){const updated=await call('cancel');await show(updated);message(updated.status==='cancelled'?'Payment was not completed. Your reservation has been released. You can try again.':'Payment is still being verified. Check its status before trying again.',true);}
+    if(result.error){const updated=await call('cancel');await show(updated);message(updated.status==='cancelled'?'Payment was not completed. You can try again if the appointment is still available.':'Payment is still being verified. Check its status before trying again.',true);}
     else await show(await call('status'));
    }
   } else if(['creating','ready','processing'].includes(current))message('Your payment is being verified. Please use Check payment status before trying again.');
-  else if(current==='cancelled')message('Payment was cancelled and the reservation was released. You can try again if the appointment is still available.');
+  else if(current==='cancelled')message('Payment was cancelled. You can try again if the appointment is still available.');
  }
  $('payment-form').addEventListener('submit',async event=>{
   event.preventDefault();if(busy || !['draft','cancelled'].includes(current))return;busy=true;controls();message('Checking your payment details…');

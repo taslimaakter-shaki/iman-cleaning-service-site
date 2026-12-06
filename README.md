@@ -361,6 +361,15 @@ New online bookings require at least 24 hours of notice. A confirmed appointment
 
 Availability is checked again before checkout. This reduces the chance that two customers purchase the same appointment.
 
+Unpaid checkouts do not reserve appointment capacity, including while customers
+enter card details or complete bank verification. Only a confirmed paid booking
+advances the daily appointment sequence. Stripe checkout sessions retain their
+normal expiration; the former five-minute calendar reservation is removed.
+If competing payments succeed for the same time, only one booking confirms.
+The other payment remains recorded as a paid scheduling conflict for the existing
+customer and staff follow-up workflow. Install
+`20261205010000_paid_booking_capacity.sql` before deploying this application policy.
+
 ## Stripe Payments and Invoices
 
 The website does not collect or store card numbers. Stripe Checkout handles the payment page.

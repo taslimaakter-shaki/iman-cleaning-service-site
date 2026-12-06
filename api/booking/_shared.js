@@ -1600,7 +1600,7 @@ async function confirmBooking(bookingId) {
         body: JSON.stringify({ status: "Confirmed" })
       });
       } catch (error) {
-        if (error.code !== '23P01' || !booking.estimate?.acceptPaidConflict) throw error;
+        if (error.code !== '23P01') throw error;
         const conflict = { status: 'pending', detectedAt: new Date().toISOString(), requestedSchedule: booking.schedule };
         const rows = await supabaseRequest(`?id=eq.${encodeURIComponent(bookingId)}&status=eq.New`, {
           method: 'PATCH', headers: { Prefer: 'return=representation' },
@@ -1758,12 +1758,8 @@ function toZonedIso(dateString, timeString) {
 
 function activeBooking(record, now = Date.now()) {
   if (["Confirmed", "Cleaner assigned", "In progress", "Completed"].includes(record.status)) return bookingInterval(record).end + APPOINTMENT_GAP_HOURS * 3600000 > now;
-  if (record.status !== "New") return false;
-  const reservation = record.estimate?.calendarReservation;
-  if (["draft", "released"].includes(reservation?.state)) return false;
-  if (["creating", "open"].includes(reservation?.state)) return true;
-  const createdAt = new Date(record.created_at).getTime();
-  return Number.isFinite(createdAt) && now - createdAt < HOLD_MINUTES * 60 * 1000;
+  // Checkout/payment attempts never reserve capacity, even during bank checks.
+  return false;
 }
 
 function bookingDurationHours(record) {
@@ -2231,14 +2227,12 @@ function isClosedBookingDate(dateString) {
   return weekday === 5;
 }
 
-// One start is exposed per day. Confirmed appointments advance the sequence;
-// a checkout hold must settle before another appointment can be offered.
+// One start is exposed per day. Only confirmed appointments advance the sequence.
 function nextSequentialStart(dateString, reservedHours, records = [], minimumStartMs = 0, now = Date.now()) {
   if (isClosedBookingDate(dateString)) return null;
   const active = records.filter(record => record.source === 'google-calendar' || activeBooking(record, now));
   const appointments = active.filter(record => record.source !== 'google-calendar');
   const today = appointments.filter(record => localDateString(new Date(record.schedule)) === dateString);
-  if (today.some(record => record.status === 'New')) return null;
   const day = prepareBookingDay(dateString, active, now);
   const plan = planJobsOnDay(day, day.jobs);
   if (!plan) return null;

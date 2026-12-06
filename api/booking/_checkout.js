@@ -477,7 +477,7 @@ module.exports = async function handler(request, response) {
         customerNotes: notes,
         ...(slot.sequenceSnapshot ? { arrivalSequence: slot.sequenceSnapshots || [slot.sequenceSnapshot] } : {}),
         calendarReservation: (reservation = (process.env.BOOKING_PAYMENT_FLOW === 'server' || (!slot.sequenceSnapshot && !halfHours && process.env.BOOKING_PAYMENT_FLOW === 'hosted_unreserved')) ? { ...calendar.newReservation(), state: 'draft' } : calendar.newReservation()),
-        acceptPaidConflict: !slot.sequenceSnapshot && !halfHours && process.env.BOOKING_PAYMENT_FLOW === 'hosted_unreserved',
+        acceptPaidConflict: true,
         ...(secondStart ? { secondVisitSchedule: secondStart } : {}),
         savedQuoteId,
         manualDiscount: pkg.manualDiscount || null,

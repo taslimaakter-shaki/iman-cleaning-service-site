@@ -86,8 +86,8 @@ function load(file, dependencies, extras = {}) {
   assert.equal(booking.estimate.agreementAcceptance.context.totalCents, 27000);
   assert.equal(booking.estimate.customQuotePricing.discountLabel, 'Welcome');
 
-  // New sequential appointments reserve hosted checkout capacity even when an
-  // older deployment used the unreserved hosted mode. The payment UI stays hosted.
+  // Payment attempts preserve sequence evidence, prices, and payment UI while
+  // paid confirmation resolves any race without a prepayment calendar reservation.
   const priorSlot = { ...slot }, priorSchedule = body.schedule, priorFingerprint = body.agreementReview.contextFingerprint;
   Object.assign(slot, {value:'2030-09-15T08:00:00-04:00',time:'08:00'});
   slot.sequenceSnapshot = shared.sequenceSnapshot(slot.date,slot.value,[]);
@@ -98,7 +98,7 @@ function load(file, dependencies, extras = {}) {
     await handler(request, {});
     assert.equal(result.status,201,result.error);
     assert.equal(booking.estimate.calendarReservation.state,flow==='server'?'draft':'creating');
-    assert.equal(booking.estimate.acceptPaidConflict,false);
+    assert.equal(booking.estimate.acceptPaidConflict,true);
     assert.deepEqual(booking.estimate.arrivalSequence,[slot.sequenceSnapshot]);
     assert.equal(booking.estimate.payment.depositCents,6750);
   }

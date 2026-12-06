@@ -154,7 +154,7 @@ const post = (handler, body) => handler({method:"POST",headers:{},body},{});
     assert.equal(held.payment.totalCents,Math.round(JSON.parse(body.agreementReview.contextFingerprint).total*100));
     assert.equal(held.arrivalDiscount?.amountCents || 0, 0);
     assert.equal(held.arrivalSequence.length,expectedVisits);
-    assert.equal(held.acceptPaidConflict,false);
+    assert.equal(held.acceptPaidConflict,true);
     assert.equal(Number(charged.get("line_items[0][price_data][unit_amount]")),Math.round(held.payment.totalCents/4));
     assert.equal(charged.get("line_items[0][quantity]"),"1");
   }
