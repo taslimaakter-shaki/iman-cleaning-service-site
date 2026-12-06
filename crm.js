@@ -8,6 +8,8 @@
     token: sessionStorage.getItem("imanCrmAdminToken") || "",
     bookings: [],
     quotes: [],
+    quotesLoading: false,
+    quotesError: "",
     manualContacts: [],
     emailSuppressions: [],
     calls: [],
@@ -45,6 +47,7 @@
   let activeCall = null;
   let callConnecting = false;
   let activeCallRecord = null;
+  let quoteLoad = null;
 
   function escapeHtml(value) {
     return String(value ?? "")
@@ -433,11 +436,56 @@
     finishCall();
   }
 
+  function cancelQuoteLoad() {
+    if (quoteLoad) quoteLoad.controller.abort();
+    quoteLoad = null;
+    state.quotesLoading = false;
+    state.quotesError = "";
+    renderQuoteLoading();
+  }
+
+  function renderQuoteLoading() {
+    const status = $("[data-quote-loading-status]");
+    if (!status) return;
+    status.hidden = !state.quotesLoading && !state.quotesError;
+    status.className = `crm-action-status${state.quotesError ? " is-error" : ""}`;
+    status.textContent = state.quotesError || "Loading quote history… You can continue managing bookings.";
+  }
+
+  async function loadQuoteHistory() {
+    cancelQuoteLoad();
+    const request = { token: state.token, controller: new AbortController() };
+    quoteLoad = request;
+    state.quotesLoading = true;
+    renderQuoteLoading();
+    const isCurrent = () => quoteLoad === request && state.token === request.token;
+    try {
+      const data = await api("/api/crm/quotes", { signal: request.controller.signal });
+      if (isCurrent()) state.quotes = Array.isArray(data.quotes) ? data.quotes : [];
+    } catch (error) {
+      if (isCurrent()) {
+        state.quotesError = "Quote history could not be refreshed. Use Refresh to try again. Bookings are still available.";
+      }
+    } finally {
+      if (isCurrent()) {
+        quoteLoad = null;
+        state.quotesLoading = false;
+        renderQuoteLoading();
+        renderCounts();
+        renderQuotes();
+        renderWalkthroughs();
+        renderTrash();
+        renderCustomers();
+        renderMarketing();
+      }
+    }
+  }
+
   async function loadBookings({ quiet = false } = {}) {
+    if (!quiet) cancelQuoteLoad();
     if (!quiet) showLoading(true, "Loading your CRM…");
     try {
       const bookingRequest = api("/api/crm/bookings");
-      const quoteRequest = quiet ? Promise.resolve(null) : api("/api/crm/quotes");
       const contactRequest = quiet ? Promise.resolve(null) : api("/api/crm/contacts");
       const suppressionRequest = quiet ? Promise.resolve(null) : api("/api/crm/email-suppressions");
       const callRequest = api("/api/crm/calls");
@@ -451,9 +499,8 @@
         if (error.status === 401) throw error;
         return { error: "Complaints and concerns could not be refreshed. Please try Refresh again." };
       });
-      const [data, quoteData, contactData, suppressionData, callData, callbackData, sameDayData, conversationData, concernData] = await Promise.all([bookingRequest, quoteRequest, contactRequest, suppressionRequest, callRequest, callbackRequest, sameDayRequest, conversationRequest, concernRequest]);
+      const [data, contactData, suppressionData, callData, callbackData, sameDayData, conversationData, concernData] = await Promise.all([bookingRequest, contactRequest, suppressionRequest, callRequest, callbackRequest, sameDayRequest, conversationRequest, concernRequest]);
       state.bookings = Array.isArray(data.bookings) ? data.bookings : [];
-      if (quoteData) state.quotes = Array.isArray(quoteData.quotes) ? quoteData.quotes : [];
       if (contactData) state.manualContacts = Array.isArray(contactData.contacts) ? contactData.contacts : [];
       if (suppressionData) state.emailSuppressions = Array.isArray(suppressionData.suppressions) ? suppressionData.suppressions : [];
       state.calls = Array.isArray(callData.calls) ? callData.calls : [];
@@ -463,6 +510,8 @@
       if (!state.conversationsError) state.conversations = Array.isArray(conversationData.conversations) ? conversationData.conversations : [];
       state.concernsError = concernData.error || "";
       if (!state.concernsError) state.concerns = Array.isArray(concernData.concerns) ? concernData.concerns : [];
+      // Historical quote downloads must not hold the booking controls behind the loading overlay.
+      if (!quiet) void loadQuoteHistory();
       renderAll();
       return true;
     } finally {
@@ -821,7 +870,7 @@
     const quotes = filteredQuotes();
     $("[data-quotes-table]").innerHTML = quotes.map(quoteRow).join("");
     $("[data-mobile-quotes]").innerHTML = quotes.map(mobileQuote).join("");
-    $("[data-quotes-empty]").hidden = quotes.length > 0;
+    $("[data-quotes-empty]").hidden = quotes.length > 0 || state.quotesLoading || Boolean(state.quotesError);
     $("[data-quotes-wrap]").hidden = quotes.length === 0;
   }
 
@@ -3048,6 +3097,7 @@
   }
 
   function signOut() {
+    cancelQuoteLoad();
     sessionStorage.removeItem("imanCrmAdminToken");
     state.token = "";
     state.bookings = [];
