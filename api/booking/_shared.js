@@ -1801,7 +1801,7 @@ async function listActiveBookings() {
   return records.flatMap(bookingVisits).filter(record => activeBooking(record));
 }
 
-async function assertScheduleAvailable(startIso, hours, excludeBookingId = '') {
+async function assertScheduleAvailable(startIso, hours, excludeBookingId = '', { requireSequentialStart = true } = {}) {
   const start = new Date(startIso).getTime();
   if (!Number.isFinite(start) || start <= Date.now() || !Number.isFinite(hours) || hours <= 0 || hours > 200) throw Object.assign(new Error("Choose a future start time and valid on-site duration."), { statusCode: 400 });
   const [bookings, calendar] = await Promise.all([listActiveBookings(), googleCalendarBusyRecords(toZonedIso(localDateString(new Date(start)), '00:00'), toZonedIso(localDateString(new Date(start)), '23:59'))]);
@@ -1816,7 +1816,9 @@ async function assertScheduleAvailable(startIso, hours, excludeBookingId = '') {
     throw Object.assign(new Error('We are closed on Fridays. Choose another available date.'), { statusCode: 409 });
   }
   const remaining = bookings.concat(calendar.records).filter(b => b.id !== excludeBookingId && b.id !== excludeBookingId + ":visit2");
-  if (!agreedStart && nextSequentialStart(date, hours, remaining) !== start) {
+  // Public booking choices follow the sequence. Staff can move an existing
+  // appointment to another time, subject to the same closure and capacity checks.
+  if (requireSequentialStart && !agreedStart && nextSequentialStart(date, hours, remaining) !== start) {
     throw Object.assign(new Error("That start is no longer the next available appointment. Please choose an available time again."), { statusCode: 409 });
   }
   const legacyCandidate = Boolean(agreedStart && own.calendar_policy_version === 1 && hours === bookingDurationHours(own));

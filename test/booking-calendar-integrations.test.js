@@ -76,6 +76,22 @@ async function googleTests() {
   stored = ['creating','open','processing','requires_action',''].map(state => ({id:'unpaid-'+state,status:'New',schedule:onDay('08:00'),created_at:new Date().toISOString(),estimate:{teamHours:2,calendarReservationHours:3,calendarReservation:{state}}}));
   assert.deepEqual(Array.from(await protectedStarts()),['08:00'],'Public availability stays open throughout unpaid checkout and bank verification');
   await shared.assertScheduleAvailable(onDay('08:00'),3);
+  stored = [{ id: 'crm-move', status: 'Cleaner assigned', schedule: onDay('08:00'), estimate: { teamHours: 1.5, calendarReservationHours: 2.5 } }];
+  const staffReschedule = { requireSequentialStart: false };
+  await assert.rejects(shared.assertScheduleAvailable(onDay('11:00'),2.5,'crm-move'), /next available appointment/, 'Public booking still requires the sequential start');
+  await shared.assertScheduleAvailable(onDay('11:00'),2.5,'crm-move',staffReschedule);
+  await assert.rejects(shared.assertScheduleAvailable('2030-09-13T11:00:00-04:00',2.5,'crm-move',staffReschedule), /closed on Fridays/);
+  await assert.rejects(shared.assertScheduleAvailable(onDay('19:00'),2.5,'crm-move',staffReschedule), /conflicts/, 'Staff rescheduling still enforces closing time');
+  await assert.rejects(shared.assertScheduleAvailable('2020-09-12T11:00:00-04:00',2.5,'crm-move',staffReschedule), /future start/);
+  events.push(event('busy-at-eleven',onDay('11:00'),onDay('12:00')));
+  await assert.rejects(shared.assertScheduleAvailable(onDay('11:00'),2.5,'crm-move',staffReschedule), /conflicts/, 'Calendar blocks still protect staff reschedules');
+  events.length = 0;
+  stored.push({ id: 'another-booking', status: 'Confirmed', schedule: onDay('08:00'), estimate: { teamHours: 1.5, calendarReservationHours: 2.5 } });
+  await assert.rejects(shared.assertScheduleAvailable(onDay('13:00'),2.5,'crm-move',staffReschedule), /conflicts/, 'Four hours after the other cleaning remain protected');
+  await shared.assertScheduleAvailable(onDay('13:30'),2.5,'crm-move',staffReschedule);
+  outage = true;
+  await assert.rejects(shared.assertScheduleAvailable(onDay('13:30'),2.5,'crm-move',staffReschedule), /could not be verified/);
+  outage = false;
   stored = [];
   for (const block of [
     { id: 'vacation', start: { date: '2026-11-07' }, end: { date: '2026-11-16' } },

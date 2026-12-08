@@ -57,6 +57,18 @@ const shared = require('../api/booking/_shared');
     await insert(row('friday-draft','2030-11-22','08:00','New',{calendarReservation:{state:'open'}}));
     await assert.rejects(db.exec("update bookings set status='Confirmed' where id='friday-draft'"),/closed on Fridays/);
     await assert.rejects(insert(row('too-late','2030-11-23','19:00','Confirmed')),/fit within 8 AM/);
+    const moveDay = '2030-11-28';
+    const moving = row('crm-reschedule',moveDay,'08:00','Confirmed',{
+      arrivalSequence:[shared.sequenceSnapshot(moveDay,shared.toZonedIso(moveDay,'08:00'),[])],
+      payment:{paidCents:5463,remainingCents:16387}
+    });
+    await insert(moving);
+    await db.query("update bookings set schedule=$1 where id='crm-reschedule'",[shared.toZonedIso(moveDay,'11:00')]);
+    const moved = (await records()).find(({b})=>b.id==='crm-reschedule').b;
+    assert.equal(Date.parse(moved.schedule),Date.parse(shared.toZonedIso(moveDay,'11:00')),'Confirmed bookings can be manually moved beyond the public first start');
+    assert.deepEqual(moved.estimate.payment,moving.estimate.payment);
+    await insert(row('crm-following',moveDay,'17:00','Confirmed'));
+    await assert.rejects(db.query("update bookings set schedule=$1 where id='crm-reschedule'",[shared.toZonedIso(moveDay,'11:01')]),/No daily schedule|cannot fit/,'The database still enforces the four-hour gap after a staff reschedule');
     await db.exec('select iman_rebuild_day_plans()');
     assert.equal((await db.query("select count(*)::int n from booking_calendar_slots s join bookings b on b.id=s.booking_id where b.status='New'")).rows[0].n,0);
     assert.equal((await db.query('select iman_booking_paid_calendar_version() v')).rows[0].v,1);

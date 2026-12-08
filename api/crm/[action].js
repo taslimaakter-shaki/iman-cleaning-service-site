@@ -426,8 +426,9 @@ async function updateBookingDetails(body, response) {
   const durationChanged = Math.abs(teamHours - priorServiceHours) > 0.001;
   const secondStart = estimate.secondVisitSchedule && (scheduleChanged ? consecutiveSecondStart(schedule) : estimate.secondVisitSchedule);
   if ((scheduleChanged || durationChanged) && !["Completed", "Cancelled"].includes(booking.status)) {
-    await assertScheduleAvailable(schedule, calendarReservationHours, id);
-    if (secondStart) await assertScheduleAvailable(secondStart, calendarReservationHours, id);
+    const availabilityOptions = { requireSequentialStart: !scheduleChanged };
+    await assertScheduleAvailable(schedule, calendarReservationHours, id, availabilityOptions);
+    if (secondStart) await assertScheduleAvailable(secondStart, calendarReservationHours, id, availabilityOptions);
   }
 
   const remainingCents = Math.max(0, totalCents - paidCents);
@@ -1357,7 +1358,7 @@ async function handler(request, response) {
         const delivery = await require("../booking/_cancellation-receipt").notify(booking);
         return json(response,200,{ok:true,delivery});
       }
-      if (body.bookingAction === "save_details") return updateBookingDetails(body, response);
+      if (body.bookingAction === "save_details") return await updateBookingDetails(body, response);
       return await updateStatus(body, request, response);
     }
     return json(response, 405, { error: "Method not allowed." });
