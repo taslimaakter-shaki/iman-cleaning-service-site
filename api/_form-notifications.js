@@ -118,16 +118,17 @@ function buildFormSubmissionSms({
     "Condition Notes"
   ]);
 
+  const callback = source === "Phone call request";
   const lines = [
     source === "Appointment cancellation" && eventLabel === "cancelled"
       ? "IMAN website: Appointment cancellation confirmed"
-      : `IMAN website: ${cleanText(source, 80)} ${cleanText(eventLabel, 24) || "submitted"}`,
+      : `${callback ? "IMAN" : "IMAN website"}: ${cleanText(source, 80)} ${cleanText(eventLabel, 24) || "submitted"}`,
     line("ID", recordId),
     line("Name", name),
     line("Phone", phone),
     line("Email", email),
     line("Service", service),
-    line("Address", address),
+    line(callback ? "ZIP code" : "Address", address),
     line("Message", message),
     ...summaryLines.map((item) => cleanText(item, 240)).filter(Boolean),
     line("Quote folder", folderLink),

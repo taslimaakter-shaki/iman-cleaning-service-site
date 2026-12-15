@@ -1,5 +1,6 @@
 const { verifyRetellWebhook, supabaseRequest, buildManualCallRow } = require("./_shared");
-const { normalizePhoneNumber, trySendFormSubmissionNotification } = require("../_form-notifications");
+const { normalizePhoneNumber } = require("../_form-notifications");
+const { notifyCallbackOwner } = require("../_callback-notifications");
 
 function field(value, limit) {
   if (typeof value !== "string" || /[{}]/.test(value)) return "";
@@ -12,7 +13,7 @@ function callbackFields(args, call) {
   const zip = field(args.zip, 6);
   const number = field(args.phone, 32);
   const phone = normalizePhoneNumber(number);
-  if (!firstName || !lastName || !/^\d{5}$/.test(zip) ||
+  if (!firstName || !/^\d{5}$/.test(zip) ||
       !/^\+?[\d(). -]+$/.test(number) || !/^\+1\d{10}$/.test(phone) ||
       [call.to_number, process.env.TWILIO_FROM_NUMBER].some(value => normalizePhoneNumber(value) === phone)) {
     return null;
@@ -24,7 +25,7 @@ function callbackFields(args, call) {
 }
 
 async function saveCallback(call, fields) {
-  const name = fields["First Name"] + " " + fields["Last Name"];
+  const name = [fields["First Name"], fields["Last Name"]].filter(Boolean).join(" ");
   const phone = fields["Phone Number"];
   const zip = fields["ZIP Code"];
   const message = fields["How can we help?"];
@@ -85,14 +86,7 @@ async function submitVoiceCallback(request) {
   } catch {
     return { status: 503, body: { ok: false, error: "Unable to save the request." } };
   }
-  if (created) {
-    const sms = await trySendFormSubmissionNotification({
-      source: "Phone call request", eventLabel: "submitted", fields,
-      summaryLines: ["Caller requested a callback when a representative is available."],
-      pageUrl: "https://www.imancleaningservice.com/crm.html"
-    });
-    if (sms.status !== "sent") console.warn("Callback saved in CRM. Owner alert unavailable.", sms.status);
-  }
+  if (created) await notifyCallbackOwner(fields, { voice: true });
   return { status: 200, body: { ok: true, submitted: true } };
 }
 

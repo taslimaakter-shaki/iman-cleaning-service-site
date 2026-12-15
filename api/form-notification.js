@@ -1,4 +1,5 @@
-const { cleanText, trySendFormSubmissionNotification } = require("./_form-notifications");
+const { cleanText } = require("./_form-notifications");
+const { websiteCallbackFields, notifyCallbackOwner } = require("./_callback-notifications");
 
 const MAX_JSON_BODY = 64 * 1024;
 const DEFAULT_SITE_URL = "https://www.imancleaningservice.com";
@@ -201,26 +202,14 @@ module.exports = async function handler(request, response) {
     }
 
     const body = await readJsonBody(request);
-    const fields = body.fields && typeof body.fields === "object" ? body.fields : {};
     const source = cleanText(body.source, 80) || "Website form";
-    const eventLabel = cleanText(body.event, 24) === "opened" ? "opened" : "submitted";
-    if (source !== "Phone call request" || eventLabel !== "submitted") {
+    if (source !== "Phone call request" || body.event !== "submitted") {
       return json(response, 202, { ok: true, ownerSms: { status: "disabled", sent: [], error: "" } });
     }
-    const ownerSms = await trySendFormSubmissionNotification({
-      source,
-      eventLabel,
-      fields,
-      recordId: cleanText(body.recordId, 120),
-      pageUrl: cleanText(body.pageUrl, 500),
-      folderLink: cleanText(body.folderLink, 500),
-      summaryLines: Array.isArray(body.summaryLines) ? body.summaryLines : []
-    });
-
-    return json(response, ownerSms.status === "sent" ? 200 : 202, {
-      ok: ownerSms.status === "sent",
-      ownerSms
-    });
+    const fields = websiteCallbackFields(body.fields || {});
+    if (!fields) return json(response, 422, { ok: false, error: "Check the name, callback number and ZIP code." });
+    const ok = await notifyCallbackOwner(fields, { summaryLines: body.summaryLines });
+    return json(response, ok ? 200 : 503, { ok });
   } catch (error) {
     return json(response, error.statusCode || 500, {
       error: error.message || "Form notification could not be processed.",

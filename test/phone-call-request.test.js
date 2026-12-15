@@ -9,14 +9,22 @@ const { isCallbackRecord, toClientCallback } = require("../api/crm/_callbacks");
 Object.assign(process.env, {
   RETELL_API_KEY: "test-only", SUPABASE_URL: "https://db.example.test", SUPABASE_SERVICE_ROLE_KEY: "test",
   TWILIO_ACCOUNT_SID: "test", TWILIO_AUTH_TOKEN: "test", TWILIO_FROM_NUMBER: "+12125550100",
-  FORM_NOTIFICATION_TO: "+12125550101"
+  FORM_NOTIFICATION_TO: "+12125550101", QUOTE_EMAIL_TO: "owner@example.test"
 });
-const calls = new Map(), texts = [];
-let dbOffline = false;
+const calls = new Map(), texts = [], emails = [];
+let dbOffline = false, smsOffline = false, emailOffline = false;
+require("../api/quote/_shared").getGoogleClients = () => ({
+  gmail: { users: { messages: { send: async ({ requestBody }) => {
+    emails.push(Buffer.from(requestBody.raw, "base64url").toString());
+    if (emailOffline) throw Error("email unavailable");
+    return { data: { id: "mock-email" } };
+  } } } }
+});
 global.fetch = async (url, options) => {
   const respond = data => ({ ok: true, text: async () => JSON.stringify(data) });
   if (url.startsWith("https://api.twilio.com/")) {
     texts.push(Object.fromEntries(new URLSearchParams(options.body)));
+    if (smsOffline) throw Error("SMS unavailable");
     return respond({ sid: "mock" });
   }
   assert.ok(url.startsWith("https://db.example.test/rest/v1/receptionist_call_logs?"));
@@ -59,13 +67,13 @@ async function submit(data, status, action = "retell-callback", signed = true) {
   await submit({ ...payload, args: { ...args, callback_confirmed: false } }, 400);
   await submit({ ...payload, args: { ...args, callback_confirmed: undefined } }, 400);
   await submit({ ...payload, call: { ...call, call_type: "web_call" } }, 400);
-  for (const invalid of [{ phone: call.to_number }, { phone: "blocked" }, { zip: "0123" }, { last_name: "" }]) {
+  for (const invalid of [{ phone: call.to_number }, { phone: "blocked" }, { zip: "0123" }, { first_name: "" }]) {
     await submit({ ...payload, args: { ...args, ...invalid } }, 422);
   }
   dbOffline = true;
   await submit(payload, 503);
   dbOffline = false;
-  assert.equal(texts.length + calls.size, 0);
+  assert.equal(texts.length + emails.length + calls.size, 0);
   const event = { event: "transfer_cancelled", call: { ...call,
     transcript: "Our representatives are busy. Would you like a callback? No thanks." } };
   const transferAlert = buildManualCallRow({
@@ -74,11 +82,14 @@ async function submit(data, status, action = "retell-callback", signed = true) {
   assert.equal(isCallbackRecord(transferAlert), false);
   assert.equal(isCallbackRecord(await upsertCallLog(buildRetellCallRow(event))), false);
   assert.deepEqual(await submit(payload, 200), { ok: true, submitted: true });
-  assert.equal(texts.length, 1);
+  assert.deepEqual([texts.length, emails.length], [1, 1]);
   assert.equal(texts[0].To, process.env.FORM_NOTIFICATION_TO);
   for (const detail of ["Phone call request", "Jane Test", "+12125550103", "11421", args.message]) {
     assert.ok(texts[0].Body.includes(detail));
+    assert.ok(emails[0].includes(detail));
   }
+  assert.match(emails[0], /crm\.html/);
+  assert.doesNotMatch(emails[0], /12125550102/);
   const saved = calls.get(call.call_id);
   assert.equal(isCallbackRecord(saved), true);
   assert.equal(toClientCallback(saved).status, "Pending");
@@ -88,19 +99,64 @@ async function submit(data, status, action = "retell-callback", signed = true) {
   await upsertCallLog(transferAlert);
   await upsertCallLog(buildRetellCallRow({ event: "call_analyzed", call: { ...call, transcript: "Goodbye." } }));
   await submit(payload, 200);
-  assert.equal(texts.length, 1);
+  assert.deepEqual([texts.length, emails.length], [1, 1]);
   const final = calls.get(call.call_id);
   assert.equal(final.transcript_text, "Goodbye.");
   assert.equal(final.transfer_requested, true);
   assert.equal(toClientCallback(final).status, "Called");
   assert.equal(toClientCallback(final).customerName, "Jane Test");
-  const fresh = { ...payload, call: { ...call, call_id: "call_456", from_number: "anonymous" } };
+  const fresh = { ...payload, args: { ...args, last_name: "" },
+    call: { ...call, call_id: "call_456", from_number: "anonymous" } };
   await Promise.all([submit(fresh, 200), submit(fresh, 200)]);
-  assert.equal(texts.length, 2);
-  await submit({ source: "Phone call request", event: "submitted", fields: {
+  assert.deepEqual([texts.length, emails.length], [2, 2]);
+  assert.equal(toClientCallback(calls.get("call_456")).customerName, "Jane");
+  for (const message of [texts[1].Body, emails[1]]) {
+    assert.match(message, /Name: Jane\r?\n/);
+    assert.match(message, /\+12125550103/);
+    assert.match(message, /AI receptionist/);
+    assert.match(message, /ZIP code: 11421/);
+  }
+
+  const web = { source: "Phone call request", event: "submitted", fields: {
     "First Name": "Jane", "Last Name": "Test", "Phone Number": args.phone, "ZIP Code": args.zip
-  } }, 200, "", false);
-  assert.equal(texts.length, 3);
-  assert.doesNotMatch(texts[2].Body, /Email:/);
-  console.log("Phone call requests passed with simulated Retell, storage and owner SMS.");
+  } };
+  await submit({ ...web, event: "opened" }, 202, "", false);
+  await submit({ ...web, fields: {} }, 422, "", false);
+  await submit({ ...web, fields: { ...web.fields, "Last Name": "" } }, 422, "", false);
+  assert.deepEqual([texts.length, emails.length], [2, 2]);
+  assert.deepEqual(await submit(web, 200, "", false), { ok: true });
+  assert.deepEqual([texts.length, emails.length], [3, 3]);
+  for (const message of [texts[2].Body, emails[2]]) {
+    assert.doesNotMatch(message, /Email:/);
+    assert.match(message, /Jane Test/);
+    assert.match(message, /ZIP code: 11421/);
+    assert.match(message, /website/);
+  }
+  const withEmail = { ...web, fields: { ...web.fields, "Email Address": "client@example.test",
+    "How can we help?": "Please call tomorrow", "Phone": "wrong" }, recipientOverride: ["+12125550111"] };
+  await submit(withEmail, 200, "", false);
+  for (const message of [texts[3].Body, emails[3]]) {
+    assert.match(message, /client@example\.test/);
+    assert.match(message, /Please call tomorrow/);
+    assert.doesNotMatch(message, /wrong/);
+  }
+  const customQuote = "Customer requested a custom quote for a cleaning that exceeds one day.";
+  await submit({ ...withEmail, summaryLines: [customQuote] }, 200, "", false);
+  for (const message of [texts[4].Body, emails[4]]) assert.ok(message.includes(customQuote));
+
+  emailOffline = true;
+  assert.deepEqual(await submit(web, 200, "", false), { ok: true });
+  emailOffline = false;
+  smsOffline = true;
+  assert.deepEqual(await submit(web, 200, "", false), { ok: true });
+  emailOffline = true;
+  assert.deepEqual(await submit(web, 503, "", false), { ok: false });
+  // A voice request is already in the CRM even when both alerts are down.
+  const noAlerts = { ...payload, args: { ...args, last_name: undefined }, call: { ...call, call_id: "call_789" } };
+  await submit(noAlerts, 200);
+  assert.equal(toClientCallback(calls.get("call_789")).status, "Pending");
+  assert.deepEqual([texts.length, emails.length], [9, 9]);
+  for (const sms of texts) assert.equal(sms.To, process.env.FORM_NOTIFICATION_TO);
+  for (const email of emails) assert.match(email, /^To: owner@example\.test\r?$/m);
+  console.log("Phone call requests passed with simulated Retell, storage, owner email and SMS.");
 })().catch(error => { console.error(error); process.exitCode = 1; });
