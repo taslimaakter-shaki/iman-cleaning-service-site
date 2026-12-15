@@ -996,6 +996,16 @@
     persistBookingDraft();
   };
   const requireRoomConditions = (kinds = conditionPicker.kinds()) => {
+    // A resumed draft or a jump between stages can bypass the room counters.
+    const unitIndex = state.unitDetails.findIndex(unit => additionalRoomAssignmentError(unit));
+    if (unitIndex >= 0) {
+      closeQuoteContact();
+      goToStep(1);
+      enterQuoteDetailsAtStage(true, { unitIndex, key: "additionalRoomTypes" });
+      setStatus(document.querySelector("[data-eligibility-status]"),
+        `${quoteUnitLabel(unitIndex)} — ${additionalRoomAssignmentError(state.unitDetails[unitIndex])}`);
+      return false;
+    }
     const missingKind = kinds.find(kind => conditionPicker.missing(kind).length);
     if (!missingKind) return true;
     const room = conditionPicker.missing(missingKind)[0];
@@ -1220,7 +1230,7 @@
       key: "additionalRoomTypes",
       type: "room-breakdown",
       question: "What types of additional rooms would you like cleaned?",
-      helper: `Use the + buttons to assign all ${Number(unit.additionalRooms)} additional room${Number(unit.additionalRooms) === 1 ? "" : "s"}. Each room is priced the same as a bedroom.`,
+      helper: `Use + and − to assign ${Number(unit.additionalRooms)} additional room${Number(unit.additionalRooms) === 1 ? "" : "s"} by type. Each room is priced the same as a bedroom.`,
       roomTypes: [
         { value: "office", label: "Office" },
         { value: "storage", label: "Storage room" },
@@ -1529,6 +1539,27 @@
     return `Unit ${index + 1}`;
   };
   const selectedUnitCount = () => Math.min(10, Math.max(1, Number(value("unitCount")) || 1));
+  const clearRemovedAdditionalRooms = (unit) => {
+    // An empty input can be a temporary edit. Only a real zero hides the counters.
+    if (unit.additionalRooms == null || unit.additionalRooms === "" || Number(unit.additionalRooms) !== 0) return;
+    unit.additionalRoomTypes = {};
+    for (const areas of [unit.constructionAreas, unit.moldAreas, unit.buildupAreas, unit.clutterAreas]) {
+      if (areas) delete areas.additionalRooms;
+    }
+    for (const id of Object.keys(unit.roomConditions || {})) {
+      if (id.startsWith("additionalRooms:")) delete unit.roomConditions[id];
+    }
+  };
+  const assignedAdditionalRooms = (unit) => Object.values(unit.additionalRoomTypes || {})
+    .reduce((total, amount) => total + (Number(amount) || 0), 0);
+  const additionalRoomAssignmentError = (unit) => {
+    const count = Number(unit.additionalRooms);
+    if (!(count > 0)) return "";
+    const assigned = assignedAdditionalRooms(unit);
+    if (assigned === count) return "";
+    const difference = Math.abs(count - assigned);
+    return `${assigned < count ? "Assign" : "Remove"} ${difference} ${difference === 1 ? "room" : "rooms"} using the ${assigned < count ? "+" : "−"} buttons.`;
+  };
   const syncUnitCount = () => {
     if (!value("unitCount")) {
       if (unitCountValue) unitCountValue.value = "";
@@ -1562,6 +1593,7 @@
     }
     state.unitDetails.forEach((unit) => {
       unit.additionalCleaning = "no";
+      clearRemovedAdditionalRooms(unit);
     });
   };
   const saveCurrentUnitDetails = () => {
@@ -1612,9 +1644,10 @@
           question.roomTypes.forEach((roomType) => {
             const linkedValues = Array.isArray(roomType.linkedValues) ? roomType.linkedValues : [roomType.value];
             const currentQuantity = () => Math.min(...linkedValues.map((key) => Number(breakdown[key]) || 0));
-            const setCurrentQuantity = (amount) => linkedValues.forEach((key) => {
-              breakdown[key] = amount;
-            });
+            const setCurrentQuantity = (amount) => {
+              linkedValues.forEach((key) => { breakdown[key] = amount; });
+              if (isRoomBreakdown) invalidateDownstreamAfterEdit();
+            };
             const row = document.createElement("div");
             row.className = "booking-room-counter";
             const label = document.createElement("span");
@@ -1631,11 +1664,10 @@
             increase.type = "button";
             increase.textContent = "+";
             increase.setAttribute("aria-label", `Add one ${roomType.label}`);
-            const totalAssigned = () => Object.values(breakdown).reduce((total, amount) => total + (Number(amount) || 0), 0);
             decrease.disabled = !(currentQuantity() > 0);
             increase.disabled = isAffectedAreaBreakdown
               ? currentQuantity() >= roomType.max
-              : totalAssigned() >= Number(current.additionalRooms);
+              : assignedAdditionalRooms(current) >= Number(current.additionalRooms);
             decrease.addEventListener("click", () => {
               setCurrentQuantity(Math.max(0, currentQuantity() - 1));
               loadCurrentUnitDetails();
@@ -1643,7 +1675,7 @@
             increase.addEventListener("click", () => {
               const canIncrease = isAffectedAreaBreakdown
                 ? currentQuantity() < roomType.max
-                : totalAssigned() < Number(current.additionalRooms);
+                : assignedAdditionalRooms(current) < Number(current.additionalRooms);
               if (canIncrease) {
                 setCurrentQuantity(currentQuantity() + 1);
                 loadCurrentUnitDetails();
@@ -1736,6 +1768,7 @@
         standardDetailNumberInput.value = detailTarget[question.key] ?? "";
         standardDetailNumberInput.oninput = () => {
           window.ImanMovingKitchens.setAnswer(current, question, standardDetailNumberInput.value);
+          if (question.key === "additionalRooms") clearRemovedAdditionalRooms(current);
           if (question.key === "kitchens" && value("requestedService") === "move") window.ImanMovingKitchens.reconcile(current);
           if (question.key === "livingRooms") {
             current.diningRooms = standardDetailNumberInput.value;
@@ -2227,7 +2260,7 @@
     wizardDialog?.scrollTo({ top: 0, behavior: "smooth" });
     window.setTimeout(() => unitCountIncrease?.focus(), 40);
   };
-  const enterQuoteDetailsAtStage = (homeDetails = true) => {
+  const enterQuoteDetailsAtStage = (homeDetails = true, target = null) => {
     conditionMode = false;
     organizationMode = false;
     serviceChoiceMode = false;
@@ -2236,10 +2269,11 @@
     quoteDetailsMode = true;
     state.currentUnitIndex = 0;
     syncUnitCount();
-    for (let unitIndex = 0; unitIndex < selectedUnitCount(); unitIndex += 1) {
+    for (let unitIndex = target?.unitIndex ?? 0; unitIndex < selectedUnitCount(); unitIndex += 1) {
       state.currentUnitIndex = unitIndex;
       const questions = pricingDetailQuestions(state.unitDetails[unitIndex] || emptyUnitDetails(), value("requestedService"));
-      const firstQuestionIndex = questions.findIndex(question => HOME_DETAIL_KEYS.has(question.key) === homeDetails);
+      const firstQuestionIndex = questions.findIndex(question => target
+        ? question.key === target.key : HOME_DETAIL_KEYS.has(question.key) === homeDetails);
       if (firstQuestionIndex >= 0) {
         state.currentDetailQuestionIndex = firstQuestionIndex;
         break;
@@ -3987,7 +4021,7 @@
     }
     if (!conditionMode) {
       const currentUnit = state.unitDetails[state.currentUnitIndex] || emptyUnitDetails();
-      const detailQuestions = pricingDetailQuestions(currentUnit, value("requestedService"));
+      let detailQuestions = pricingDetailQuestions(currentUnit, value("requestedService"));
       const detailQuestion = detailQuestions[state.currentDetailQuestionIndex];
       const detailTarget = window.ImanMovingKitchens.answerTarget(currentUnit, detailQuestion);
       let detailValue = detailTarget[detailQuestion.key];
@@ -4003,6 +4037,10 @@
           return;
         }
         if (detailQuestion.key === "kitchens" && numericValue === 0) currentUnit.grease = "";
+        if (detailQuestion.key === "additionalRooms") {
+          clearRemovedAdditionalRooms(currentUnit);
+          detailQuestions = pricingDetailQuestions(currentUnit, value("requestedService"));
+        }
       } else if (detailQuestion.type === "text") {
         if (!String(detailValue || "").trim()) {
           setStatus(status, "Please specify the type of pet to continue.");
@@ -4011,9 +4049,9 @@
         }
         detailTarget[detailQuestion.key] = String(detailValue).trim();
       } else if (detailQuestion.type === "room-breakdown") {
-        const assignedRooms = Object.values(detailValue || {}).reduce((total, amount) => total + (Number(amount) || 0), 0);
-        if (assignedRooms !== Number(currentUnit.additionalRooms)) {
-          setStatus(status, `Please assign all ${Number(currentUnit.additionalRooms)} additional room${Number(currentUnit.additionalRooms) === 1 ? "" : "s"} using the + buttons.`);
+        const error = additionalRoomAssignmentError(currentUnit);
+        if (error) {
+          setStatus(status, error);
           standardDetailOptions?.querySelector("button:not(:disabled)")?.focus();
           return;
         }
