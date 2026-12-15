@@ -43,6 +43,7 @@ const baseFields = {
   "Date of cleaning service": "2026-09-08", "Type of service": "Standard Cleaning",
   "Approximate time team left": "12:00", "Type of concern": "Area was not cleaned",
   "Areas affected": "Kitchen", "Detailed explanation": "Please review the kitchen counter.",
+  "Requested resolution": "Please arrange a return visit.",
   "Reported before team left": "No, I noticed it after the team left",
   "When concern first noticed": "Today at noon",
   "Evidence unavailable explanation": "I no longer have access to the property."
@@ -131,13 +132,19 @@ async function request(confirmations, extraFields = {}, uploads = [pdf]) {
     "Evidence unavailable explanation": undefined
   };
   assert.equal((await request(confirmation, { ...simplified, "Detailed explanation": "" })).statusCode, 400);
+  for (const answer of [undefined, null, "", "  \n\t ", ["Yes"], true]) {
+    const rejected = await request(confirmation, { ...simplified, "Requested resolution": answer });
+    assert.equal(rejected.statusCode, 400);
+    assert.match(rejected.body.error, /Preferred resolution is required/);
+  }
   const empty = await request(confirmation, simplified, []);
   assert.equal(empty.statusCode, 400);
   assert.match(empty.body.error, /at least one photo, video, or PDF/);
   assert.equal(records.length, 3, "No record should be saved without evidence");
   assert.equal(emails, 6);
   assert.equal(texts, 6);
-  assert.equal((await request(confirmation, { ...simplified, "Requested resolution": "" })).statusCode, 200);
+  assert.equal((await request(confirmation, simplified)).statusCode, 200);
+  assert.equal(records[3].fields["Requested resolution"], baseFields["Requested resolution"]);
   assert.equal(records[3].fields["Detailed explanation"], baseFields["Detailed explanation"]);
   for (const key of Object.keys(simplified)) assert.ok(!Object.hasOwn(records[3].fields, key));
   assert.equal(records[3].uploads[0].mimeType, "application/pdf");

@@ -35,8 +35,8 @@ assert.doesNotMatch(concernForm, /Tell us what happened|Concern type|Affected ar
 assert.doesNotMatch(concernForm, /Type of concern|Areas affected|When concern first noticed|Reported before team left|Team response details/);
 assert.doesNotMatch(concernForm, /Type of service|Approximate time (?:the )?team left|Leave blank if the team did not attend|id="(?:service-type|team-left)"/i);
 assert.match(concernForm, /name="Detailed explanation"[^>]*required/);
-assert.match(concernForm, /<label for="resolution">How would you like us to address your concern\?<\/label>\s*<textarea id="resolution" name="Requested resolution"[^>]*><\/textarea>/);
-assert.doesNotMatch(concernForm, /<select[^>]*id="resolution"|<textarea id="resolution"[^>]*(required|placeholder)/);
+assert.match(concernForm, /<label class="required" for="resolution">How would you like us to address your concern\?<\/label>\s*<textarea id="resolution" name="Requested resolution"[^>]*\brequired\b[^>]*><\/textarea>/);
+assert.doesNotMatch(concernForm, /<select[^>]*id="resolution"|<textarea id="resolution"[^>]*placeholder/);
 assert.match(concernForm, /Submit Concern for Review/);
 assert.doesNotMatch(concernForm, /We generally acknowledge submissions within one business day/);
 assert.ok(concernForm.indexOf("Please describe what happened") < concernForm.indexOf("Preferred resolution"));

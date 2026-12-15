@@ -76,6 +76,9 @@ module.exports = async function handler(request, response) {
     required(fields, "Service address", "Service address");
     required(fields, "Date of cleaning service", "Date of cleaning service");
     required(fields, "Detailed explanation", "Detailed explanation");
+    if (typeof fields["Requested resolution"] !== "string" || !clean(fields["Requested resolution"])) {
+      return json(response, 400, { error: "Preferred resolution is required." });
+    }
     const combinedConfirmation = Object.prototype.hasOwnProperty.call(fields, "Customer confirmation");
     // Keep already-open copies of the previous four-checkbox form working.
     const confirmationKeys = combinedConfirmation ? ["Customer confirmation"] : [

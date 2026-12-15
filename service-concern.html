@@ -128,8 +128,8 @@
 
         <section class="form-section">
           <div class="section-head"><span class="section-number">2</span><div><h2>Preferred resolution</h2></div></div>
-          <label for="resolution">How would you like us to address your concern?</label>
-          <textarea id="resolution" name="Requested resolution" rows="4" maxlength="10000"></textarea>
+          <label class="required" for="resolution">How would you like us to address your concern?</label>
+          <textarea id="resolution" name="Requested resolution" rows="4" maxlength="10000" required></textarea>
           <p class="notice">Your preferred resolution helps us understand what outcome you are seeking, but it does not guarantee approval. We will review the service record, submitted evidence, communications, applicable policies, and other relevant information before determining the appropriate response.</p>
         </section>
 
@@ -170,6 +170,7 @@
       const filesInput = document.querySelector("#evidence");
       const evidenceError = document.querySelector("#evidence-error");
       const explanation = document.querySelector("#explanation");
+      const resolution = document.querySelector("#resolution");
       const policy = window.ServiceConcernPolicy;
 
       function showStatus(message, isError = false) {
@@ -235,6 +236,7 @@
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
         if (form.elements.website.value) return;
+        resolution.value = resolution.value.trim();
         updateConditionalFields();
         if (!form.reportValidity() || !validateGroups()) return;
         const files = Array.from(filesInput.files || []);
