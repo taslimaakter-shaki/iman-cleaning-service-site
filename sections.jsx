@@ -20,7 +20,7 @@ function Hero() {
         <Badge tone="leaf" check size="sm">Fully Insured • Background-Checked Cleaners</Badge>
         <h1>NYC&apos;s Reliable Residential &amp; Commercial Cleaning Service</h1>
         <p className="ds-lead">
-          We Serve Queens, Manhattan and brooklyn
+          Proudly serving Queens, Manhattan, and Brooklyn.
         </p>
         <div className="page-hero-actions">
           <Button href="./book-now.html" variant="accent" size="lg"

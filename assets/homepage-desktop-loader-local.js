@@ -15,7 +15,7 @@
     { src: "./assets/homepage-design-system.min.js?v=20260726-why-seo" },
     { src: "./data.js?v=20261112-five-stars" },
     { src: "./assets/homepage-chrome.min.js?v=20261001-no-why-us-menu" },
-    { src: "./assets/homepage-sections.min.js?v=20261215-social-caption" }
+    { src: "./assets/homepage-sections.min.js?v=20261215-hero-copy" }
   ];
 
   const load = (index) => {
