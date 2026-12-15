@@ -117,7 +117,7 @@
               <div class="contact-callback-fields">
                 <label><span>First name</span><input name="firstName" type="text" autocomplete="given-name" maxlength="80" required></label>
                 <label><span>Last name</span><input name="lastName" type="text" autocomplete="family-name" maxlength="80" required></label>
-                <label class="contact-callback-wide"><span>Email address</span><input name="email" type="email" autocomplete="email" inputmode="email" maxlength="160" required></label>
+                <label class="contact-callback-wide"><span>Email address<span data-optional-email> (optional)</span></span><input name="email" type="email" autocomplete="email" inputmode="email" maxlength="160"></label>
                 <label><span>Phone number</span><input name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="(000) 000-0000" pattern="[0-9()+.\- ]{10,20}" maxlength="20" required></label>
                 <label><span>ZIP code</span><input name="zip" type="text" autocomplete="postal-code" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" placeholder="00000" required></label>
                 <label class="contact-callback-wide"><span>How can we help? (optional)</span><textarea name="message" rows="4" maxlength="1200" placeholder="Tell us about your cleaning needs, questions, or preferred time to call."></textarea></label>
@@ -185,6 +185,8 @@ const residentialQuoteRequest = (() => {
   const title = "Request a custom cleaning quote";
   const reason = "This cleaning needs more time than we can reserve in one day. Send your request and we’ll call you to plan the work.";
   const form = document.querySelector("[data-static-contact-form]");
+  form.elements.email.required = true;
+  form.querySelector("[data-optional-email]").remove();
   for (const name of ["firstName", "lastName", "email", "phone", "zip", "message"]) {
     form.elements[name].value = fields[name] || "";
   }
@@ -287,8 +289,8 @@ const mount = () => {
                     <input name="lastName" defaultValue={residentialQuoteRequest?.fields.lastName || ""} type="text" autoComplete="family-name" maxLength="80" required />
                   </label>
                   <label className="contact-callback-wide">
-                    <span>Email address</span>
-                    <input name="email" defaultValue={residentialQuoteRequest?.fields.email || ""} type="email" autoComplete="email" inputMode="email" maxLength="160" required />
+                    <span>Email address{!residentialQuoteRequest && " (optional)"}</span>
+                    <input name="email" defaultValue={residentialQuoteRequest?.fields.email || ""} type="email" autoComplete="email" inputMode="email" maxLength="160" required={Boolean(residentialQuoteRequest)} />
                   </label>
                   <label>
                     <span>Phone number</span>
