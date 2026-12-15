@@ -21,9 +21,13 @@ body.our-work-page { margin: 0; background: var(--work-cream); color: var(--work
 .our-work-hero__lead { max-width: 640px; margin: 16px auto 0; color: rgba(255,255,255,.92); font-size: clamp(1rem, 1.5vw, 1.12rem); line-height: 1.55; text-wrap: pretty; }
 .our-work-hero__follow { margin: 24px 0 14px; color: #fff; font-size: 1rem; line-height: 1.45; text-wrap: balance; }
 .our-work-hero__follow strong { color: inherit; }
-.our-work-hero .social-ico { box-shadow: 0 0 0 1px rgba(255,255,255,.25), 0 4px 12px rgba(0,0,0,.18); }
+.our-work-hero .social-ico { position: relative; width: 40px; height: 40px; box-shadow: 0 0 0 1px rgba(255,255,255,.25), 0 4px 12px rgba(0,0,0,.18); }
+/* Keep the original 48px tap area around each smaller icon. */
+.our-work-hero .social-ico::before { content: ""; position: absolute; inset: -4px; }
+.our-work-hero .social-ico svg { width: 22px; height: 22px; }
 .our-work-hero .social-ico[title="TikTok"] svg { filter: drop-shadow(-1px -1px #25f4ee) drop-shadow(1px 1px #fe2c55); }
-.our-work-hero__cta { display: inline-flex; min-height: 50px; align-items: center; justify-content: center; gap: 10px; margin-top: 26px; padding: 0 26px; border-radius: 999px; background: var(--work-green); color: #073741; box-shadow: 0 10px 24px rgba(134,191,73,.22); font-weight: 800; text-decoration: none; transition: background-color .18s ease, box-shadow .18s ease, transform .18s ease; }
+.our-work-hero__cta { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: 8px; margin-top: 22px; padding: 0 22px; border-radius: 999px; background: var(--work-green); color: #073741; box-shadow: 0 10px 24px rgba(134,191,73,.22); font-size: .9375rem; font-weight: 800; text-decoration: none; transition: background-color .18s ease, box-shadow .18s ease, transform .18s ease; }
+.our-work-hero__cta svg { width: 18px; height: 18px; }
 .our-work-hero__cta:hover { background: #a4d46c; box-shadow: 0 15px 32px rgba(134,191,73,.3); transform: translateY(-1px); }
 .our-work-hero a:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
 .our-work-section-label { margin: 0 0 10px; color: #5b9137; font-size: .76rem; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
@@ -89,7 +93,7 @@ body.our-work-page { margin: 0; background: var(--work-cream); color: var(--work
 @media (max-width: 900px) { .our-work-main { padding-top: 68px; } }
 @media (max-width: 620px) {
   .our-work-hero { padding: 48px 20px 46px; }
-  .our-work-hero__cta { width: min(100%, 320px); }
+  .our-work-hero__cta { width: min(100%, 260px); }
   .our-work-feed-wrap { padding: 46px 14px 68px; }
   .work-post, .work-empty { border-radius: 18px; }
   .work-post__media--2, .work-post__media--3, .work-post__media--4 { grid-template-columns: 1fr; }
