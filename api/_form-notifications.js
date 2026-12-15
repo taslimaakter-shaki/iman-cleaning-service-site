@@ -118,7 +118,9 @@ function buildFormSubmissionSms({
   ]);
 
   const lines = [
-    `IMAN website: ${cleanText(source, 80)} ${cleanText(eventLabel, 24) || "submitted"}`,
+    source === "Appointment cancellation" && eventLabel === "cancelled"
+      ? "IMAN website: Appointment cancellation confirmed"
+      : `IMAN website: ${cleanText(source, 80)} ${cleanText(eventLabel, 24) || "submitted"}`,
     line("ID", recordId),
     line("Name", name),
     line("Phone", phone),

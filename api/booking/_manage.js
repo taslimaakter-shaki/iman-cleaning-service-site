@@ -326,6 +326,17 @@ async function notifyManagementChange(booking, subject, message) {
   };
 }
 
+async function notifyCancellation(booking) {
+  if (!booking.estimate?.cancellation?.receipt) return null;
+  try {
+    const { email, sms } = await require("./_cancellation-receipt").notify(booking);
+    // Only the customer's receipt statuses belong in the public response.
+    return { email: { status: email.status }, sms: { status: sms.status } };
+  } catch {
+    return { status: "error" };
+  }
+}
+
 async function handler(request, response) {
   try {
     if (!["GET", "POST"].includes(request.method)) {
@@ -394,7 +405,7 @@ async function handler(request, response) {
 
     if (action === "cancel") {
       if (booking.status === "Cancelled") {
-        const delivery = booking.estimate?.cancellation?.receipt ? await require("./_cancellation-receipt").notify(booking).catch(error => ({status:"error",error:error.message})) : null;
+        const delivery = await notifyCancellation(booking);
         return json(response, 200, { ok: true, action, alreadyCancelled: true, booking: safeBooking(booking), delivery });
       }
       if (!["Confirmed", "Cleaner assigned"].includes(booking.status)) {
@@ -437,7 +448,7 @@ async function handler(request, response) {
       const message = lessThan48Hours
         ? `Your appointment was cancelled. $${(retainedCents / 100).toFixed(2)} was retained from your booking payment under the cancellation policy, after crediting paid late-rescheduling fees${refundCents ? `, and ${refundAmount} is being returned to your original payment method` : ""}. Any uncaptured authorization for the remaining balance was released.`
         : `Your appointment was cancelled. A full refund of ${refundAmount} is being returned to your original payment method.`;
-      const delivery = await require("./_cancellation-receipt").notify(updated).catch(error => ({status:"error",error:error.message}));
+      const delivery = await notifyCancellation(updated);
       return json(response, 200, {
         ok: true,
         action,

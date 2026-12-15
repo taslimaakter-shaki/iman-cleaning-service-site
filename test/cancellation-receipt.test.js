@@ -15,9 +15,23 @@ const cancel={cancelledAt:'2030-10-30T14:00:00Z',source:'customer',paidCents:500
  assert.equal(receipts.receiptFor(canceled).paidCents,5000,'Retain original payment snapshot after cancellation changes payment totals');
  const msg=receipts.messages(canceled);assert.match(msg.sms,/Submitted - processing/);assert.match(msg.text,/Receipt|receipt/);const url=new URL(msg.link);const claims=require('../api/booking/_manage').decodeBookingManagementToken(url.searchParams.get('token'));assert.equal(claims.bookingId,booking.id);assert.equal(url.searchParams.get('document'),'cancellation-receipt');
  let stored=canceled,emailCount=0,smsCount=0;shared.getBooking=async()=>stored;shared.updateBookingEstimate=async(_id,e)=>{stored={...stored,estimate:e};};
- let ownerCount=0;const ownerSms=async payload=>{ownerCount++;assert.equal(payload.source,'Appointment cancellation');return {status:'sent'};};
- let delivery=await receipts.notify(stored,{ownerSms,email:async()=>{emailCount++;throw Error('offline');},sms:async()=>{smsCount++;return {status:'sent'};}});assert.equal(delivery.email.status,'error');assert.equal(delivery.sms.status,'sent');
- await receipts.notify(stored,{ownerSms,email:async()=>{emailCount++;return {status:'sent'};},sms:async()=>{smsCount++;return {status:'sent'};}});assert.equal(emailCount,2);assert.equal(smsCount,1);assert.equal(ownerCount,1,'Owner cancellation alert is not resent on receipt retry');
+ let ownerCount=0,ownerEmailCount=0;
+ const senders={
+   ownerSms:async payload=>{ownerCount++;assert.equal(payload.source,'Appointment cancellation');return {status:'sent'};},
+   ownerEmail:async()=>{if(++ownerEmailCount===1)throw Error('owner email offline');return {status:'sent'};},
+   email:async()=>{if(++emailCount===1)throw Error('offline');return {status:'sent'};},
+   sms:async()=>{smsCount++;return {status:'sent'};}
+ };
+ let delivery=await receipts.notify(stored,senders);
+ assert.equal(delivery.email.status,'error');assert.equal(delivery.sms.status,'sent');
+ assert.equal(delivery.ownerEmail.status,'error');assert.equal(delivery.ownerSms.status,'sent');
+ delivery=await receipts.notify(stored,senders);
+ assert.equal(delivery.ownerEmail.status,'sent');assert.equal(delivery.email.status,'sent');
+ await receipts.notify(stored,senders);
+ assert.deepEqual([emailCount,smsCount,ownerEmailCount,ownerCount],[2,1,2,1],'Retry only unsent notifications');
+ stored={...canceled,estimate:{...canceled.estimate,cancellation:{source:'iman',receipt:company}}};
+ assert.equal((await receipts.notify(stored,senders)).ownerEmail.status,'skipped');
+ assert.equal(ownerEmailCount,2,'An IMAN cancellation is not reported as a customer request');
  let raw;require('../api/quote/_shared').getGoogleClients=()=>({gmail:{users:{messages:{send:async({requestBody})=>{raw=Buffer.from(requestBody.raw,'base64url').toString();return {data:{id:'mock'}};}}}}});await receipts.sendEmail(canceled,msg);assert.match(raw,/IMAN-Cancellation-Receipt.pdf/);assert.match(raw,/multipart\/mixed/);
  process.env.STRIPE_SECRET_KEY='test-only';global.fetch=async()=>({ok:true,json:async()=>({id:'re_test',status:'succeeded'})});assert.equal((await receipts.refreshRefundStatus(canceled)).estimate.cancellation.receipt.refundStatus,'succeeded');
  fs.writeFileSync('/tmp/iman-cancellation-receipt-preview.pdf',await receipts.buildPdf(canceled));

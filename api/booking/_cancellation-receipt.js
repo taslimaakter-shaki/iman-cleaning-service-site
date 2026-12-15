@@ -154,13 +154,63 @@ async function sendEmail(booking,message) {
   const raw=[`From: IMAN Cleaning Service LLC <${clean(process.env.QUOTE_EMAIL_FROM || 'Info@imancleaningservice.com')}>`,`To: ${clean(booking.email)}`,`Subject: ${message.subject}`,'MIME-Version: 1.0',`Content-Type: multipart/mixed; boundary="${boundary}"`,'',`--${boundary}`,'Content-Type: text/plain; charset="UTF-8"','',message.text,`--${boundary}`,'Content-Type: application/pdf','Content-Disposition: attachment; filename="IMAN-Cancellation-Receipt.pdf"','Content-Transfer-Encoding: base64','',pdf.toString('base64').match(/.{1,76}/g).join('\r\n'),`--${boundary}--`,''].join('\r\n');
   const {gmail}=require('../quote/_shared').getGoogleClients();const sent=await gmail.users.messages.send({userId:'me',requestBody:{raw:Buffer.from(raw).toString('base64url')}});return {status:'sent',messageId:sent.data.id || ''};
 }
-async function notify(booking,{email=sendEmail,sms=require('./_notifications').sendCustomerSms,ownerSms=require('../_form-notifications').trySendFormSubmissionNotification}={}) {
-  const shared=require('./_shared');const prior=booking.estimate?.cancellation?.receiptDelivery || {};const message=messages(booking);
-  const results=await Promise.allSettled([prior.email?.status==='sent'?prior.email:email(booking,message),prior.sms?.status==='sent'?prior.sms:sms(booking.phone,message.sms),prior.ownerSms?.status==='sent'?prior.ownerSms:ownerSms({source:'Appointment cancellation',eventLabel:'cancelled',recordId:booking.estimate?.orderNumber || booking.id,fields:{'Customer Name':booking.client_name,'Phone':booking.phone,'Service':booking.service_label},summaryLines:[`Appointment: ${booking.schedule_label || booking.schedule}`]})]);
-  const outcome=r=>r.status==='fulfilled'?r.value:{status:'error',error:String(r.reason?.message || 'Delivery failed').slice(0,240)};
-  const delivery={email:outcome(results[0]),sms:outcome(results[1]),ownerSms:outcome(results[2]),attemptedAt:new Date().toISOString()};
-  const latest=await shared.getBooking(booking.id);
-  if(latest?.status==='Cancelled' && latest.estimate?.cancellation?.receipt?.number===receiptFor(booking).number) await shared.updateBookingEstimate(booking.id,{...latest.estimate,cancellation:{...latest.estimate.cancellation,receiptDelivery:delivery}});
+function ownerCancellationEmail(booking, receipt) {
+  return {
+    subject: `IMAN customer cancellation - ${clean(receipt.order)}`,
+    text: [
+      'The customer canceled this appointment.',
+      `Booking: ${clean(receipt.order)}`,
+      `Appointment: ${clean(receipt.appointment)}`,
+      `Service: ${clean(receipt.service)}`,
+      `Customer: ${clean(receipt.customer)}`,
+      booking.phone && `Phone: ${clean(booking.phone)}`,
+      booking.email && `Email: ${clean(booking.email)}`,
+      'CRM: https://www.imancleaningservice.com/crm.html'
+    ].filter(Boolean).join('\n')
+  };
+}
+async function notify(booking, {
+  email = sendEmail,
+  sms = require('./_notifications').sendCustomerSms,
+  ownerEmail = require('./_reschedule-notifications').sendOwnerEmail,
+  ownerSms = require('../_form-notifications').trySendFormSubmissionNotification
+} = {}) {
+  const shared = require('./_shared');
+  const receipt = receiptFor(booking);
+  const prior = booking.estimate.cancellation.receiptDelivery || {};
+  async function deliver(channel, send) {
+    if (prior[channel]?.status === 'sent') return prior[channel];
+    try {
+      return await send();
+    } catch (error) {
+      return { status: 'error', error: String(error?.message || 'Delivery failed').slice(0, 240) };
+    }
+  }
+  // A customer receipt link is private and must never be included in an owner alert.
+  let message;
+  const customerMessage = () => (message ??= messages(booking));
+  const [customerEmail, customerSms, ownerEmailResult, ownerSmsResult] = await Promise.all([
+    deliver('email', () => email(booking, customerMessage())),
+    deliver('sms', () => sms(booking.phone, customerMessage().sms)),
+    deliver('ownerEmail', () => receipt.source === 'customer'
+      ? ownerEmail(ownerCancellationEmail(booking, receipt))
+      : { status: 'skipped' }),
+    deliver('ownerSms', () => ownerSms({
+      source: 'Appointment cancellation', eventLabel: 'cancelled', recordId: receipt.order,
+      fields: { 'Customer Name': receipt.customer, 'Phone': booking.phone, 'Service': receipt.service },
+      summaryLines: [`Appointment: ${receipt.appointment}`, `Canceled by: ${receipt.source === 'iman' ? 'IMAN' : 'Customer'}`]
+    }))
+  ]);
+  const delivery = {
+    email: customerEmail, sms: customerSms, ownerEmail: ownerEmailResult, ownerSms: ownerSmsResult,
+    attemptedAt: new Date().toISOString()
+  };
+  const latest = await shared.getBooking(booking.id);
+  if (latest?.status === 'Cancelled' && latest.estimate?.cancellation?.receipt?.number === receipt.number) {
+    await shared.updateBookingEstimate(booking.id, {
+      ...latest.estimate, cancellation: { ...latest.estimate.cancellation, receiptDelivery: delivery }
+    });
+  }
   return delivery;
 }
 module.exports={refreshRefundStatus,snapshot,receiptFor,refundLabel,rows,buildPdf,messages,notify,sendEmail};
