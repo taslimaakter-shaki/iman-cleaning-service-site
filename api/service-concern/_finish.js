@@ -69,10 +69,7 @@ module.exports = async function handler(request, response) {
     required(fields, "Service address", "Service address");
     required(fields, "Date of cleaning service", "Date of cleaning service");
     required(fields, "Type of service", "Type of service");
-    required(fields, "Type of concern", "Type of concern");
-    required(fields, "Areas affected", "Areas affected");
     required(fields, "Detailed explanation", "Detailed explanation");
-    required(fields, "Reported before team left", "When the concern was reported");
     const combinedConfirmation = Object.prototype.hasOwnProperty.call(fields, "Customer confirmation");
     // Keep already-open copies of the previous four-checkbox form working.
     const confirmationKeys = combinedConfirmation ? ["Customer confirmation"] : [
@@ -143,12 +140,16 @@ module.exports = async function handler(request, response) {
     ]);
     const smsText = `IMAN Cleaning Service: Your service concern was submitted. Case ${session.caseNumber}. Our team will review it and contact you. No refund, recleaning, or reimbursement has been approved by this confirmation. Reply STOP to opt out.`;
     const customerSms = await sendCustomerSms(phone, smsText).catch((error) => ({ status: "failed", error: clean(error.message, 240) }));
+    const concernTypes = concernPolicy.list(fields["Type of concern"]).join(", ");
     const ownerSms = await trySendFormSubmissionNotification({
       source: "Service concern",
       fields,
       recordId: session.caseNumber,
       folderLink,
-      summaryLines: [`Concern types: ${Array.isArray(fields["Type of concern"]) ? fields["Type of concern"].join(", ") : fields["Type of concern"]}`, `Evidence files: ${uploads.length}`]
+      summaryLines: [
+        ...(concernTypes ? [`Concern types: ${concernTypes}`] : []),
+        `Evidence files: ${uploads.length}`
+      ]
     });
 
     return json(response, 200, {

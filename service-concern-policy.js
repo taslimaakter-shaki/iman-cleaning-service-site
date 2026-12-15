@@ -41,7 +41,7 @@
     const fileError = validateFiles(files);
     if (fileError) return fileError;
     const types = list(fields["Type of concern"]);
-    if (!text(fields["When concern first noticed"])) return "Please tell us when you first noticed the concern.";
+    // Already-open versions of the form may still send category-specific answers.
     const requirements = {
       "Property was damaged": ["Damaged item or surface", "Damage discovered", "Condition before service", "Item changes after damage"],
       "Item is missing": ["Missing item description", "Last known location", "Item last seen", "Other people with access", "Police report filed"],

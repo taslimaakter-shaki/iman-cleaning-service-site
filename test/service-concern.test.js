@@ -9,7 +9,7 @@ assert.match(concernForm, /24 hours after the cleaning is completed/);
 assert.match(concernForm, /Concerns involving damage, missing items, billing, health, or safety should be reported as soon as they are discovered/);
 assert.doesNotMatch(concernForm, /Complaints received after this period/);
 assert.ok(concernForm.indexOf('class="reporting-deadline"') < concernForm.indexOf("<form data-form"), "Show the deadline before customers start filling out the form");
-const confirmationSection = concernForm.match(/<div class="confirmations field-block">([\s\S]*?)<\/div>/)[1];
+const confirmationSection = concernForm.match(/<div class="confirmations">([\s\S]*?)<\/div>/)[1];
 assert.equal((confirmationSection.match(/type="checkbox"/g) || []).length, 1);
 assert.match(confirmationSection, /name="Customer confirmation" value="Confirmed" required/);
 assert.doesNotMatch(confirmationSection, /\bchecked\b/);
@@ -27,10 +27,14 @@ const {
 } = require("../api/service-concern/_shared");
 
 assert.equal(MAX_FILES, 10);
-assert.equal((concernForm.match(/class="section-number"/g) || []).length, 7);
+assert.deepEqual(Array.from(concernForm.matchAll(/class="section-number">(\d+)<\/span>/g), m => m[1]), ["1", "2", "3", "4"]);
+assert.doesNotMatch(concernForm, /Confirmation and submission|Let us know when to follow up|Best contact (date|time)|Additional contact instructions/i);
+assert.doesNotMatch(concernForm, /Tell us what happened|Concern type|Affected areas|When did you first notice|Was the concern discussed onsite/i);
+assert.doesNotMatch(concernForm, /Type of concern|Areas affected|When concern first noticed|Reported before team left|Team response details/);
+assert.match(concernForm, /name="Detailed explanation"[^>]*required/);
 assert.match(concernForm, /Submit Concern for Review/);
 assert.doesNotMatch(concernForm, /We generally acknowledge submissions within one business day/);
-assert.ok(concernForm.indexOf("Was the concern discussed onsite?") < concernForm.indexOf("Photos and supporting evidence"), "Put photo uploads near the bottom");
+assert.ok(concernForm.indexOf("Please describe what happened") < concernForm.indexOf("Preferred resolution"));
 assert.ok(concernForm.indexOf("Preferred resolution") < concernForm.indexOf("Photos and supporting evidence"), "Put photo uploads after the preferred resolution");
 assert.match(concernForm, /call <a href="tel:911">911<\/a> before submitting this form/);
 assert.doesNotMatch(concernForm, /You may upload up to 10 files/);

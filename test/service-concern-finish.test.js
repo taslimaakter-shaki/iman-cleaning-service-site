@@ -8,6 +8,7 @@ const originalSms = notifications.sendCustomerSms;
 const originalOwnerNotification = formNotifications.trySendFormSubmissionNotification;
 const originalSecret = process.env.SERVICE_CONCERN_SECRET;
 const records = [];
+const ownerSummaries = [];
 let emails = 0;
 let texts = 0;
 const evidenceFiles = {};
@@ -26,7 +27,11 @@ shared.getGoogleClients = () => ({
   } } } }
 });
 notifications.sendCustomerSms = async () => { texts++; return { status: "sent" }; };
-formNotifications.trySendFormSubmissionNotification = async () => { texts++; return { status: "sent" }; };
+formNotifications.trySendFormSubmissionNotification = async ({ summaryLines }) => {
+  ownerSummaries.push(summaryLines);
+  texts++;
+  return { status: "sent" };
+};
 const handler = require("../api/service-concern/_finish");
 shared.getGoogleClients = originalGoogleClients;
 notifications.sendCustomerSms = originalSms;
@@ -107,6 +112,23 @@ async function request(confirmations, extraFields = {}, uploads = []) {
   assert.equal(records[2].uploads.length, 2);
   assert.equal(records[2].uploads[1].webViewLink, "https://drive.google.com/file/d/photo-b/view");
   assert.equal(records[2].fields["Evidence review status"], "Supporting evidence provided");
+  assert.deepEqual(ownerSummaries[2], ["Concern types: Area was not cleaned", "Evidence files: 2"]);
+
+  // JSON serialization omits these keys, just like the shorter customer form.
+  const simplified = {
+    "Type of concern": undefined, "Areas affected": undefined,
+    "When concern first noticed": undefined, "Reported before team left": undefined,
+    "Evidence unavailable explanation": undefined
+  };
+  assert.equal((await request(confirmation, { ...simplified, "Detailed explanation": "" })).statusCode, 400);
+  assert.equal((await request(confirmation, simplified)).statusCode, 200);
+  assert.equal(records[3].fields["Detailed explanation"], baseFields["Detailed explanation"]);
+  for (const key of Object.keys(simplified)) assert.ok(!Object.hasOwn(records[3].fields, key));
+  assert.deepEqual(ownerSummaries[3], ["Evidence files: 0"]);
+  assert.equal((await request(confirmation, simplified, [photos[0]])).statusCode, 400);
+  assert.equal((await request(confirmation, { ...photoFields, ...simplified }, [photos[0]])).statusCode, 200);
+  assert.equal(records[4].uploads.length, 1);
+  assert.deepEqual(ownerSummaries[4], ["Evidence files: 1"]);
   console.log("Service concern finish tests passed: required combined confirmation, legacy compatibility, saved records and mocked notifications.");
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => {
   if (originalSecret === undefined) delete process.env.SERVICE_CONCERN_SECRET;
