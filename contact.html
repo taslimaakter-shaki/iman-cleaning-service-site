@@ -115,8 +115,7 @@
             <div class="contact-callback-heading"><h2 id="static-callback-title">Request a phone call</h2></div>
             <form class="contact-callback-form" data-static-contact-form>
               <div class="contact-callback-fields">
-                <label><span>First name</span><input name="firstName" type="text" autocomplete="given-name" maxlength="80" required></label>
-                <label><span>Last name</span><input name="lastName" type="text" autocomplete="family-name" maxlength="80" required></label>
+                <label class="contact-callback-wide"><span>Full name</span><input name="fullName" type="text" autocomplete="name" maxlength="160" pattern=".*\S.*" required></label>
                 <label class="contact-callback-wide"><span>Email address<span data-optional-email> (optional)</span></span><input name="email" type="email" autocomplete="email" inputmode="email" maxlength="160"></label>
                 <label><span>Phone number</span><input name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="(000) 000-0000" pattern="[0-9()+.\- ]{10,20}" maxlength="20" required></label>
                 <label><span>ZIP code</span><input name="zip" type="text" autocomplete="postal-code" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" placeholder="00000" required></label>
@@ -127,6 +126,10 @@
               <button class="contact-callback-submit" type="submit">Request a Phone Call →</button>
               <p class="contact-callback-consent">By submitting, you are asking Iman Cleaning Service LLC to contact you about your request.</p>
             </form>
+            <template id="custom-quote-names">
+              <label><span>First name</span><input name="firstName" type="text" autocomplete="given-name" maxlength="80" required></label>
+              <label><span>Last name</span><input name="lastName" type="text" autocomplete="family-name" maxlength="80" required></label>
+            </template>
           </div>
 
           <aside class="contact-details-panel">
@@ -185,6 +188,7 @@ const residentialQuoteRequest = (() => {
   const title = "Request a custom cleaning quote";
   const reason = "This cleaning needs more time than we can reserve in one day. Send your request and we’ll call you to plan the work.";
   const form = document.querySelector("[data-static-contact-form]");
+  form.elements.fullName.closest("label").replaceWith(document.getElementById("custom-quote-names").content.cloneNode(true));
   form.elements.email.required = true;
   form.querySelector("[data-optional-email]").remove();
   for (const name of ["firstName", "lastName", "email", "phone", "zip", "message"]) {
@@ -198,6 +202,24 @@ const residentialQuoteRequest = (() => {
   form.querySelector("button[type=submit]").textContent = "Request a Custom Quote →";
   return { fields, title, reason };
 })();
+
+function callbackRequestBody(formData) {
+  const name = residentialQuoteRequest
+    ? { "First Name": formData.get("firstName"), "Last Name": formData.get("lastName") }
+    : { "Full Name": formData.get("fullName").trim() };
+  return JSON.stringify({
+    source: "Phone call request",
+    event: "submitted",
+    fields: {
+      ...name,
+      "Email Address": formData.get("email"),
+      "Phone Number": formData.get("phone"),
+      "ZIP Code": formData.get("zip"),
+      "How can we help?": formData.get("message") || "Not provided"
+    },
+    summaryLines: [residentialQuoteRequest ? "Customer requested a custom quote for a cleaning that exceeds one day." : "Customer requested a phone call."]
+  });
+}
 </script>
 <script type="text/babel">
 const mount = () => {
@@ -228,24 +250,10 @@ const mount = () => {
       setSubmitting(true);
       setStatus("");
       try {
-        const fields = {
-          "First Name": formData.get("firstName"),
-          "Last Name": formData.get("lastName"),
-          "Email Address": formData.get("email"),
-          "Phone Number": formData.get("phone"),
-          "ZIP Code": formData.get("zip"),
-          "How can we help?": formData.get("message") || "Not provided"
-        };
         const response = await fetch("/api/form-notification", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            source: "Phone call request",
-            event: "submitted",
-            fields,
-            pageUrl: window.location.href,
-            summaryLines: [residentialQuoteRequest ? "Customer requested a custom quote for a cleaning that exceeds one day." : "Customer requested a phone call."]
-          })
+          body: callbackRequestBody(formData)
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok || !result.ok) {
@@ -280,14 +288,21 @@ const mount = () => {
               </div>
               <form className="contact-callback-form" onSubmit={submitCallbackRequest} noValidate>
                 <div className="contact-callback-fields">
-                  <label>
-                    <span>First name</span>
-                    <input name="firstName" defaultValue={residentialQuoteRequest?.fields.firstName || ""} type="text" autoComplete="given-name" maxLength="80" required />
-                  </label>
-                  <label>
-                    <span>Last name</span>
-                    <input name="lastName" defaultValue={residentialQuoteRequest?.fields.lastName || ""} type="text" autoComplete="family-name" maxLength="80" required />
-                  </label>
+                  {residentialQuoteRequest ? (<>
+                    <label>
+                      <span>First name</span>
+                      <input name="firstName" defaultValue={residentialQuoteRequest.fields.firstName || ""} type="text" autoComplete="given-name" maxLength="80" required />
+                    </label>
+                    <label>
+                      <span>Last name</span>
+                      <input name="lastName" defaultValue={residentialQuoteRequest.fields.lastName || ""} type="text" autoComplete="family-name" maxLength="80" required />
+                    </label>
+                  </>) : (
+                    <label className="contact-callback-wide">
+                      <span>Full name</span>
+                      <input name="fullName" type="text" autoComplete="name" maxLength="160" pattern=".*\S.*" required />
+                    </label>
+                  )}
                   <label className="contact-callback-wide">
                     <span>Email address{!residentialQuoteRequest && " (optional)"}</span>
                     <input name="email" defaultValue={residentialQuoteRequest?.fields.email || ""} type="email" autoComplete="email" inputMode="email" maxLength="160" required={Boolean(residentialQuoteRequest)} />
@@ -369,20 +384,7 @@ document.addEventListener("submit", async (event) => {
     const response = await fetch("/api/form-notification", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        source: "Phone call request",
-        event: "submitted",
-        fields: {
-          "First Name": formData.get("firstName"),
-          "Last Name": formData.get("lastName"),
-          "Email Address": formData.get("email"),
-          "Phone Number": formData.get("phone"),
-          "ZIP Code": formData.get("zip"),
-          "How can we help?": formData.get("message") || "Not provided"
-        },
-        pageUrl: window.location.href,
-        summaryLines: [residentialQuoteRequest ? "Customer requested a custom quote for a cleaning that exceeds one day." : "Customer requested a phone call."]
-      })
+      body: callbackRequestBody(formData)
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok || !result.ok) throw new Error("Request failed");

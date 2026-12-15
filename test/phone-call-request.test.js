@@ -1,5 +1,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const vm = require("node:vm");
+const { transformSync } = require("esbuild");
 const { Readable } = require("node:stream");
 const { sign } = require("retell-sdk/lib/webhook_auth");
 const form = require("../api/form-notification");
@@ -59,6 +61,19 @@ async function submit(data, status, action = "retell-callback", signed = true) {
 
 (async () => {
   const html = fs.readFileSync("contact.html", "utf8");
+  const staticForm = html.match(/<form [^>]*data-static-contact-form[^>]*>[\s\S]*?<\/form>/)[0];
+  assert.match(staticForm, /Full name<\/span><input name="fullName".*autocomplete="name".*required/);
+  assert.doesNotMatch(staticForm, /name="(?:firstName|lastName)"/);
+  const reactCode = html.match(/<script type="text\/babel">([\s\S]*?)<\/script>/)[1];
+  transformSync(reactCode, { loader: "jsx" });
+  assert.match(reactCode, /name="fullName".*autoComplete="name".*required/);
+  assert.equal(html.match(/body: callbackRequestBody\(formData\)/g).length, 2);
+  const buildBody = html.match(/function callbackRequestBody[\s\S]*?\n\}/)[0];
+  function fromContact(data, residentialQuoteRequest = null) {
+    const formData = new FormData();
+    for (const [key, value] of Object.entries(data)) formData.set(key, value);
+    return JSON.parse(vm.runInNewContext(buildBody + "\ncallbackRequestBody(formData)", { formData, residentialQuoteRequest }));
+  }
   const [fallback, react] = html.match(/<input name="email"[^>]*>/g);
   assert.doesNotMatch(fallback, /required/);
   assert.match(react, /required=\{Boolean\(residentialQuoteRequest\)\}/);
@@ -67,7 +82,8 @@ async function submit(data, status, action = "retell-callback", signed = true) {
   await submit({ ...payload, args: { ...args, callback_confirmed: false } }, 400);
   await submit({ ...payload, args: { ...args, callback_confirmed: undefined } }, 400);
   await submit({ ...payload, call: { ...call, call_type: "web_call" } }, 400);
-  for (const invalid of [{ phone: call.to_number }, { phone: "blocked" }, { zip: "0123" }, { first_name: "" }]) {
+  for (const invalid of [{ phone: call.to_number }, { phone: "blocked" }, { zip: "0123" }, { first_name: "" },
+    { full_name: "    " }, { full_name: "{{name}}" }]) {
     await submit({ ...payload, args: { ...args, ...invalid } }, 422);
   }
   dbOffline = true;
@@ -141,8 +157,28 @@ async function submit(data, status, action = "retell-callback", signed = true) {
     assert.doesNotMatch(message, /wrong/);
   }
   const customQuote = "Customer requested a custom quote for a cleaning that exceeds one day.";
-  await submit({ ...withEmail, summaryLines: [customQuote] }, 200, "", false);
+  const custom = fromContact({ firstName: "Jane", lastName: "Test", email: "client@example.test", phone: args.phone, zip: args.zip }, {});
+  await submit(custom, 200, "", false);
   for (const message of [texts[4].Body, emails[4]]) assert.ok(message.includes(customQuote));
+
+  const fullName = "Mary Ann O'Neill-Smith";
+  const browser = fromContact({ fullName: " " + fullName + " ", phone: args.phone, zip: args.zip });
+  assert.equal(browser.fields["Full Name"], fullName);
+  assert.ok(!("First Name" in browser.fields) && !("Last Name" in browser.fields));
+  await submit({ ...browser, fields: { ...browser.fields, "Full Name": "   " } }, 422, "", false);
+  await submit(browser, 200, "", false);
+  const reason = "Wants to add two rooms to an existing booking.";
+  const voice = { ...payload, call: { ...call, call_id: "call_full" },
+    args: { full_name: fullName, phone: args.phone, zip: args.zip, callback_confirmed: true, message: reason } };
+  await submit(voice, 200);
+  await submit(voice, 200);
+  assert.equal(toClientCallback(calls.get("call_full")).customerName, fullName);
+  assert.equal(toClientCallback(calls.get("call_full")).summary, reason);
+  for (const message of [texts[6].Body, emails[6]]) assert.ok(message.includes("Reason for calling: " + reason));
+  assert.deepEqual([texts.length, emails.length], [7, 7]);
+  for (const i of [5, 6]) {
+    for (const message of [texts[i].Body, emails[i]]) assert.ok(message.includes("Name: " + fullName));
+  }
 
   emailOffline = true;
   assert.deepEqual(await submit(web, 200, "", false), { ok: true });
@@ -155,7 +191,7 @@ async function submit(data, status, action = "retell-callback", signed = true) {
   const noAlerts = { ...payload, args: { ...args, last_name: undefined }, call: { ...call, call_id: "call_789" } };
   await submit(noAlerts, 200);
   assert.equal(toClientCallback(calls.get("call_789")).status, "Pending");
-  assert.deepEqual([texts.length, emails.length], [9, 9]);
+  assert.deepEqual([texts.length, emails.length], [11, 11]);
   for (const sms of texts) assert.equal(sms.To, process.env.FORM_NOTIFICATION_TO);
   for (const email of emails) assert.match(email, /^To: owner@example\.test\r?$/m);
   console.log("Phone call requests passed with simulated Retell, storage, owner email and SMS.");

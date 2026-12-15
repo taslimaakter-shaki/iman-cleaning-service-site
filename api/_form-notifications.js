@@ -81,6 +81,7 @@ function addressFromFields(fields) {
 function buildFormSubmissionSms({
   source = "Website form",
   eventLabel = "submitted",
+  voice = false,
   fields = {},
   recordId = "",
   pageUrl = "",
@@ -129,7 +130,7 @@ function buildFormSubmissionSms({
     line("Email", email),
     line("Service", service),
     line(callback ? "ZIP code" : "Address", address),
-    line("Message", message),
+    line(callback && voice ? "Reason for calling" : "Message", message),
     ...summaryLines.map((item) => cleanText(item, 240)).filter(Boolean),
     line("Quote folder", folderLink),
     line("Page", pageUrl)

@@ -8,22 +8,24 @@ const CUSTOM_QUOTE = "Customer requested a custom quote for a cleaning that exce
 // recipient override or alternative phone field must never steer an alert.
 function websiteCallbackFields(fields) {
   const value = (key, limit) => typeof fields[key] === "string" ? cleanText(fields[key], limit) : "";
-  const first = value("First Name", 80).replace(/\s+/g, " ");
-  const last = value("Last Name", 80).replace(/\s+/g, " ");
+  // Older pages and the residential custom quote still post two fields.
+  const first = value("First Name", 80);
+  const last = value("Last Name", 80);
+  const name = (Object.hasOwn(fields, "Full Name") ? value("Full Name", 160)
+    : (first && last && [first, last].join(" "))).replace(/\s+/g, " ");
   const phone = value("Phone Number", 21);
   const zip = value("ZIP Code", 6);
-  if (!first || !last || !/^\d{5}$/.test(zip) || !/^[0-9()+. -]{10,20}$/.test(phone) || !normalizePhoneNumber(phone)) {
+  if (!name || !/^\d{5}$/.test(zip) || !/^[0-9()+. -]{10,20}$/.test(phone) || !normalizePhoneNumber(phone)) {
     return null;
   }
   return {
-    "First Name": first, "Last Name": last, "Phone Number": phone, "ZIP Code": zip,
+    "Full Name": name, "Phone Number": phone, "ZIP Code": zip,
     "Email Address": value("Email Address", 160).replace(/[\r\n]/g, ""),
     "How can we help?": value("How can we help?", 1200)
   };
 }
 
 async function notifyCallbackOwner(fields, { voice = false, summaryLines = [] } = {}) {
-  const name = [fields["First Name"], fields["Last Name"]].filter(Boolean).join(" ");
   const customQuote = Array.isArray(summaryLines) && summaryLines.includes(CUSTOM_QUOTE);
   const summary = voice
     ? "The caller asked the AI receptionist for a callback when a representative is available."
@@ -32,18 +34,18 @@ async function notifyCallbackOwner(fields, { voice = false, summaryLines = [] } 
     subject: "IMAN - New callback request",
     text: [
       "Phone call request", summary,
-      "Name: " + name,
+      "Name: " + fields["Full Name"],
       "Callback number: " + fields["Phone Number"],
       "ZIP code: " + fields["ZIP Code"],
       fields["Email Address"] && "Email: " + fields["Email Address"],
-      fields["How can we help?"] && "Message: " + fields["How can we help?"],
+      fields["How can we help?"] && (voice ? "Reason for calling: " : "Message: ") + fields["How can we help?"],
       voice && "CRM: " + CRM_URL
     ].filter(Boolean).join("\n")
   };
   const [email, sms] = await Promise.allSettled([
     sendOwnerEmail(message),
     trySendFormSubmissionNotification({
-      source: "Phone call request", eventLabel: "submitted", fields,
+      source: "Phone call request", eventLabel: "submitted", fields, voice,
       summaryLines: [summary], pageUrl: voice ? CRM_URL : "https://www.imancleaningservice.com/contact.html"
     })
   ]);

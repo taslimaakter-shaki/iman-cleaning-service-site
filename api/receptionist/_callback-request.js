@@ -8,24 +8,26 @@ function field(value, limit) {
 }
 
 function callbackFields(args, call) {
-  const firstName = field(args.first_name, 80);
-  const lastName = field(args.last_name, 80);
+  // Keep accepting signed requests from calls started on the old agent.
+  const first = field(args.first_name, 80);
+  const name = Object.hasOwn(args, "full_name") ? field(args.full_name, 160)
+    : first && [first, field(args.last_name, 80)].filter(Boolean).join(" ");
   const zip = field(args.zip, 6);
   const number = field(args.phone, 32);
   const phone = normalizePhoneNumber(number);
-  if (!firstName || !/^\d{5}$/.test(zip) ||
+  if (!name || !/^\d{5}$/.test(zip) ||
       !/^\+?[\d(). -]+$/.test(number) || !/^\+1\d{10}$/.test(phone) ||
       [call.to_number, process.env.TWILIO_FROM_NUMBER].some(value => normalizePhoneNumber(value) === phone)) {
     return null;
   }
   return {
-    "First Name": firstName, "Last Name": lastName, "Phone Number": phone,
+    "Full Name": name, "Phone Number": phone,
     "ZIP Code": zip, "How can we help?": field(args.message, 1200)
   };
 }
 
 async function saveCallback(call, fields) {
-  const name = [fields["First Name"], fields["Last Name"]].filter(Boolean).join(" ");
+  const name = fields["Full Name"];
   const phone = fields["Phone Number"];
   const zip = fields["ZIP Code"];
   const message = fields["How can we help?"];
