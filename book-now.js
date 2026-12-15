@@ -53,6 +53,7 @@
   const confirmedZip = document.querySelector("[data-confirmed-zip]");
   const serviceZipNote = document.querySelector("[data-service-zip-note]");
   let zipSuccessTimer = 0;
+  let afterZipConfirmation = null;
 
   let closeQualificationRedirect = () => {};
   let closeQualificationComplete = () => {};
@@ -67,6 +68,7 @@
     bookingWizard.hidden = false;
     document.body.classList.add("booking-wizard-open");
     window.setTimeout(() => {
+      if (bookingWizard.hidden || (quoteContactOverlay && !quoteContactOverlay.hidden)) return;
       wizardDialog?.scrollTo({ top: 0 });
       form.querySelector(".is-mobile-current [data-answer-choice], .is-mobile-current input:not([type='hidden']), [data-step]:not([hidden]) button")?.focus();
     }, 50);
@@ -112,9 +114,10 @@
     }
     persistBookingDraft();
   };
-  const openZipGate = () => {
+  const openZipGate = (onConfirmed = null) => {
     if (crmQuoteMode) return;
     if (!zipGate) return;
+    afterZipConfirmation = onConfirmed;
     window.clearTimeout(zipSuccessTimer);
     zipSuccessTimer = 0;
     zipGate.hidden = false;
@@ -199,7 +202,6 @@
     if (zipSubmit) zipSubmit.disabled = true;
     zipForm.setAttribute("aria-busy", "true");
     if (zipSuccess) zipSuccess.hidden = false;
-    applyServiceZip(zip);
     zipSuccessTimer = window.setTimeout(() => {
       zipSuccessTimer = 0;
       if (zipSuccess) zipSuccess.hidden = true;
@@ -207,6 +209,10 @@
       if (zipSubmit) zipSubmit.disabled = false;
       zipForm.removeAttribute("aria-busy");
       closeZipGate();
+      const resume = afterZipConfirmation;
+      afterZipConfirmation = null;
+      if (resume) return resume(zip);
+      applyServiceZip(zip);
       openWizard();
     }, 1000);
   });
@@ -705,6 +711,8 @@
     });
   };
   const writeBookingDraft = () => {
+    // Clicks on the ZIP and resume prompts must never save an empty questionnaire.
+    if (bookingWizard.hidden || !canUseInstantQuoteZip(checkoutZip.value)) return;
     try {
       window.localStorage.setItem(BOOKING_DRAFT_KEY, JSON.stringify({
         version: BOOKING_DRAFT_VERSION,
@@ -4232,8 +4240,22 @@
     showQuoteContact();
   });
 
+  const requireQuoteZip = (resume) => {
+    if (crmQuoteMode) return true;
+    const zip = checkoutZip.value;
+    if (canUseInstantQuoteZip(zip) && (!state.eligibility || zip === state.eligibility.serviceZip)) return true;
+    hideWizard();
+    openZipGate(confirmed => {
+      applyServiceZip(confirmed);
+      openWizard();
+      resume();
+    });
+    return false;
+  };
+
   quoteContactForm?.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (quoteContactSubmit.disabled) return;
     if (!isOrganizationPath() && !requireRoomConditions()) return;
     quoteContactForm.elements.quotePhone.value = quoteContactForm.elements.quotePhone.value.trim();
     const invalid = Array.from(quoteContactForm.querySelectorAll("[required], [pattern]"))
@@ -4243,6 +4265,7 @@
       invalid.focus();
       return;
     }
+    if (!requireQuoteZip(() => quoteContactForm.requestSubmit())) return;
     form.elements.firstName.value = quoteContactForm.elements.quoteFirstName.value.trim();
     form.elements.lastName.value = quoteContactForm.elements.quoteLastName.value.trim();
     form.elements.email.value = quoteContactForm.elements.quoteEmail.value.trim();
@@ -4332,6 +4355,7 @@
   availabilityButtons.forEach((button) => {
     button.addEventListener("click", async () => {
       if (belowBookingMinimum()) { showBookingMinimum(); return; }
+      if (!requireQuoteZip(() => button.click())) return;
       availabilityButtons.forEach((control) => {
         control.disabled = true;
         control.textContent = "Loading availability…";
@@ -4852,6 +4876,12 @@
 
   const restoreBookingDraft = (draft = readBookingDraft()) => {
     if (!draft) return false;
+    const restoredZip = serviceArea.normalize(draft.fields.zip || draft.state?.eligibility?.serviceZip);
+    if (!canUseInstantQuoteZip(restoredZip)) {
+      // Older drafts could be saved before the customer confirmed a service ZIP.
+      openZipGate(zip => restoreBookingDraft({ ...draft, fields: { ...draft.fields, zip } }));
+      return true;
+    }
 
     suspendDraftSaving = true;
     try {
@@ -4884,6 +4914,7 @@
       ].forEach((key) => {
         if (Object.prototype.hasOwnProperty.call(savedState, key)) state[key] = savedState[key];
       });
+      applyServiceZip(restoredZip);
       const savedView = draft.view || {};
       mobileQuestionIndex = Math.max(0, Number(savedView.mobileQuestionIndex) || 0);
       organizationMode = Boolean(savedView.organizationMode);
@@ -4927,8 +4958,6 @@
       // Reopen the wizard before rebuilding its restored view. If an older draft
       // needs normalization, the customer must never be left on a blank page.
       openWizard();
-      const restoredZip = serviceArea.normalize(value("zip"));
-      if (canUseInstantQuoteZip(restoredZip)) applyServiceZip(restoredZip);
       syncServiceChoice();
       syncPropertyTypeChoice();
       if (unitCountMode) enterUnitCountChoice();
