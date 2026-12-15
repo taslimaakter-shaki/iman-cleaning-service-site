@@ -42,7 +42,7 @@ async function verifyUploads(drive, session, uploads) {
   if (ids.some(id => !/^[\w-]+$/.test(id)) || new Set(ids).size !== ids.length) {
     throw Object.assign(new Error("Please upload each evidence file once before submitting."), { statusCode: 400 });
   }
-  return Promise.all(uploads.map(async (upload, index) => {
+  async function verifyUpload(upload, index) {
     const response = await drive.files.get({ fileId: ids[index], fields: "id,name,mimeType,size,parents,appProperties,trashed" });
     const file = response.data;
     if (file.trashed || !file.parents?.includes(session.folderId) || file.appProperties?.iman_record_type !== "service_concern_evidence" || file.appProperties?.case_number !== session.caseNumber) {
@@ -50,7 +50,15 @@ async function verifyUploads(drive, session, uploads) {
     }
     const validated = validateFile(file);
     return { id: ids[index], name: clean(file.name, 250), originalName: clean(upload.originalName || file.name, 250), ...validated, webViewLink: `https://drive.google.com/file/d/${ids[index]}/view` };
-  }));
+  }
+  // Avoid sending up to 100 simultaneous metadata requests to Drive.
+  const batchSize = 10;
+  const verified = [];
+  for (let start = 0; start < uploads.length; start += batchSize) {
+    const batch = uploads.slice(start, start + batchSize);
+    verified.push(...await Promise.all(batch.map((upload, offset) => verifyUpload(upload, start + offset))));
+  }
+  return verified;
 }
 
 module.exports = async function handler(request, response) {
@@ -61,7 +69,6 @@ module.exports = async function handler(request, response) {
     let fields = body.fields && typeof body.fields === "object" && !Array.isArray(body.fields) ? { ...body.fields } : {};
     if (body.uploads !== undefined && !Array.isArray(body.uploads)) return json(response, 400, { error: "Invalid evidence files." });
     let uploads = body.uploads || [];
-    if (uploads.length > concernPolicy.MAX_FILES) return json(response, 400, { error: "Please upload no more than 10 files." });
     const name = required(fields, "Full name", "Full name");
     const email = required(fields, "Email address", "Email address");
     const phone = required(fields, "Phone number", "Phone number");
@@ -91,7 +98,7 @@ module.exports = async function handler(request, response) {
     const evidence = concernPolicy.evidenceState(fields, uploads);
     fields["Evidence review status"] = evidence.photosRequired && evidence.photoCount < 2
       ? "Evidence exception — customer explanation provided"
-      : uploads.length ? "Supporting evidence provided" : "No supporting evidence submitted";
+      : "Supporting evidence provided";
     const createdAt = new Date().toISOString();
     const record = {
       caseNumber: session.caseNumber,

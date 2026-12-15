@@ -26,7 +26,7 @@ const {
   validateFile
 } = require("../api/service-concern/_shared");
 
-assert.equal(MAX_FILES, 10);
+assert.equal(MAX_FILES, 100);
 assert.deepEqual(Array.from(concernForm.matchAll(/class="section-number">(\d+)<\/span>/g), m => m[1]), ["1", "2", "3", "4"]);
 assert.doesNotMatch(concernForm, /Confirmation and submission|Let us know when to follow up|Best contact (date|time)|Additional contact instructions/i);
 assert.doesNotMatch(concernForm, /Tell us what happened|Concern type|Affected areas|When did you first notice|Was the concern discussed onsite/i);
@@ -38,10 +38,12 @@ assert.match(concernForm, /Submit Concern for Review/);
 assert.doesNotMatch(concernForm, /We generally acknowledge submissions within one business day/);
 assert.ok(concernForm.indexOf("Please describe what happened") < concernForm.indexOf("Preferred resolution"));
 assert.ok(concernForm.indexOf("Preferred resolution") < concernForm.indexOf("Photos and supporting evidence"), "Put photo uploads after the preferred resolution");
+assert.match(concernForm, /<label class="required" for="evidence">Upload at least one photo, video, or PDF<\/label>/);
+assert.match(concernForm, /<input id="evidence"[^>]*type="file"[^>]*\brequired\b[^>]*>/);
 assert.match(concernForm, /call <a href="tel:911">911<\/a> before submitting this form/);
 assert.doesNotMatch(concernForm, /You may upload up to 10 files/);
 assert.doesNotMatch(concernForm, /Photos, videos, or PDF receipts and documents/);
-assert.doesNotMatch(concernForm, /up to 100 files/);
+assert.ok(concernForm.includes('of ${policy.MAX_FILES} files selected'));
 assert.equal(makeCaseNumber(new Date("2026-09-02T16:00:00Z"), () => 1047), "ICS-SC-20260902-1047");
 assert.equal(safeFileName("../../Kitchen photo (1).JPG", 3), "03-..-..-Kitchen photo (1).JPG");
 assert.deepEqual(validateFile({ mimeType: "image/jpeg", size: 1024 }), { mimeType: "image/jpeg", size: 1024 });

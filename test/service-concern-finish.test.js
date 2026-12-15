@@ -51,7 +51,13 @@ const legacyFields = Object.fromEntries([
   "Accuracy confirmation", "Resolution disclaimer", "Contact authorization", "Booking-change acknowledgement"
 ].map(key => [key, "Confirmed"]));
 
-async function request(confirmations, extraFields = {}, uploads = []) {
+const pdf = { id: "receipt", mimeType: "application/pdf", size: 100 };
+evidenceFiles[pdf.id] = {
+  ...pdf, name: "receipt.pdf", parents: ["test-evidence"],
+  appProperties: { iman_record_type: "service_concern_evidence", case_number: "ICS-SC-TEST-1000" }
+};
+
+async function request(confirmations, extraFields = {}, uploads = [pdf]) {
   const caseNumber = "ICS-SC-TEST-1000";
   const uploadToken = shared.signCase({ caseNumber, folderId: "test-evidence", expiresAt: Date.now() + 60000 });
   const req = Readable.from([JSON.stringify({ uploadToken, caseNumber, fields: { ...baseFields, ...confirmations, ...extraFields }, uploads })]);
@@ -77,6 +83,9 @@ async function request(confirmations, extraFields = {}, uploads = []) {
   assert.equal(records.length, 0, "Missing confirmation must not create a case");
   assert.equal(emails + texts, 0, "Missing confirmation must not send notifications");
 
+  const missingEvidence = await request(legacyFields, {}, []);
+  assert.equal(missingEvidence.statusCode, 400);
+  assert.match(missingEvidence.body.error, /at least one/, "An explanation cannot replace all evidence");
   const combined = await request({ "Customer confirmation": "Confirmed" });
   assert.equal(combined.statusCode, 200);
   assert.equal(records[0].fields["Customer confirmation"], "Confirmed");
@@ -91,13 +100,13 @@ async function request(confirmations, extraFields = {}, uploads = []) {
   for (const key of Object.keys(legacyFields)) assert.equal(records[1].fields[key], "Confirmed");
   const confirmation = { "Customer confirmation": "Confirmed" };
   const photoFields = { "Evidence unavailable explanation": "", "Evidence timing": "Immediately after the cleaning", "Photos taken before cleaning": "No" };
-  const photos = ["photo-a", "photo-b"].map(id => {
+  function registerPhoto(id) {
     evidenceFiles[id] = { id, name: `${id}.jpg`, mimeType: "image/jpeg", size: 100, parents: ["test-evidence"], appProperties: { iman_record_type: "service_concern_evidence", case_number: "ICS-SC-TEST-1000" } };
     return { id, mimeType: "image/jpeg", size: 100 };
-  });
+  }
+  const photos = ["photo-a", "photo-b"].map(registerPhoto);
   assert.equal((await request(confirmation, photoFields, [])).statusCode, 400);
   assert.equal((await request(confirmation, photoFields, [photos[0]])).statusCode, 400);
-  assert.equal((await request(confirmation, photoFields, Array(11).fill(photos[0]))).statusCode, 400);
   assert.equal((await request(confirmation, photoFields, [photos[0], photos[0]])).statusCode, 400);
   evidenceFiles["photo-b"].parents = ["another-case"];
   assert.equal((await request(confirmation, photoFields, photos)).statusCode, 400);
@@ -121,16 +130,35 @@ async function request(confirmations, extraFields = {}, uploads = []) {
     "Evidence unavailable explanation": undefined
   };
   assert.equal((await request(confirmation, { ...simplified, "Detailed explanation": "" })).statusCode, 400);
+  const empty = await request(confirmation, simplified, []);
+  assert.equal(empty.statusCode, 400);
+  assert.match(empty.body.error, /at least one photo, video, or PDF/);
+  assert.equal(records.length, 3, "No record should be saved without evidence");
+  assert.equal(emails, 6);
+  assert.equal(texts, 6);
   assert.equal((await request(confirmation, { ...simplified, "Requested resolution": "" })).statusCode, 200);
   assert.equal(records[3].fields["Detailed explanation"], baseFields["Detailed explanation"]);
   for (const key of Object.keys(simplified)) assert.ok(!Object.hasOwn(records[3].fields, key));
-  assert.deepEqual(ownerSummaries[3], ["Evidence files: 0"]);
+  assert.equal(records[3].uploads[0].mimeType, "application/pdf");
+  assert.deepEqual(ownerSummaries[3], ["Evidence files: 1"]);
   assert.equal((await request(confirmation, simplified, [photos[0]])).statusCode, 400);
   const requestText = "Please call me to discuss the missed spots.\nI'd like to arrange a return visit.";
   assert.equal((await request(confirmation, { ...photoFields, ...simplified, "Requested resolution": requestText }, [photos[0]])).statusCode, 200);
   assert.equal(records[4].fields["Requested resolution"], requestText);
   assert.equal(records[4].uploads.length, 1);
   assert.deepEqual(ownerSummaries[4], ["Evidence files: 1"]);
+  const batch = Array.from({ length: 101 }, (_, index) => registerPhoto(`photo-${index + 1}`));
+  const simplifiedPhotos = { ...photoFields, ...simplified };
+  const tooMany = await request(confirmation, simplifiedPhotos, batch);
+  assert.equal(tooMany.statusCode, 400);
+  assert.match(tooMany.body.error, /no more than 100 files/);
+  assert.equal(records.length, 5);
+  assert.equal(emails, 10);
+  assert.equal(texts, 10);
+  const fullBatch = batch.slice(0, 100);
+  assert.equal((await request(confirmation, simplifiedPhotos, fullBatch)).statusCode, 200);
+  assert.deepEqual(records[5].uploads.map(file => file.id), fullBatch.map(file => file.id));
+  assert.deepEqual(ownerSummaries[5], ["Evidence files: 100"]);
   console.log("Service concern finish tests passed: required combined confirmation, legacy compatibility, saved records and mocked notifications.");
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => {
   if (originalSecret === undefined) delete process.env.SERVICE_CONCERN_SECRET;

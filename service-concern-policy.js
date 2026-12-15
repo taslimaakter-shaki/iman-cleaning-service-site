@@ -2,7 +2,7 @@
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.ServiceConcernPolicy = factory();
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
-  const MAX_FILES = 10;
+  const MAX_FILES = 100;
   const MAX_FILE_BYTES = 20 * 1024 * 1024;
   const PHOTO_TYPES = ["image/jpeg", "image/png", "image/heic", "image/heif", "image/webp"];
   const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
@@ -29,6 +29,7 @@
     };
   }
   function validateFiles(files) {
+    if (!files.length) return "Please upload at least one photo, video, or PDF.";
     if (files.length > MAX_FILES) return `Please upload no more than ${MAX_FILES} files.`;
     for (const file of files) {
       if (!file || typeof file !== "object" || Array.isArray(file)) return "Please upload valid evidence files.";

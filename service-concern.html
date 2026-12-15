@@ -135,9 +135,9 @@
         <section class="form-section">
           <div class="section-head"><span class="section-number">4</span><div><h2>Photos and supporting evidence</h2></div></div>
           <div class="upload">
-            <label for="evidence">Upload photos, videos, or documents</label>
-            <input id="evidence" name="Evidence" type="file" accept=".jpg,.jpeg,.png,.heic,.heif,.webp,.mp4,.mov,.webm,.pdf,image/jpeg,image/png,image/heic,image/heif,image/webp,video/mp4,video/quicktime,video/webm,application/pdf" multiple>
-            <span class="file-count" data-file-count>No files selected</span>
+            <label class="required" for="evidence">Upload at least one photo, video, or PDF</label>
+            <input id="evidence" name="Evidence" type="file" accept=".jpg,.jpeg,.png,.heic,.heif,.webp,.mp4,.mov,.webm,.pdf,image/jpeg,image/png,image/heic,image/heif,image/webp,video/mp4,video/quicktime,video/webm,application/pdf" multiple required aria-describedby="evidence-count">
+            <span class="file-count" id="evidence-count" data-file-count role="status"></span>
           </div>
           <fieldset class="field-block hidden" data-photo-timing disabled>
             <legend class="required">When were these photos or videos taken? Select all that apply.</legend>
@@ -161,7 +161,7 @@
       <section class="success" data-success aria-live="polite"><span class="success-mark">✓</span><h2>Your concern has been submitted.</h2><p>Thank you for providing the details. Our team will review your submission and contact you using your preferred contact method. Please save your case number for future reference.</p><strong class="case-number" data-case-number></strong><p data-confirmation-status></p><p>This confirmation does not approve a refund, complimentary service, reimbursement, or another specific resolution.</p><p><a href="./index.html">Return to the website</a></p></section>
     </div>
   </main>
-  <script src="./service-concern-policy.js?v=20261214-simplified"></script>
+  <script src="./service-concern-policy.js?v=20261214-evidence-100"></script>
   <script>
     (() => {
       const form = document.querySelector("[data-form]");
@@ -205,7 +205,11 @@
         else delete timing.dataset.requiredGroup;
         document.querySelector("[data-photos-before]").classList.toggle("hidden", !state.photoCount);
         document.querySelector("#photos-before").disabled = !state.photoCount;
-        filesInput.setCustomValidity(policy.validateFiles(files));
+        const error = policy.validateFiles(files);
+        filesInput.setCustomValidity(error);
+        fileCount.textContent = files.length && error
+          ? error
+          : `${files.length} of ${policy.MAX_FILES} files selected · ${policy.MAX_FILE_BYTES / (1024 * 1024)} MB max per file`;
       }
       function validateGroups() {
         for (const group of document.querySelectorAll("[data-required-group]")) {
@@ -226,11 +230,6 @@
         return { id: data.id || "", name: data.name || prepared.name, originalName: file.name, mimeType, size: file.size, webViewLink: data.webViewLink || (data.id ? `https://drive.google.com/file/d/${encodeURIComponent(data.id)}/view` : "") };
       }
 
-      filesInput.addEventListener("change", () => {
-        const count = filesInput.files.length;
-        fileCount.textContent = count ? `${count} file${count === 1 ? "" : "s"} selected` : "No files selected";
-        updateConditionalFields();
-      });
       explanation.addEventListener("input", () => { document.querySelector("[data-char-count]").textContent = explanation.value.length; });
       form.addEventListener("change", updateConditionalFields);
       updateConditionalFields();
