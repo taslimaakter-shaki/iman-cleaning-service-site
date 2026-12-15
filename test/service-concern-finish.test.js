@@ -9,7 +9,7 @@ const originalOwnerNotification = formNotifications.trySendFormSubmissionNotific
 const originalSecret = process.env.SERVICE_CONCERN_SECRET;
 const records = [];
 const ownerSummaries = [];
-let emails = 0;
+const emails = [];
 let texts = 0;
 const evidenceFiles = {};
 
@@ -21,8 +21,8 @@ shared.getGoogleClients = () => ({
     records.push(JSON.parse(params.media.body));
     return { data: { id: "test-record" } };
   } } },
-  gmail: { users: { messages: { async send() {
-    emails++;
+  gmail: { users: { messages: { async send({ requestBody }) {
+    emails.push(Buffer.from(requestBody.raw, "base64url").toString("utf8"));
     return { data: { id: "test-email" } };
   } } } }
 });
@@ -82,7 +82,7 @@ async function request(confirmations, extraFields = {}, uploads = [pdf]) {
   }
   assert.equal((await request({ ...legacyFields, "Customer confirmation": "" })).statusCode, 400);
   assert.equal(records.length, 0, "Missing confirmation must not create a case");
-  assert.equal(emails + texts, 0, "Missing confirmation must not send notifications");
+  assert.equal(emails.length + texts, 0, "Missing confirmation must not send notifications");
 
   const missingEvidence = await request(legacyFields, {}, []);
   assert.equal(missingEvidence.statusCode, 400);
@@ -93,7 +93,20 @@ async function request(confirmations, extraFields = {}, uploads = [pdf]) {
   assert.equal(records[0].confirmationMethod, "single_checkbox");
   assert.match(records[0].fields["Evidence review status"], /Evidence exception/);
   for (const key of Object.keys(legacyFields)) assert.equal(records[0].fields[key], undefined);
-  assert.equal(emails, 2);
+  assert.equal(emails.length, 2);
+  const customerEmail = emails.find(message => message.includes(`\r\nTo: ${baseFields["Email address"]}\r\n`));
+  assert.ok(customerEmail, "Send the confirmation to the customer");
+  const parts = customerEmail.split(/Content-Type: text\/(?:plain|html); charset="UTF-8"\r\n\r\n/).slice(1);
+  assert.equal(parts.length, 2);
+  for (const body of parts) {
+    assert.ok(body.includes(records[0].caseNumber));
+    assert.match(body, /contact you within 24–48 hours using your preferred contact method/);
+    assert.match(body, /IMAN Cleaning Service LLC/);
+    assert.match(body, /929-232-1930/);
+    assert.ok(body.includes("www.imancleaningservice.com"));
+  }
+  assert.ok(parts[1].includes('href="tel:+19292321930"'));
+  assert.ok(parts[1].includes('href="https://www.imancleaningservice.com"'));
   assert.equal(texts, 2);
 
   assert.equal((await request(legacyFields)).statusCode, 200, "Already-open legacy forms must still submit");
@@ -115,7 +128,7 @@ async function request(confirmations, extraFields = {}, uploads = [pdf]) {
   evidenceFiles["photo-b"].mimeType = "application/pdf";
   assert.equal((await request(confirmation, photoFields, photos)).statusCode, 400, "Client cannot claim a PDF is a photo");
   assert.equal(records.length, 2, "Invalid evidence must not create a case or send notifications");
-  assert.equal(emails, 4);
+  assert.equal(emails.length, 4);
   assert.equal(texts, 4);
   evidenceFiles["photo-b"].mimeType = "image/jpeg";
   assert.equal((await request(confirmation, photoFields, photos)).statusCode, 200);
@@ -141,7 +154,7 @@ async function request(confirmations, extraFields = {}, uploads = [pdf]) {
   assert.equal(empty.statusCode, 400);
   assert.match(empty.body.error, /at least one photo, video, or PDF/);
   assert.equal(records.length, 3, "No record should be saved without evidence");
-  assert.equal(emails, 6);
+  assert.equal(emails.length, 6);
   assert.equal(texts, 6);
   assert.equal((await request(confirmation, simplified)).statusCode, 200);
   assert.equal(records[3].fields["Requested resolution"], baseFields["Requested resolution"]);
@@ -161,7 +174,7 @@ async function request(confirmations, extraFields = {}, uploads = [pdf]) {
   assert.equal(tooMany.statusCode, 400);
   assert.match(tooMany.body.error, /no more than 100 files/);
   assert.equal(records.length, 5);
-  assert.equal(emails, 10);
+  assert.equal(emails.length, 10);
   assert.equal(texts, 10);
   const fullBatch = batch.slice(0, 100);
   assert.equal((await request(confirmation, simplifiedPhotos, fullBatch)).statusCode, 200);
