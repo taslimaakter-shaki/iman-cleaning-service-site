@@ -7,7 +7,9 @@
 }
 
 body.our-work-page { margin: 0; background: var(--work-cream); color: var(--work-ink); }
-.our-work-main { min-height: 70vh; padding-top: 78px; }
+.our-work-page .service-skip-link { position: fixed; top: 8px; left: 8px; z-index: 201; padding: 10px 16px; background: #fff; color: var(--work-ink); transform: translateY(-150%); }
+.our-work-page .service-skip-link:focus { transform: none; }
+.our-work-main { min-height: 70vh; padding-top: 60px; }
 .our-work-hero {
   padding: 60px 24px 58px;
   background: linear-gradient(rgba(2,45,53,.82), rgba(2,45,53,.82)), url("./assets/home-hero-video-poster.jpg") center / cover no-repeat;
@@ -15,11 +17,15 @@ body.our-work-page { margin: 0; background: var(--work-cream); color: var(--work
   text-align: center;
 }
 .our-work-hero__inner { width: min(720px, 100%); margin: 0 auto; }
-.our-work-hero h1 { max-width: 680px; margin: 0 auto; color: #fff; font-size: clamp(2rem, 4vw, 3.25rem); line-height: 1.08; letter-spacing: -.035em; }
-.our-work-hero__lead { max-width: 620px; margin: 16px auto 0; color: rgba(255,255,255,.88); font-size: clamp(.98rem, 1.5vw, 1.12rem); line-height: 1.55; }
-.our-work-hero__cta { display: inline-flex; min-height: 48px; align-items: center; justify-content: center; margin-top: 22px; padding: 0 24px; border-radius: 999px; background: var(--work-green); color: #073741; box-shadow: 0 10px 24px rgba(134,191,73,.22); font-weight: 800; text-decoration: none; transition: background-color .18s ease, box-shadow .18s ease, transform .18s ease; }
+.our-work-hero h1 { margin: 0 auto; color: #fff; font-size: clamp(2rem, 4vw, 3.25rem); line-height: 1.08; letter-spacing: -.035em; text-wrap: balance; }
+.our-work-hero__lead { max-width: 640px; margin: 16px auto 0; color: rgba(255,255,255,.92); font-size: clamp(1rem, 1.5vw, 1.12rem); line-height: 1.55; text-wrap: pretty; }
+.our-work-hero__follow { margin: 24px 0 14px; color: #fff; font-size: 1rem; line-height: 1.45; text-wrap: balance; }
+.our-work-hero__follow strong { color: inherit; }
+.our-work-hero .social-ico { box-shadow: 0 0 0 1px rgba(255,255,255,.25), 0 4px 12px rgba(0,0,0,.18); }
+.our-work-hero .social-ico[title="TikTok"] svg { filter: drop-shadow(-1px -1px #25f4ee) drop-shadow(1px 1px #fe2c55); }
+.our-work-hero__cta { display: inline-flex; min-height: 50px; align-items: center; justify-content: center; gap: 10px; margin-top: 26px; padding: 0 26px; border-radius: 999px; background: var(--work-green); color: #073741; box-shadow: 0 10px 24px rgba(134,191,73,.22); font-weight: 800; text-decoration: none; transition: background-color .18s ease, box-shadow .18s ease, transform .18s ease; }
 .our-work-hero__cta:hover { background: #a4d46c; box-shadow: 0 15px 32px rgba(134,191,73,.3); transform: translateY(-1px); }
-.our-work-hero__cta:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.our-work-hero a:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
 .our-work-section-label { margin: 0 0 10px; color: #5b9137; font-size: .76rem; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
 .our-work-faq h2 { margin: 0; font-size: clamp(1.8rem, 3.5vw, 2.7rem); line-height: 1.08; letter-spacing: -.035em; }
 .our-work-faq a { color: #087487; font-weight: 700; text-underline-offset: 3px; }
@@ -101,5 +107,6 @@ body.our-work-page { margin: 0; background: var(--work-cream); color: var(--work
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .our-work-hero__cta, .work-empty a { transition: none; }
+  .our-work-hero__cta, .our-work-hero .social-ico, .work-empty a { transition: none; }
+  .our-work-hero a:hover { transform: none; }
 }
