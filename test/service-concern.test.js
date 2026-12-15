@@ -28,7 +28,8 @@ const {
 } = require("../api/service-concern/_shared");
 
 assert.equal(MAX_FILES, 100);
-assert.deepEqual(Array.from(concernForm.matchAll(/class="section-number">(\d+)<\/span>/g), m => m[1]), ["1", "2", "3", "4"]);
+assert.ok(concernForm.includes('<div class="section-head"><h2>Your information</h2></div>'));
+assert.deepEqual(Array.from(concernForm.matchAll(/class="section-number">(\d+)<\/span>/g), m => m[1]), ["1", "2", "3"]);
 assert.doesNotMatch(concernForm, /Confirmation and submission|Let us know when to follow up|Best contact (date|time)|Additional contact instructions/i);
 assert.doesNotMatch(concernForm, /Tell us what happened|Concern type|Affected areas|When did you first notice|Was the concern discussed onsite/i);
 assert.doesNotMatch(concernForm, /Type of concern|Areas affected|When concern first noticed|Reported before team left|Team response details/);
@@ -42,7 +43,7 @@ assert.ok(concernForm.indexOf("Please describe what happened") < concernForm.ind
 assert.ok(concernForm.indexOf("Preferred resolution") < concernForm.indexOf("Photos and supporting evidence"), "Put photo uploads after the preferred resolution");
 assert.match(concernForm, /<label class="required" for="evidence">Upload at least one photo, video, or PDF<\/label>/);
 assert.match(concernForm, /<input id="evidence"[^>]*type="file"[^>]*\brequired\b[^>]*>/);
-assert.match(concernForm, /call <a href="tel:911">911<\/a> before submitting this form/);
+assert.doesNotMatch(concernForm, /immediate danger|urgent medical assistance|tel:911/);
 assert.doesNotMatch(concernForm, /You may upload up to 10 files/);
 assert.doesNotMatch(concernForm, /Photos, videos, or PDF receipts and documents/);
 assert.ok(concernForm.includes('of ${policy.MAX_FILES} files selected'));

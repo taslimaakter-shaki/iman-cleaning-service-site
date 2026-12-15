@@ -35,8 +35,8 @@
     .form-status.show{display:block}.form-status.error{background:#fff0f0;color:var(--danger)}
     .form-section{padding:28px 32px;border-top:1px solid var(--line)}
     .form-section:first-of-type{border-top:0}
-    .section-head{display:grid;grid-template-columns:30px 1fr;gap:12px;margin-bottom:20px;align-items:start}
-    .section-number{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#e8f4ef;color:var(--teal);font-size:.8125rem;font-weight:600}
+    .section-head{display:flex;gap:12px;margin-bottom:20px;align-items:start}
+    .section-number{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:8px;background:#e8f4ef;color:var(--teal);font-size:.8125rem;font-weight:600}
     .section-head h2{margin:0 0 4px;font-size:1.125rem;line-height:1.4;letter-spacing:-.01em}
     .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 20px}
     .wide{grid-column:1/-1}
@@ -91,13 +91,12 @@
         <h2 id="reporting-deadline-title">When to report a concern and what happens next</h2>
         <p>Service-quality concerns should be reported within <strong>24 hours after the cleaning is completed</strong>. Concerns involving damage, missing items, billing, health, or safety should be reported as soon as they are discovered. Reports submitted after the applicable reporting period will be reviewed based on the available information and our service policies.</p>
         <p>Our team will contact you within <strong>24–48 hours</strong> after you submit this form.</p>
-        <p>If anyone is in immediate danger or requires urgent medical assistance, call <a href="tel:911">911</a> before submitting this form.</p>
       </aside>
       <div class="form-status" role="status" aria-live="polite" data-status></div>
       <form data-form novalidate>
         <input type="text" name="website" tabindex="-1" autocomplete="off" hidden>
         <section class="form-section">
-          <div class="section-head"><span class="section-number">1</span><div><h2>Your information</h2></div></div>
+          <div class="section-head"><h2>Your information</h2></div>
           <div class="grid">
             <div><label class="required" for="full-name">Full name</label><input id="full-name" name="Full name" autocomplete="name" required></div>
             <div><label class="required" for="email">Email address</label><input id="email" name="Email address" type="email" autocomplete="email" required></div>
@@ -107,7 +106,7 @@
         </section>
 
         <section class="form-section">
-          <div class="section-head"><span class="section-number">2</span><div><h2>Service details</h2></div></div>
+          <div class="section-head"><span class="section-number">1</span><div><h2>Service details</h2></div></div>
           <div class="grid">
             <div><label for="booking-number">Booking or confirmation number</label><input id="booking-number" name="Booking or confirmation number" autocomplete="off"></div>
             <div><label class="required" for="service-date">Date of cleaning service</label><input id="service-date" name="Date of cleaning service" type="date" required></div>
@@ -122,14 +121,14 @@
         </section>
 
         <section class="form-section">
-          <div class="section-head"><span class="section-number">3</span><div><h2>Preferred resolution</h2></div></div>
+          <div class="section-head"><span class="section-number">2</span><div><h2>Preferred resolution</h2></div></div>
           <label for="resolution">How would you like us to address your concern?</label>
           <textarea id="resolution" name="Requested resolution" rows="4" maxlength="10000"></textarea>
           <p class="notice">Your preferred resolution helps us understand what outcome you are seeking, but it does not guarantee approval. We will review the service record, submitted evidence, communications, applicable policies, and other relevant information before determining the appropriate response.</p>
         </section>
 
         <section class="form-section">
-          <div class="section-head"><span class="section-number">4</span><div><h2>Photos and supporting evidence</h2></div></div>
+          <div class="section-head"><span class="section-number">3</span><div><h2>Photos and supporting evidence</h2></div></div>
           <div class="upload">
             <label class="required" for="evidence">Upload at least one photo, video, or PDF</label>
             <input id="evidence" name="Evidence" type="file" accept=".jpg,.jpeg,.png,.heic,.heif,.webp,.mp4,.mov,.webm,.pdf,image/jpeg,image/png,image/heic,image/heif,image/webp,video/mp4,video/quicktime,video/webm,application/pdf" multiple required aria-describedby="evidence-count">
