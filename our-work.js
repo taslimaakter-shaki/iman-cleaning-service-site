@@ -20,9 +20,6 @@
       if (item.featured) figureClasses.push("work-post__media-item--featured");
       if (item.fit === "contain") figureClasses.push("work-post__media-item--contain");
       var figureAttributes = figureClasses.length ? ' class="' + figureClasses.join(" ") + '"' : "";
-      if (item.type === "video") {
-        return '<figure' + figureAttributes + '><video controls muted playsinline preload="metadata"' + (item.poster ? ' poster="' + escapeHtml(item.poster) + '"' : "") + ' aria-label="' + escapeHtml(item.caption || postTitle) + '"><source src="' + escapeHtml(item.src) + '" type="video/mp4">Your browser does not support this video.</video>' + (item.caption ? '<figcaption>' + escapeHtml(item.caption) + '</figcaption>' : "") + '</figure>';
-      }
       var dimensions = item.width && item.height ? ' width="' + Number(item.width) + '" height="' + Number(item.height) + '"' : "";
       return '<figure' + figureAttributes + '><img src="' + escapeHtml(item.src) + '" alt="' + escapeHtml(item.alt || postTitle) + '"' + dimensions + ' loading="lazy" decoding="async">' + (item.caption ? '<figcaption>' + escapeHtml(item.caption) + '</figcaption>' : "") + '</figure>';
     }).join("") + '</div>';
@@ -57,7 +54,7 @@
   }
 
   if (!posts.length) {
-    root.innerHTML = '<section class="work-empty" aria-labelledby="work-empty-title"><span class="work-empty__icon" aria-hidden="true">✦</span><h2 id="work-empty-title">Our latest projects are coming soon</h2><p>Check back for real photos, videos, and descriptions from recent cleaning projects in Brooklyn, Queens, and Manhattan.</p><a href="./book-now.html">Get My Instant Quote <span aria-hidden="true">→</span></a></section>';
+    root.innerHTML = '<section class="work-empty" aria-labelledby="work-empty-title"><span class="work-empty__icon" aria-hidden="true">✦</span><h2 id="work-empty-title">Our latest projects are coming soon</h2><p>Check back for real photos and descriptions from recent cleaning projects in Brooklyn, Queens, and Manhattan.</p><a href="./book-now.html">Get My Instant Quote <span aria-hidden="true">→</span></a></section>';
     return;
   }
 

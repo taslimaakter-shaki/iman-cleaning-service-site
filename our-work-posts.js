@@ -1,6 +1,6 @@
 /*
  * Add real cleaning-project posts to this array, newest first.
- * Media supports images and locally hosted videos. Never publish a customer's
+ * Use photos only. Never publish a customer's
  * address, face, or identifying details without their permission.
  *
  * Example:
@@ -12,44 +12,11 @@
  *   title: "A refreshed kitchen and living area",
  *   description: "Project description goes here.",
  *   media: [
- *     { type: "image", src: "./assets/our-work/project-photo.jpg", alt: "Clean kitchen after service" },
- *     { type: "video", src: "./assets/our-work/project-video.mp4", poster: "./assets/our-work/project-poster.jpg", caption: "Project walkthrough" }
+ *     { type: "image", src: "./assets/our-work/project-photo.jpg", alt: "Clean kitchen after service" }
  *   ]
  * }
  */
 window.IMAN_WORK_POSTS = [
-  {
-    id: "queens-extreme-apartment-cleaning",
-    location: "Queens, New York City",
-    service: "Deep Cleaning",
-    title: "Intensive cleaning for a Queens apartment",
-    description: "This Queens apartment required more intensive attention than routine cleaning. The client hired Iman Cleaning Service for deep cleaning, and our team worked through the accessible kitchen and apartment areas, addressing visible dirt and buildup to help make the space cleaner and more manageable.",
-    media: [
-      {
-        type: "video",
-        src: "./assets/our-work/queens-extreme-apartment-cleaning.mp4?v=20261003",
-        poster: "./assets/our-work/queens-extreme-apartment-cleaning-poster.jpg?v=20261003",
-        caption: "Extreme apartment cleaning in Queens, New York City",
-        featured: true
-      }
-    ]
-  },
-  {
-    id: "tiktok-small-apartment-standard-cleaning",
-    location: "New York City",
-    service: "Standard Apartment Cleaning",
-    title: "A small apartment refreshed after finding us on TikTok",
-    description: "This client discovered Iman Cleaning Service on TikTok and scheduled standard cleaning for her small apartment. Our team refreshed the bedroom and other accessible living areas and surfaces, helping make the apartment feel cleaner, more comfortable, and easier to enjoy.",
-    media: [
-      {
-        type: "video",
-        src: "./assets/our-work/tiktok-small-apartment-standard-cleaning.mp4?v=20261003",
-        poster: "./assets/our-work/tiktok-small-apartment-standard-cleaning-poster.jpg?v=20261003",
-        caption: "Standard cleaning for a small New York City apartment",
-        featured: true
-      }
-    ]
-  },
   {
     id: "pre-sale-home-move-out-cleaning",
     location: "New York City",
@@ -91,22 +58,6 @@ window.IMAN_WORK_POSTS = [
       { type: "image", src: "./assets/our-work/bayside-boston-relocation-move-in-bathroom.jpg?v=20261003", width: 1350, height: 1800, alt: "Clean bathroom with bathtub and patterned tile after move-in cleaning in Bayside", caption: "Final result: bathroom" },
       { type: "image", src: "./assets/our-work/bayside-boston-relocation-move-in-kitchen.jpg?v=20261003", width: 1350, height: 1800, alt: "Clean kitchen and tiled floor after move-in cleaning in Bayside, Queens", caption: "Final result: kitchen" },
       { type: "image", src: "./assets/our-work/bayside-boston-relocation-move-in-family-room.jpg?v=20261003", width: 1350, height: 1800, alt: "Clean family room with polished hardwood floor after Queens move-in cleaning", caption: "Final result: family room" }
-    ]
-  },
-  {
-    id: "corona-queens-bathroom-deep-cleaning",
-    location: "Corona, Queens, New York City",
-    service: "Bathroom Deep Cleaning",
-    title: "Detailed bathroom deep cleaning in Corona, Queens",
-    description: "This client hired Iman Cleaning Service for bathroom deep cleaning in Corona, Queens. Our team focused on the toilet, shower, tile, floor, fixtures, and other accessible bathroom surfaces, carefully removing visible dirt and buildup to leave the room cleaner and refreshed.",
-    media: [
-      {
-        type: "video",
-        src: "./assets/our-work/corona-queens-bathroom-deep-cleaning.mp4?v=20261003",
-        poster: "./assets/our-work/corona-queens-bathroom-deep-cleaning-poster.jpg?v=20261003",
-        caption: "Bathroom deep cleaning in Corona, Queens",
-        featured: true
-      }
     ]
   },
   {
@@ -316,13 +267,6 @@ window.IMAN_WORK_POSTS = [
         height: 1800,
         alt: "Clean refrigerator exterior after move-in kitchen cleaning in New York City",
         caption: "Final result: refrigerator and kitchen surfaces"
-      },
-      {
-        type: "video",
-        src: "./assets/our-work/move-in-relief-cleaning-video.mp4?v=20261003",
-        poster: "./assets/our-work/move-in-relief-cleaning-poster.png?v=20261003",
-        caption: "Final result: move-in-ready bedroom",
-        featured: true
       }
     ]
   },
@@ -364,22 +308,6 @@ window.IMAN_WORK_POSTS = [
         height: 1800,
         alt: "Clean glass shower after monthly studio apartment cleaning in New York City",
         caption: "Monthly result: shower"
-      }
-    ]
-  },
-  {
-    id: "queens-basement-rainwater-flood-cleanup",
-    location: "Queens, New York City",
-    service: "Basement Rainwater Cleanup",
-    title: "Helping a Queens basement recover after heavy rain",
-    description: "After heavy rain caused flooding in this Queens basement home, the customer called Iman Cleaning Service for help. Our team cleaned the affected basement surfaces and refreshed the space so it could feel clean and usable again. This project involved cleaning after rainwater intrusion; it was not structural repair, water extraction, mold inspection, or remediation.",
-    media: [
-      {
-        type: "video",
-        src: "./assets/our-work/queens-basement-rain-flood-cleanup.mp4?v=20261003",
-        poster: "./assets/our-work/queens-basement-rain-flood-cleanup-poster.png?v=20261003",
-        caption: "Queens basement cleanup after rainwater flooding",
-        featured: true
       }
     ]
   },
@@ -474,38 +402,6 @@ window.IMAN_WORK_POSTS = [
     ]
   },
   {
-    id: "moving-clean-support-customer-story",
-    location: "New York City",
-    service: "Moving Cleaning",
-    title: "A little help during a big move",
-    description: "Moving already brings enough to manage, and this client needed help getting the cleaning handled. She hired Iman Cleaning Service to take care of the detailed moving clean so she could focus on the rest of her transition. We were grateful to support her and help make moving day feel more manageable.",
-    media: [
-      {
-        type: "video",
-        src: "./assets/our-work/moving-clean-customer-story.mp4?v=20261003",
-        poster: "./assets/our-work/moving-clean-customer-story-poster.jpg?v=20261003",
-        caption: "Moving cleaning support",
-        featured: true
-      }
-    ]
-  },
-  {
-    id: "daughter-booked-cleaning-for-mom",
-    location: "New York City",
-    service: "Residential Cleaning",
-    title: "A thoughtful gift of time from daughter to mother",
-    description: "This client’s daughter booked Iman Cleaning Service so her mother could step away from household cleaning and enjoy meaningful time with a friend. While our team cared for the home, her mother had more freedom to relax, connect, and enjoy her day. We were honored to help make that thoughtful gesture possible.",
-    media: [
-      {
-        type: "video",
-        src: "./assets/our-work/daughter-booked-mom-cleaning-story.mp4?v=20261003",
-        poster: "./assets/our-work/daughter-booked-mom-cleaning-story-poster.jpg?v=20261003",
-        caption: "Cleaning the home while Mom enjoys time with a friend",
-        featured: true
-      }
-    ]
-  },
-  {
     id: "newlywed-move-in-cleaning-before-vacation",
     location: "New York City",
     service: "Move-In Apartment Cleaning",
@@ -584,22 +480,6 @@ window.IMAN_WORK_POSTS = [
         height: 1350,
         alt: "Clean bathroom after a last-minute apartment cleaning in New York City",
         caption: "Final result: bathroom"
-      }
-    ]
-  },
-  {
-    id: "more-time-for-herself-cleaning-story",
-    location: "New York City",
-    service: "Residential Cleaning",
-    title: "More time for herself, with cleaning taken care of",
-    description: "After the loss of her husband, this client wanted more time to rest, reflect, and care for herself instead of spending that time cleaning. She hired Iman Cleaning Service to help care for her home and make her routine feel more manageable. We were honored to give her one less responsibility to carry during a difficult season of life.",
-    media: [
-      {
-        type: "video",
-        src: "./assets/our-work/reclaim-time-customer-story.mp4?v=20261003",
-        poster: "./assets/our-work/reclaim-time-customer-story-poster.jpg?v=20261003",
-        caption: "A cleaner home and more time for what she needs most",
-        featured: true
       }
     ]
   },
