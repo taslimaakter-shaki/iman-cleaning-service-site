@@ -4,7 +4,7 @@ const path = require("path");
 
 const concernForm = fs.readFileSync(path.join(__dirname, "../service-concern.html"), "utf8");
 assert.match(concernForm, /aria-labelledby="reporting-deadline-title"/);
-assert.match(concernForm, /When to report a concern and what happens next/);
+assert.match(concernForm, /Important Notice — Reporting Deadlines and Response Times/);
 assert.ok(concernForm.includes("Our team will contact you within <strong>24–48 hours</strong> after you submit this form."));
 assert.match(concernForm, /24 hours after the cleaning is completed/);
 assert.ok(concernForm.includes("Concerns involving damage, missing items, billing, health, or safety should be reported <strong>as soon as they are discovered.</strong>"));
