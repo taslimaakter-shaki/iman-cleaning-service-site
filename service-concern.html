@@ -65,7 +65,8 @@
     .submit-wrap{padding:24px 32px;border-top:1px solid var(--line);background:#f8fbfa;border-radius:0 0 16px 16px}
     .submit-button{width:100%;min-height:48px;padding:12px 18px;border:0;border-radius:8px;background:var(--teal);color:#fff;font:inherit;font-size:.9375rem;font-weight:600;cursor:pointer}
     .submit-button:hover:not(:disabled){background:var(--teal-dark)}
-    .submit-button:disabled{cursor:wait;opacity:.58}
+    .submit-button:disabled{cursor:not-allowed;background:#e1e8e8;color:#506466}
+    .submit-button[aria-busy="true"]{cursor:wait}
     .privacy{margin:10px 0 0;text-align:center;color:var(--muted);font-size:.8125rem;line-height:1.5}
     .success{display:none;padding:32px;text-align:center}
     .success.show{display:block}
@@ -155,7 +156,7 @@
           <div class="confirmations">
             <label class="choice"><input type="checkbox" name="Customer confirmation" value="Confirmed" required><span>I confirm my information is accurate to the best of my knowledge and agree to be contacted about this concern. I understand this form does not guarantee a refund or other resolution and does not cancel or reschedule my booking.</span></label>
           </div>
-          <button class="submit-button" type="submit" data-submit>Submit Concern for Review</button>
+          <button class="submit-button" type="submit" data-submit disabled>Submit Concern for Review</button>
         </div>
       </form>
       <section class="success" data-success aria-live="polite"><span class="success-mark">✓</span><h2>Your concern has been submitted.</h2><p>Thank you for providing the details. Our team will review your submission and contact you using your preferred contact method. Please save your case number for future reference.</p><strong class="case-number" data-case-number></strong><p data-confirmation-status></p><p>This confirmation does not approve a refund, complimentary service, reimbursement, or another specific resolution.</p><p><a href="./index.html">Return to the website</a></p></section>
@@ -167,6 +168,7 @@
       const form = document.querySelector("[data-form]");
       const status = document.querySelector("[data-status]");
       const submit = document.querySelector("[data-submit]");
+      const confirmation = form.elements.namedItem("Customer confirmation");
       const filesInput = document.querySelector("#evidence");
       const evidenceError = document.querySelector("#evidence-error");
       const explanation = document.querySelector("#explanation");
@@ -229,13 +231,19 @@
         return { id: data.id || "", name: data.name || prepared.name, originalName: file.name, mimeType, size: file.size, webViewLink: data.webViewLink || (data.id ? `https://drive.google.com/file/d/${encodeURIComponent(data.id)}/view` : "") };
       }
 
+      function syncSubmitButton() {
+        submit.disabled = !confirmation.checked || confirmation.disabled;
+      }
+      confirmation.addEventListener("change", syncSubmitButton);
+      window.addEventListener("pageshow", syncSubmitButton);
+      syncSubmitButton();
       explanation.addEventListener("input", () => { document.querySelector("[data-char-count]").textContent = explanation.value.length; });
       form.addEventListener("change", updateConditionalFields);
       updateConditionalFields();
 
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
-        if (form.elements.website.value) return;
+        if (form.elements.website.value || submit.disabled || !confirmation.checked) return;
         resolution.value = resolution.value.trim();
         updateConditionalFields();
         if (!form.reportValidity() || !validateGroups()) return;
@@ -243,8 +251,11 @@
         const fields = fieldsFromForm();
         const validationError = policy.validate(fields, files);
         if (validationError) return showStatus(validationError, true);
-        submit.disabled = true;
+        confirmation.disabled = true;
+        syncSubmitButton();
+        submit.setAttribute("aria-busy", "true");
         const originalText = submit.textContent;
+        submit.textContent = "Submitting…";
         try {
           showStatus("Creating your secure case record…");
           const started = await postJson("/api/service-concern/start", { customerName: fields["Full name"] });
@@ -278,7 +289,9 @@
           document.querySelector("[data-success]").scrollIntoView({ behavior: "smooth", block: "start" });
         } catch (error) {
           showStatus(error.message || "Your concern could not be submitted. Please try again or call us.", true);
-          submit.disabled = false;
+          confirmation.disabled = false;
+          syncSubmitButton();
+          submit.removeAttribute("aria-busy");
           submit.textContent = originalText;
         }
       });

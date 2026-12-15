@@ -37,7 +37,7 @@ assert.doesNotMatch(concernForm, /Type of service|Approximate time (?:the )?team
 assert.match(concernForm, /name="Detailed explanation"[^>]*required/);
 assert.match(concernForm, /<label class="required" for="resolution">How would you like us to address your concern\?<\/label>\s*<textarea id="resolution" name="Requested resolution"[^>]*\brequired\b[^>]*><\/textarea>/);
 assert.doesNotMatch(concernForm, /<select[^>]*id="resolution"|<textarea id="resolution"[^>]*placeholder/);
-assert.match(concernForm, /Submit Concern for Review/);
+assert.match(concernForm, /<button[^>]*type="submit"[^>]*\bdisabled\b[^>]*>Submit Concern for Review<\/button>/);
 assert.doesNotMatch(concernForm, /We generally acknowledge submissions within one business day/);
 assert.ok(concernForm.indexOf("Please describe what happened") < concernForm.indexOf("Preferred resolution"));
 assert.ok(concernForm.indexOf("Preferred resolution") < concernForm.indexOf("Photos and supporting evidence"), "Put photo uploads after the preferred resolution");
