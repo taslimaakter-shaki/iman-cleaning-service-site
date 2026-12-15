@@ -325,12 +325,12 @@ module.exports = async function handler(request, response) {
     const slots = halfHours ? await residentialAvailability(pkg, eligibilityZip, true) : await availableSlotsForPackage(pkg);
     const slot = slots.find((item) => item.value === selectedSlot && slotMatchesArrivalPreference(item, arrivalPreference));
     if (!slot) {
-      return json(response, 409, { error: "That arrival option is no longer available. Please choose another time." });
+      return json(response, 409, { code: "APPOINTMENT_CONFLICT", error: "That arrival option is no longer available. Please choose another time." });
     }
 
     const secondStart = halfHours ? (arrivalPreference.flexible ? slot.anytimeSecondStart : slot.fixedSecondStart) : "";
     if (halfHours && (!secondStart || secondStart !== body.secondSchedule)) {
-      return json(response, 409, { error: "The second visit has changed. Choose an available pair of dates again." });
+      return json(response, 409, { code: "APPOINTMENT_CONFLICT", error: "The second visit has changed. Choose an available pair of dates again." });
     }
     arrivalPreference = preferenceForSlot(arrivalPreference, slot);
 
@@ -715,7 +715,7 @@ module.exports = async function handler(request, response) {
     }
     return json(response, error.statusCode || 500, {
       error: error.message || "Booking checkout could not be started.",
-      code: error.code,
+      code: error.code === "23P01" ? "APPOINTMENT_CONFLICT" : error.code,
       reviewRequired: Boolean(error.reviewRequired),
       reviewUrl: error.reviewUrl,
       setup: error.setup,

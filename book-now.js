@@ -458,6 +458,7 @@
   const visitPlanControl = form.querySelector("[data-visit-plan-select]");
   const arrivalNote = form.querySelector("[data-arrival-note]");
   const schedulerStatus = form.querySelector("[data-scheduler-status]");
+  const appointmentConflict = form.querySelector("[data-appointment-conflict]");
   const sameDayDialog = document.querySelector("[data-same-day-dialog]");
   const sameDayForm = document.querySelector("[data-same-day-form]");
   const sameDayStatus = document.querySelector("[data-same-day-status]");
@@ -2971,6 +2972,7 @@
   };
   const renderCalendar = () => {
     if (!calendarGrid || !calendarMonthLabel) return;
+    if (state.availableDates.length && !appointmentConflict.hidden) setStatus(appointmentConflict, "");
     const paired = state.availableSlots.some(slot => slot.fixedSecondStart || slot.anytimeSecondStart);
     const instructions = document.querySelector("[data-calendar-instructions]");
     if (instructions) instructions.textContent = paired ? "Choose the first of two consecutive available days. Your arrival choice applies to both visits." : "Available dates are highlighted.";
@@ -2980,6 +2982,8 @@
     const monthKey = state.availableMonths[state.calendarMonthIndex];
     if (!monthKey) {
       calendarMonthLabel.textContent = "No dates available";
+      if (calendarPrevious) calendarPrevious.disabled = true;
+      if (calendarNext) calendarNext.disabled = true;
       return;
     }
 
@@ -4597,6 +4601,63 @@
     });
   });
 
+  const recoverAppointmentConflict = async ({ packageId, schedule, secondSchedule = "" }) => {
+    // A late checkout response must not undo a newer selection or quote.
+    if (state.package?.id !== packageId || value("schedule") !== schedule ||
+        (selectedVisitPair().secondSchedule || "") !== secondSchedule) return;
+    const previousPlan = state.visitPlan;
+    resetAppointmentSelection();
+    resetAgreementReview();
+    state.initialSlots = [];
+    state.highestStageReached = 6;
+    arrivalOptions?.replaceChildren();
+    if (visitPlanControl) visitPlanControl.closest("label").hidden = true;
+    setSchedulerStatus("");
+    renderCalendar();
+    renderTimeSlots();
+    goToStep(3);
+    saveBookingDraft({ immediate: true });
+
+    const message = secondSchedule
+      ? "Those two appointments are no longer available together."
+      : "That appointment is no longer available.";
+    const refresh = async () => {
+      const clearedSlots = state.availableSlots;
+      const unavailable = "We couldn’t refresh the calendar. Please try again.";
+      setStatus(appointmentConflict, message + " Checking for available times…", "info");
+      appointmentConflict.focus({ preventScroll: true });
+      try {
+        const response = await availabilityRequest();
+        const data = await response.json().catch(() => ({}));
+        if (state.availableSlots !== clearedSlots) return;
+        if (!response.ok && routeToResidentialReview(data)) return;
+        if (!response.ok || !Array.isArray(data.slots)) throw new Error(data.error || unavailable);
+        // Ignore a stale result for this exact visit or pair. A replacement
+        // start later on the same date is still a valid choice.
+        const slots = data.slots.filter(slot =>
+          slot.value !== schedule || (slot.fixedSecondStart || "") !== secondSchedule
+        );
+        loadSchedulerSlots(slots, previousPlan);
+        state.initialSlots = state.offeredVisitSlots;
+        if (state.availableDates.length) {
+          setStatus(appointmentConflict, message + " Please choose a new date and time below.", "info");
+          return;
+        }
+        setStatus(appointmentConflict, message + " No other appointments are available online right now.");
+      } catch (error) {
+        if (state.availableSlots !== clearedSlots) return;
+        setStatus(appointmentConflict, message + " " + (error instanceof TypeError ? unavailable : error.message));
+      }
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.className = "booking-status-action";
+      retry.textContent = "Refresh appointments";
+      retry.addEventListener("click", refresh);
+      appointmentConflict.append(retry);
+    };
+    await refresh();
+  };
+
   let startingCheckout = false;
   window.addEventListener("pageshow", (event) => {
     if (!event.persisted || !startingCheckout) return;
@@ -4700,6 +4761,12 @@
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok && routeToResidentialReview(data)) return;
+      if (response.status === 409 && data.code === "APPOINTMENT_CONFLICT") {
+        startingCheckout = false;
+        setStatus(status, "");
+        await recoverAppointmentConflict(payload);
+        return;
+      }
       if (!response.ok) throw new Error(data.error || "Secure checkout could not be started.");
       track("begin_checkout", {
         currency: "USD",

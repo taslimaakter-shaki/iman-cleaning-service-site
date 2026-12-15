@@ -131,15 +131,19 @@ const post = (handler, body) => handler({method:"POST",headers:{},body},{});
   }
   const elective = bodyFor(justOver,optional.package,two,"morning");
   const oneDay = bodyFor(justOver,optional.package,one,"morning");
+  const changedPair = await post(pay, {...elective, secondSchedule:policy.nextDate(elective.secondSchedule.slice(0,10)) + elective.secondSchedule.slice(10)});
+  assert.equal(changedPair.status, 409);
+  assert.equal(changedPair.data.code, "APPOINTMENT_CONFLICT");
+  assert.match(changedPair.data.error, /second visit has changed/i);
   for (const body of [
     {...elective, ...twenty}, // cannot reserve only half of a 20-hour job
-    {...elective, secondSchedule:policy.nextDate(elective.secondSchedule.slice(0,10)) + elective.secondSchedule.slice(10)},
     {...elective, agreementReview:oneDay.agreementReview},
     {...bodyFor(request,large,morning,"morning"), secondSchedule:""},
   ]) {
     const rejected = await post(pay,body);
     assert([400,409].includes(rejected.status));
-    assert.match(rejected.data.error, /qualify for two visits|second visit has changed|Service Agreement again|requires two visits/i);
+    assert.notEqual(rejected.data.code, "APPOINTMENT_CONFLICT");
+    assert.match(rejected.data.error, /qualify for two visits|Service Agreement again|requires two visits/i);
   }
   assert.equal(charges.length,0);
   assert.equal(bookings.length,0);

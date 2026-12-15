@@ -20,7 +20,10 @@ function harness() {
     json: (_, status, value) => ({ status, ...value }),
     residentialAvailability: async pkg => { state.slotPackages.push(clone(pkg)); return state.slots; },
     availableSlotsForPackage: async pkg => { state.slotPackages.push(clone(pkg)); return state.slots; },
-    createBooking: async booking => { state.bookings.push(clone(booking)); },
+    createBooking: async booking => {
+      if (state.bookingError) throw state.bookingError;
+      state.bookings.push(clone(booking));
+    },
     deletePendingBooking: async () => {}, makeUniqueOrderNumber: async () => 'TEST-ONLY',
     listAllBookings: async () => []
   };
@@ -121,8 +124,15 @@ async function run() {
   const staleResult = await h.checkout(request(staleAmount), {});
   assert.equal(staleResult.status, 400, 'Repriced quotes require a matching agreement');
   assert.match(staleResult.error, /agreement/i);
+  state.bookingError = Object.assign(new Error('Schedule conflict while saving'), { statusCode: 409, code: '23P01' });
+  const raced = await h.checkout(request(body), {});
+  assert.equal(raced.status, 409);
+  assert.equal(raced.code, 'APPOINTMENT_CONFLICT');
+  state.bookingError = null;
   state.slots = [];
-  assert.equal((await h.checkout(request(body), {})).status, 409, 'Unavailable appointment cannot proceed');
+  const unavailable = await h.checkout(request(body), {});
+  assert.equal(unavailable.status, 409, 'Unavailable appointment cannot proceed');
+  assert.equal(unavailable.code, 'APPOINTMENT_CONFLICT');
   assert.deepEqual([state.bookings.length, state.sessions.length], before, 'Invalid requests never create bookings or Stripe sessions');
   console.log('Standard quote → availability → signed agreement → Stripe: v5, v4 and legacy amounts, saved details, deposit/balance, both payment flows and validation passed. External providers mocked.');
 }
