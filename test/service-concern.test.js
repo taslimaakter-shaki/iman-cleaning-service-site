@@ -31,6 +31,7 @@ assert.deepEqual(Array.from(concernForm.matchAll(/class="section-number">(\d+)<\
 assert.doesNotMatch(concernForm, /Confirmation and submission|Let us know when to follow up|Best contact (date|time)|Additional contact instructions/i);
 assert.doesNotMatch(concernForm, /Tell us what happened|Concern type|Affected areas|When did you first notice|Was the concern discussed onsite/i);
 assert.doesNotMatch(concernForm, /Type of concern|Areas affected|When concern first noticed|Reported before team left|Team response details/);
+assert.doesNotMatch(concernForm, /Type of service|Approximate time (?:the )?team left|Leave blank if the team did not attend|id="(?:service-type|team-left)"/i);
 assert.match(concernForm, /name="Detailed explanation"[^>]*required/);
 assert.match(concernForm, /<label for="resolution">How would you like us to address your concern\?<\/label>\s*<textarea id="resolution" name="Requested resolution"[^>]*><\/textarea>/);
 assert.doesNotMatch(concernForm, /<select[^>]*id="resolution"|<textarea id="resolution"[^>]*(required|placeholder)/);

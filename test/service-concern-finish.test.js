@@ -125,6 +125,7 @@ async function request(confirmations, extraFields = {}, uploads = [pdf]) {
 
   // JSON serialization omits these keys, just like the shorter customer form.
   const simplified = {
+    "Type of service": undefined, "Approximate time team left": undefined,
     "Type of concern": undefined, "Areas affected": undefined,
     "When concern first noticed": undefined, "Reported before team left": undefined,
     "Evidence unavailable explanation": undefined

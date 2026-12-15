@@ -75,7 +75,6 @@ module.exports = async function handler(request, response) {
     required(fields, "Preferred contact method", "Preferred contact method");
     required(fields, "Service address", "Service address");
     required(fields, "Date of cleaning service", "Date of cleaning service");
-    required(fields, "Type of service", "Type of service");
     required(fields, "Detailed explanation", "Detailed explanation");
     const combinedConfirmation = Object.prototype.hasOwnProperty.call(fields, "Customer confirmation");
     // Keep already-open copies of the previous four-checkbox form working.
