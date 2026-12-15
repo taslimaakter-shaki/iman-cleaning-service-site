@@ -121,12 +121,14 @@ async function request(confirmations, extraFields = {}, uploads = []) {
     "Evidence unavailable explanation": undefined
   };
   assert.equal((await request(confirmation, { ...simplified, "Detailed explanation": "" })).statusCode, 400);
-  assert.equal((await request(confirmation, simplified)).statusCode, 200);
+  assert.equal((await request(confirmation, { ...simplified, "Requested resolution": "" })).statusCode, 200);
   assert.equal(records[3].fields["Detailed explanation"], baseFields["Detailed explanation"]);
   for (const key of Object.keys(simplified)) assert.ok(!Object.hasOwn(records[3].fields, key));
   assert.deepEqual(ownerSummaries[3], ["Evidence files: 0"]);
   assert.equal((await request(confirmation, simplified, [photos[0]])).statusCode, 400);
-  assert.equal((await request(confirmation, { ...photoFields, ...simplified }, [photos[0]])).statusCode, 200);
+  const requestText = "Please call me to discuss the missed spots.\nI'd like to arrange a return visit.";
+  assert.equal((await request(confirmation, { ...photoFields, ...simplified, "Requested resolution": requestText }, [photos[0]])).statusCode, 200);
+  assert.equal(records[4].fields["Requested resolution"], requestText);
   assert.equal(records[4].uploads.length, 1);
   assert.deepEqual(ownerSummaries[4], ["Evidence files: 1"]);
   console.log("Service concern finish tests passed: required combined confirmation, legacy compatibility, saved records and mocked notifications.");
