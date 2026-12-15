@@ -55,7 +55,7 @@
     .notice{margin:16px 0 0;padding:12px 14px;border-left:3px solid var(--leaf);border-radius:6px;background:var(--soft);color:#405c60;font-size:.875rem;line-height:1.6}
     .upload{padding:18px;border:1px dashed #a8c6c1;border-radius:8px;background:var(--soft);text-align:center}
     .upload input{padding:10px;background:#fff}
-    .file-count{display:block;margin-top:8px;color:var(--teal);font-size:.8125rem;font-weight:500}
+    .upload-error:not(:empty){display:block;margin-top:8px;color:var(--danger);font-size:.8125rem;font-weight:500}
     .hidden{display:none!important}
     .field-block{margin-top:24px}
     .response-time{margin:0 0 16px;color:var(--muted);font-size:.875rem;line-height:1.6}
@@ -134,11 +134,10 @@
         </section>
 
         <section class="form-section">
-          <div class="section-head"><span class="section-number">3</span><div><h2>Photos and supporting evidence</h2></div></div>
+          <div class="section-head"><span class="section-number">3</span><div><h2 id="evidence-title" class="required">Photos and supporting evidence</h2></div></div>
           <div class="upload">
-            <label class="required" for="evidence">Upload at least one photo, video, or PDF</label>
-            <input id="evidence" name="Evidence" type="file" accept=".jpg,.jpeg,.png,.heic,.heif,.webp,.mp4,.mov,.webm,.pdf,image/jpeg,image/png,image/heic,image/heif,image/webp,video/mp4,video/quicktime,video/webm,application/pdf" multiple required aria-describedby="evidence-count">
-            <span class="file-count" id="evidence-count" data-file-count role="status"></span>
+            <input id="evidence" name="Evidence" type="file" accept=".jpg,.jpeg,.png,.heic,.heif,.webp,.mp4,.mov,.webm,.pdf,image/jpeg,image/png,image/heic,image/heif,image/webp,video/mp4,video/quicktime,video/webm,application/pdf" multiple required aria-labelledby="evidence-title" aria-describedby="evidence-error">
+            <span class="upload-error" id="evidence-error" role="status"></span>
           </div>
           <fieldset class="field-block hidden" data-photo-timing disabled>
             <legend class="required">When were these photos or videos taken? Select all that apply.</legend>
@@ -169,7 +168,7 @@
       const status = document.querySelector("[data-status]");
       const submit = document.querySelector("[data-submit]");
       const filesInput = document.querySelector("#evidence");
-      const fileCount = document.querySelector("[data-file-count]");
+      const evidenceError = document.querySelector("#evidence-error");
       const explanation = document.querySelector("#explanation");
       const policy = window.ServiceConcernPolicy;
 
@@ -208,9 +207,7 @@
         document.querySelector("#photos-before").disabled = !state.photoCount;
         const error = policy.validateFiles(files);
         filesInput.setCustomValidity(error);
-        fileCount.textContent = files.length && error
-          ? error
-          : `${files.length} of ${policy.MAX_FILES} files selected · ${policy.MAX_FILE_BYTES / (1024 * 1024)} MB max per file`;
+        evidenceError.textContent = files.length ? error : "";
       }
       function validateGroups() {
         for (const group of document.querySelectorAll("[data-required-group]")) {
