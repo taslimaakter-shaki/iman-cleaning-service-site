@@ -64,11 +64,9 @@ body.our-work-page { margin: 0; background: var(--work-cream); color: var(--work
 .work-comparison__label { position: absolute; z-index: 1; top: 12px; left: 12px; padding: 7px 12px; border-radius: 999px; color: #fff; font-size: .75rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
 .work-comparison__label--before { background: rgba(5,48,56,.88); }
 .work-comparison__label--after { background: rgba(67,127,37,.94); }
-.work-post__footer { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 18px 22px 21px; }
-.work-post__footer > span { color: #6c7e7b; font-size: .79rem; }
-.work-post__footer a, .work-empty a { display: inline-flex; min-height: 46px; align-items: center; justify-content: center; gap: 10px; padding: 0 18px; border-radius: 999px; background: var(--work-green); color: #073741; font-weight: 800; text-decoration: none; }
-.work-post__footer a:hover, .work-empty a:hover { filter: brightness(1.04); transform: translateY(-1px); }
-.work-post__footer a:focus-visible, .work-empty a:focus-visible { outline: 3px solid var(--work-teal); outline-offset: 3px; }
+.work-empty a { display: inline-flex; min-height: 46px; align-items: center; justify-content: center; gap: 10px; padding: 0 18px; border-radius: 999px; background: var(--work-green); color: #073741; font-weight: 800; text-decoration: none; }
+.work-empty a:hover { filter: brightness(1.04); transform: translateY(-1px); }
+.work-empty a:focus-visible { outline: 3px solid var(--work-teal); outline-offset: 3px; }
 
 .work-empty { padding: clamp(42px, 8vw, 76px) clamp(24px, 7vw, 64px); text-align: center; }
 .work-empty__icon { display: grid; width: 66px; height: 66px; place-items: center; margin: 0 auto 22px; border-radius: 50%; background: #eef8dd; color: #4e8d2c; font-size: 2rem; }
@@ -96,8 +94,6 @@ body.our-work-page { margin: 0; background: var(--work-cream); color: var(--work
   .work-post__comparisons { gap: 22px; padding: 2px 14px 22px; }
   .work-comparison__grid { grid-template-columns: 1fr; }
   .work-comparison figure, .work-comparison img { min-height: 250px; }
-  .work-post__footer { align-items: stretch; flex-direction: column; }
-  .work-post__footer a { width: 100%; }
 }
 
 @media (max-width: 760px) {
@@ -105,5 +101,5 @@ body.our-work-page { margin: 0; background: var(--work-cream); color: var(--work
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .our-work-hero__cta, .work-post__footer a, .work-empty a { transition: none; }
+  .our-work-hero__cta, .work-empty a { transition: none; }
 }

@@ -49,7 +49,6 @@
       '<header class="work-post__header"><img src="./assets/iman-logo-icon.png" alt="" width="48" height="48"><div><strong>Iman Cleaning Service LLC</strong><span>' + escapeHtml(meta.join(" · ")) + '</span></div></header>' +
       '<div class="work-post__copy"><h2>' + escapeHtml(title) + '</h2>' + (post.description ? '<p>' + escapeHtml(post.description) + '</p>' : "") + '</div>' +
       comparisonMarkup(post.comparisons, title) + mediaMarkup(post.media, title) +
-      '<footer class="work-post__footer"><span>Professional cleaning across Brooklyn, Queens, and Manhattan</span><a href="./book-now.html">Get My Instant Quote <span aria-hidden="true">→</span></a></footer>' +
       '</article>';
   }
 
