@@ -111,6 +111,7 @@ function buildFormSubmissionSms({
   const address = addressFromFields(fields);
   const message = getFieldValue(fields, [
     "Message",
+    "How can we help?",
     "Project Details",
     "Experience Availability and Notes",
     "Notes",

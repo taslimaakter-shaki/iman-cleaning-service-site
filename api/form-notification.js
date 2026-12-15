@@ -194,6 +194,12 @@ module.exports = async function handler(request, response) {
       return json(response, 405, { error: "Method not allowed." });
     }
 
+    if (getAction(request) === "retell-callback") {
+      const { submitVoiceCallback } = require("./receptionist/_callback-request");
+      const result = await submitVoiceCallback(request);
+      return json(response, result.status, result.body);
+    }
+
     const body = await readJsonBody(request);
     const fields = body.fields && typeof body.fields === "object" ? body.fields : {};
     const source = cleanText(body.source, 80) || "Website form";

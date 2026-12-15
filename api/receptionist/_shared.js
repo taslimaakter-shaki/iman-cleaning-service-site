@@ -370,9 +370,11 @@ function buildManualCallRow(body = {}, overrides = {}) {
     MAX_SUMMARY_TEXT
   );
 
-  const callbackRequested = Boolean(overrides.callbackRequested)
+  const callbackRequested = overrides.source !== "retell_notify_agent" && (
+    Boolean(overrides.callbackRequested)
     || boolFromValue(firstPayloadValue(body, "callbackRequested", "callback_requested", "needsCallback", "needs_callback"))
-    || callbackRequestedFromText(summary, firstPayloadValue(body, "message", "agentMessage", "agent_message"));
+    || callbackRequestedFromText(summary, firstPayloadValue(body, "message", "agentMessage", "agent_message"))
+  );
   const metadata = {
     source: cleanOneLine(overrides.source, "retell"),
     received_at: now.toISOString(),
@@ -506,11 +508,7 @@ function buildRetellCallRow(payload = {}) {
   const transferRequested = ["transfer_started", "transfer_bridged", "transfer_cancelled", "transfer_ended"].includes(eventType)
     || Boolean(call.transfer_destination)
     || call.disconnection_reason === "call_transfer";
-  const callbackRequested = transferRequested && callbackRequestedFromText(
-    analysis.call_summary,
-    transcriptText,
-    call.disconnection_reason === "transfer_cancelled" ? "representatives busy call back" : ""
-  );
+  // Only a submitted phone call request establishes consent for a Retell callback.
   const metadata = {
     ...(call.metadata && typeof call.metadata === "object" ? call.metadata : {}),
     source: "retell_webhook",
@@ -518,14 +516,7 @@ function buildRetellCallRow(payload = {}) {
     disconnection_reason: cleanOneLine(call.disconnection_reason),
     received_at: new Date().toISOString()
   };
-  if (callbackRequested) {
-    metadata.iman_callback = {
-      requested: true,
-      status: "Pending",
-      requestedAt: new Date().toISOString(),
-      notes: "Customer requested a team member, but no representative answered."
-    };
-  }
+  delete metadata.iman_callback;
 
   return {
     raw_event_type: eventType,
@@ -661,19 +652,33 @@ async function upsertCallLog(row) {
     throw error;
   }
 
+  const retell = row.metadata?.source === "retell_webhook";
+  const transferAlert = row.metadata?.source === "retell_notify_agent";
   const records = await supabaseRequest(
     "receptionist_call_logs",
     "?on_conflict=conversation_id",
     {
       method: "POST",
       headers: {
-        Prefer: "resolution=merge-duplicates,return=representation"
+        Prefer: retell || transferAlert ? "resolution=ignore-duplicates,return=representation" : "resolution=merge-duplicates,return=representation"
       },
       body: JSON.stringify(row)
     }
   );
 
-  return records[0] || row;
+  if (!retell || records.length) return records[0] || row;
+
+  // The transfer, callback and final transcript share a call ID. Write the
+  // transcript without overwriting a callback or subsequent staff updates.
+  const query = `?conversation_id=eq.${encodeURIComponent(row.conversation_id)}`;
+  const patch = (filter, values) => supabaseRequest("receptionist_call_logs", query + filter, {
+    method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(values)
+  });
+  const [updated] = await patch("&metadata->iman_callback=is.null", row);
+  if (updated) return updated;
+  const { metadata, transfer_requested, ...details } = row;
+  const [preserved] = await patch("", details);
+  return preserved || row;
 }
 
 async function safeUpsertCallLog(row) {

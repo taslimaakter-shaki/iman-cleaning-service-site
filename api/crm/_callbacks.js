@@ -12,6 +12,7 @@ function callbackText(record = {}) {
 
 function isCallbackRecord(record = {}) {
   if (record.metadata?.iman_callback?.requested) return true;
+  if (["retell_webhook", "retell_notify_agent"].includes(record.metadata?.source)) return false;
   if (/callback[_ -]?pending|callback[_ -]?requested/.test(String(record.call_status || "").toLowerCase())) return true;
   return Boolean(record.transfer_requested) && /representatives? (?:are|is) busy|team members? (?:are|is) busy|(?:we will|we'll) call you back/.test(callbackText(record));
 }
@@ -20,12 +21,12 @@ function toClientCallback(record = {}) {
   const callback = record.metadata?.iman_callback || {};
   return {
     id: record.conversation_id,
-    customerName: record.customer_name || "Caller",
-    phone: record.caller_phone || "",
+    customerName: callback.name || record.customer_name || "Caller",
+    phone: callback.phone || record.caller_phone || "",
     requestedAt: callback.requestedAt || record.call_started_at || record.event_timestamp || record.created_at,
     status: CALLBACK_STATUSES.has(callback.status) ? callback.status : "Pending",
-    reason: record.call_type || "Requested a team member",
-    summary: record.summary || record.concern_summary || "Customer requested a team member, but no representative answered.",
+    reason: callback.phone ? "Phone call request" : record.call_type || "Requested a team member",
+    summary: callback.message || record.summary || record.concern_summary || "Customer requested a team member, but no representative answered.",
     notes: callback.notes || "",
     calledAt: callback.calledAt || "",
     completedAt: callback.completedAt || "",
