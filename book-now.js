@@ -336,6 +336,7 @@
   const quoteContactOverlay = document.querySelector("[data-quote-contact]");
   const quoteContactForm = document.querySelector("[data-quote-contact-form]");
   const quoteContactStatus = document.querySelector("[data-quote-contact-status]");
+  const quoteEmailError = document.getElementById("quote-email-error");
   const quoteContactSubmit = document.querySelector("[data-quote-contact-submit]");
   const quoteContactBack = document.querySelector("[data-quote-contact-back]");
   const accountDialog = document.querySelector("[data-account-dialog]");
@@ -2145,15 +2146,19 @@
       else enterServiceChoice();
     }, 1000);
   };
-  const showQuoteContact = () => {
+  const showQuoteContact = ({ invalidEmail = false } = {}) => {
     if (crmQuoteMode) { if (isOrganizationPath() || requireRoomConditions()) showCrmPriorities(); return; }
     if (!quoteContactOverlay) return;
     if (!isOrganizationPath() && !requireRoomConditions()) return;
     quoteContactOverlay.hidden = false;
+    quoteEmailError.hidden = !invalidEmail;
     syncStageProgress();
     setStatus(quoteContactStatus, "");
     window.setTimeout(() => {
-      quoteContactForm?.elements.quoteFirstName?.focus();
+      if (!quoteContactOverlay.hidden && !quoteContactForm.contains(document.activeElement)) {
+        const { quoteFirstName, quoteEmail } = quoteContactForm.elements;
+        (quoteEmailError.hidden ? quoteFirstName : quoteEmail).focus();
+      }
     }, 40);
   };
   const requireQuoteEmail = () => {
@@ -2161,8 +2166,7 @@
     const emailInput = quoteContactForm.elements.quoteEmail;
     emailInput.value = value("email").trim();
     if (emailInput.checkValidity()) return true;
-    showQuoteContact();
-    setStatus(quoteContactStatus, "Enter a valid email address to continue.");
+    showQuoteContact({ invalidEmail: true });
     return false;
   };
   const enterOrganizationDetails = () => {
@@ -2301,6 +2305,7 @@
     const stageNumber = Number(targetStage);
     if (crmQuoteMode && [1, 5, 6, 7].includes(stageNumber)) return;
     if (!stageIsApplicable(stageNumber) || stageNumber > state.highestStageReached) return;
+    if (stageNumber >= 6 && !requireQuoteEmail()) return;
     closeQualificationRedirect();
     closeQualificationComplete();
     closeAdditionalCleaningNotice();
@@ -3886,6 +3891,12 @@
           state.arrivalPreference = "";
           applyServiceZip(data.customer.zip);
           form.querySelectorAll('input[name="priorities"]').forEach(input => { input.checked = data.priorities.includes(input.value); });
+          if (!requireQuoteEmail()) {
+            quoteContactForm.elements.quoteFirstName.value = value("firstName");
+            quoteContactForm.elements.quoteLastName.value = value("lastName");
+            quoteContactForm.elements.quotePhone.value = value("phone");
+            return;
+          }
           const available = await availabilityRequest();
           const result = await available.json();
           if (!available.ok && routeToResidentialReview(result)) return;
@@ -4257,6 +4268,9 @@
     return false;
   };
 
+  quoteContactForm?.addEventListener("input", ({ target }) => {
+    if (target.name === "quoteEmail") quoteEmailError.hidden = true;
+  });
   quoteContactForm?.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (quoteContactSubmit.disabled) return;
@@ -4265,7 +4279,8 @@
     const invalid = Array.from(quoteContactForm.querySelectorAll("[required], [pattern]"))
       .find((control) => !control.checkValidity());
     if (invalid) {
-      invalid.reportValidity();
+      if (invalid === quoteContactForm.elements.quoteEmail) quoteEmailError.hidden = false;
+      else invalid.reportValidity();
       invalid.focus();
       return;
     }
@@ -4358,6 +4373,7 @@
   const availabilityButtons = Array.from(document.querySelectorAll("[data-load-availability]"));
   availabilityButtons.forEach((button) => {
     button.addEventListener("click", async () => {
+      if (!requireQuoteEmail()) return;
       if (belowBookingMinimum()) { showBookingMinimum(); return; }
       if (!requireQuoteZip(() => button.click())) return;
       availabilityButtons.forEach((control) => {
@@ -5057,7 +5073,13 @@
         state.highestStageReached = 5;
       }
       if (state.package) {
-        restoreDraftAppointment(String(draft.fields.schedule || ""));
+        // Older drafts may have reached the calendar with an incomplete email.
+        if (state.step >= 2 && !requireQuoteEmail()) {
+          resetAppointmentSelection();
+          state.highestStageReached = 5;
+        } else {
+          restoreDraftAppointment(String(draft.fields.schedule || ""));
+        }
         renderQuoteOverview(state.package);
         syncQuotedServiceCopy();
         renderPriceBreakdown(state.package);
