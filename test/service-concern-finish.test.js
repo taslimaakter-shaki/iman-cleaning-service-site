@@ -1,16 +1,22 @@
 const assert = require("node:assert/strict");
 const { Readable } = require("node:stream");
 const shared = require("../api/service-concern/_shared");
-const notifications = require("../api/booking/_notifications");
-const formNotifications = require("../api/_form-notifications");
 const originalGoogleClients = shared.getGoogleClients;
-const originalSms = notifications.sendCustomerSms;
-const originalOwnerNotification = formNotifications.trySendFormSubmissionNotification;
-const originalSecret = process.env.SERVICE_CONCERN_SECRET;
+const originalFetch = global.fetch;
+const testEnv = {
+  SERVICE_CONCERN_SECRET: "test-only-service-concern-secret",
+  QUOTE_EMAIL_TO: "office@example.com",
+  FORM_NOTIFICATION_TO: "+12025550101",
+  TWILIO_FROM_NUMBER: "+12025550102",
+  TWILIO_ACCOUNT_SID: "test-account",
+  TWILIO_AUTH_TOKEN: "test-only"
+};
+const originalEnv = Object.fromEntries(Object.keys(testEnv).map(key => [key, process.env[key]]));
 const records = [];
-const ownerSummaries = [];
 const emails = [];
-let texts = 0;
+const texts = [];
+const ownerTexts = () => texts.filter(message => message.To === testEnv.FORM_NOTIFICATION_TO);
+let failedRecipient = "";
 const evidenceFiles = {};
 
 shared.getGoogleClients = () => ({
@@ -22,20 +28,22 @@ shared.getGoogleClients = () => ({
     return { data: { id: "test-record" } };
   } } },
   gmail: { users: { messages: { async send({ requestBody }) {
-    emails.push(Buffer.from(requestBody.raw, "base64url").toString("utf8"));
+    const message = Buffer.from(requestBody.raw, "base64url").toString("utf8");
+    emails.push(message);
+    if (failedRecipient && message.includes(`\r\nTo: ${failedRecipient}\r\n`)) throw new Error("Simulated mail failure");
     return { data: { id: "test-email" } };
   } } } }
 });
-notifications.sendCustomerSms = async () => { texts++; return { status: "sent" }; };
-formNotifications.trySendFormSubmissionNotification = async ({ summaryLines }) => {
-  ownerSummaries.push(summaryLines);
-  texts++;
-  return { status: "sent" };
+// Exercise the actual owner alert policy and both SMS paths without contacting Twilio.
+global.fetch = async (url, options) => {
+  assert.equal(url, "https://api.twilio.com/2010-04-01/Accounts/test-account/Messages.json");
+  const message = Object.fromEntries(new URLSearchParams(options.body));
+  texts.push(message);
+  if (message.To === failedRecipient) throw new Error("Simulated text failure");
+  return { ok: true, text: async () => JSON.stringify({ sid: "test-sms" }) };
 };
 const handler = require("../api/service-concern/_finish");
 shared.getGoogleClients = originalGoogleClients;
-notifications.sendCustomerSms = originalSms;
-formNotifications.trySendFormSubmissionNotification = originalOwnerNotification;
 
 const baseFields = {
   "Full name": "Test Customer", "Email address": "test@example.com", "Phone number": "2025550100",
@@ -70,7 +78,7 @@ async function request(confirmations, extraFields = {}, uploads = [pdf]) {
 }
 
 (async () => {
-  process.env.SERVICE_CONCERN_SECRET = "test-only-service-concern-secret";
+  Object.assign(process.env, testEnv);
   assert.equal((await request({})).statusCode, 400);
   for (const value of [false, true, "", "false", "on", ["Confirmed"]]) {
     assert.equal((await request({ "Customer confirmation": value })).statusCode, 400);
@@ -82,7 +90,7 @@ async function request(confirmations, extraFields = {}, uploads = [pdf]) {
   }
   assert.equal((await request({ ...legacyFields, "Customer confirmation": "" })).statusCode, 400);
   assert.equal(records.length, 0, "Missing confirmation must not create a case");
-  assert.equal(emails.length + texts, 0, "Missing confirmation must not send notifications");
+  assert.equal(emails.length + texts.length, 0, "Missing confirmation must not send notifications");
 
   const missingEvidence = await request(legacyFields, {}, []);
   assert.equal(missingEvidence.statusCode, 400);
@@ -107,7 +115,22 @@ async function request(confirmations, extraFields = {}, uploads = [pdf]) {
   }
   assert.ok(parts[1].includes('href="tel:+19292321930"'));
   assert.ok(parts[1].includes('href="https://www.imancleaningservice.com"'));
-  assert.equal(texts, 2);
+  const officeEmail = emails.find(message => message.includes(`\r\nTo: ${testEnv.QUOTE_EMAIL_TO}\r\n`));
+  assert.ok(officeEmail.includes(`Reply-To: ${baseFields["Email address"]}`));
+  assert.ok(officeEmail.includes(records[0].caseNumber));
+  assert.ok(officeEmail.includes(records[0].folderLink));
+  assert.ok(officeEmail.includes(baseFields["Detailed explanation"]));
+  assert.ok(officeEmail.includes(baseFields["Requested resolution"]));
+  assert.equal(texts.length, 2);
+  assert.equal(combined.body.ownerSmsStatus, "sent");
+  assert.equal(combined.body.customerSmsStatus, "sent");
+  assert.equal(ownerTexts().length, 1);
+  assert.ok(texts.some(message => message.To === "+12025550100" && message.Body.includes(records[0].caseNumber)));
+  const ownerAlert = ownerTexts()[0].Body;
+  assert.ok(ownerAlert.includes("Service concern submitted"));
+  assert.ok(ownerAlert.includes(records[0].caseNumber));
+  assert.ok(ownerAlert.includes("Complaints & Concerns"));
+  assert.doesNotMatch(ownerAlert, /drive\.google|Test Customer|test@example|123 Test Street|kitchen counter/i);
 
   assert.equal((await request(legacyFields)).statusCode, 200, "Already-open legacy forms must still submit");
   assert.equal(records[1].confirmationMethod, "separate_checkboxes");
@@ -129,13 +152,13 @@ async function request(confirmations, extraFields = {}, uploads = [pdf]) {
   assert.equal((await request(confirmation, photoFields, photos)).statusCode, 400, "Client cannot claim a PDF is a photo");
   assert.equal(records.length, 2, "Invalid evidence must not create a case or send notifications");
   assert.equal(emails.length, 4);
-  assert.equal(texts, 4);
+  assert.equal(texts.length, 4);
   evidenceFiles["photo-b"].mimeType = "image/jpeg";
   assert.equal((await request(confirmation, photoFields, photos)).statusCode, 200);
   assert.equal(records[2].uploads.length, 2);
   assert.equal(records[2].uploads[1].webViewLink, "https://drive.google.com/file/d/photo-b/view");
   assert.equal(records[2].fields["Evidence review status"], "Supporting evidence provided");
-  assert.deepEqual(ownerSummaries[2], ["Concern types: Area was not cleaned", "Evidence files: 2"]);
+  assert.match(ownerTexts()[2].Body, /Evidence files: 2\n/);
 
   // JSON serialization omits these keys, just like the shorter customer form.
   const simplified = {
@@ -155,19 +178,19 @@ async function request(confirmations, extraFields = {}, uploads = [pdf]) {
   assert.match(empty.body.error, /at least one photo, video, or PDF/);
   assert.equal(records.length, 3, "No record should be saved without evidence");
   assert.equal(emails.length, 6);
-  assert.equal(texts, 6);
+  assert.equal(texts.length, 6);
   assert.equal((await request(confirmation, simplified)).statusCode, 200);
   assert.equal(records[3].fields["Requested resolution"], baseFields["Requested resolution"]);
   assert.equal(records[3].fields["Detailed explanation"], baseFields["Detailed explanation"]);
   for (const key of Object.keys(simplified)) assert.ok(!Object.hasOwn(records[3].fields, key));
   assert.equal(records[3].uploads[0].mimeType, "application/pdf");
-  assert.deepEqual(ownerSummaries[3], ["Evidence files: 1"]);
+  assert.match(ownerTexts()[3].Body, /Evidence files: 1\n/);
   assert.equal((await request(confirmation, simplified, [photos[0]])).statusCode, 400);
   const requestText = "Please call me to discuss the missed spots.\nI'd like to arrange a return visit.";
   assert.equal((await request(confirmation, { ...photoFields, ...simplified, "Requested resolution": requestText }, [photos[0]])).statusCode, 200);
   assert.equal(records[4].fields["Requested resolution"], requestText);
   assert.equal(records[4].uploads.length, 1);
-  assert.deepEqual(ownerSummaries[4], ["Evidence files: 1"]);
+  assert.match(ownerTexts()[4].Body, /Evidence files: 1\n/);
   const batch = Array.from({ length: 101 }, (_, index) => registerPhoto(`photo-${index + 1}`));
   const simplifiedPhotos = { ...photoFields, ...simplified };
   const tooMany = await request(confirmation, simplifiedPhotos, batch);
@@ -175,13 +198,28 @@ async function request(confirmations, extraFields = {}, uploads = [pdf]) {
   assert.match(tooMany.body.error, /no more than 100 files/);
   assert.equal(records.length, 5);
   assert.equal(emails.length, 10);
-  assert.equal(texts, 10);
+  assert.equal(texts.length, 10);
   const fullBatch = batch.slice(0, 100);
   assert.equal((await request(confirmation, simplifiedPhotos, fullBatch)).statusCode, 200);
   assert.deepEqual(records[5].uploads.map(file => file.id), fullBatch.map(file => file.id));
-  assert.deepEqual(ownerSummaries[5], ["Evidence files: 100"]);
+  assert.match(ownerTexts()[5].Body, /Evidence files: 100\n/);
+  failedRecipient = testEnv.QUOTE_EMAIL_TO;
+  const mailFailure = await request(confirmation, simplified);
+  assert.equal(mailFailure.statusCode, 200);
+  assert.deepEqual(mailFailure.body.emailStatus, ["rejected", "fulfilled"]);
+  assert.equal(mailFailure.body.ownerSmsStatus, "sent");
+  failedRecipient = testEnv.FORM_NOTIFICATION_TO;
+  const smsFailure = await request(confirmation, simplified);
+  assert.equal(smsFailure.statusCode, 200);
+  assert.equal(smsFailure.body.ownerSmsStatus, "error");
+  assert.equal(smsFailure.body.customerSmsStatus, "sent");
+  assert.deepEqual(smsFailure.body.emailStatus, ["fulfilled", "fulfilled"]);
+  assert.equal(records.length, 8);
   console.log("Service concern finish tests passed: required combined confirmation, legacy compatibility, saved records and mocked notifications.");
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => {
-  if (originalSecret === undefined) delete process.env.SERVICE_CONCERN_SECRET;
-  else process.env.SERVICE_CONCERN_SECRET = originalSecret;
+  global.fetch = originalFetch;
+  for (const [key, value] of Object.entries(originalEnv)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
 });

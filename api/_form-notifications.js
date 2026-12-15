@@ -170,6 +170,7 @@ function ownerAlertAllowed({ source, eventLabel = 'submitted' } = {}) {
     'Appointment cancellation': ['cancelled'],
     'Appointment change': ['approval required', 'approved', 'declined'],
     'Same-day appointment request': ['submitted'],
+    'Service concern': ['submitted'],
     'Phone call request': ['submitted']
   };
   return Boolean(events[source]?.includes(eventLabel));

@@ -162,31 +162,27 @@ module.exports = async function handler(request, response) {
     const ownerHtml = `<!doctype html><html><body style="font-family:Arial,sans-serif;color:#263b40"><h1 style="color:#073f49">New service concern</h1><p><strong>Case:</strong> ${escapeHtml(session.caseNumber)}</p><p><a href="${escapeHtml(folderLink)}">Open evidence folder</a></p><table style="border-collapse:collapse">${rows(fields)}</table></body></html>`;
 
     const ownerTo = process.env.QUOTE_EMAIL_TO || "Info@imancleaningservice.com";
-    const emailResults = await Promise.allSettled([
-      sendEmail(gmail, emailMessage({ to: ownerTo, replyTo: email, subject: ownerSubject, text: ownerText, html: ownerHtml })),
-      sendEmail(gmail, emailMessage({ to: email, subject: `Service concern received — ${session.caseNumber}`, text: customerText, html: customerHtml }))
-    ]);
     const smsText = `IMAN Cleaning Service: Your service concern was submitted. Case ${session.caseNumber}. Our team will review it and contact you. No refund, recleaning, or reimbursement has been approved by this confirmation. Reply STOP to opt out.`;
-    const customerSms = await sendCustomerSms(phone, smsText).catch((error) => ({ status: "failed", error: clean(error.message, 240) }));
-    const concernTypes = concernPolicy.list(fields["Type of concern"]).join(", ");
-    const ownerSms = await trySendFormSubmissionNotification({
-      source: "Service concern",
-      fields,
-      recordId: session.caseNumber,
-      folderLink,
-      summaryLines: [
-        ...(concernTypes ? [`Concern types: ${concernTypes}`] : []),
-        `Evidence files: ${uploads.length}`
-      ]
-    });
+    const [ownerEmail, customerEmail, customerSms, ownerSms] = await Promise.allSettled([
+      sendEmail(gmail, emailMessage({ to: ownerTo, replyTo: email, subject: ownerSubject, text: ownerText, html: ownerHtml })),
+      sendEmail(gmail, emailMessage({ to: email, subject: `Service concern received — ${session.caseNumber}`, text: customerText, html: customerHtml })),
+      sendCustomerSms(phone, smsText),
+      // Keep personal details and evidence links in the office email and CRM.
+      trySendFormSubmissionNotification({
+        source: "Service concern",
+        eventLabel: "submitted",
+        recordId: session.caseNumber,
+        summaryLines: [`Evidence files: ${uploads.length}`, "Open Complaints & Concerns in the CRM to review."]
+      })
+    ]);
 
     return json(response, 200, {
       ok: true,
       caseNumber: session.caseNumber,
-      emailStatus: emailResults.map((item) => item.status),
-      customerEmailStatus: emailResults[1]?.status === "fulfilled" ? "sent" : "failed",
-      customerSmsStatus: customerSms.status,
-      ownerSmsStatus: ownerSms.status
+      emailStatus: [ownerEmail.status, customerEmail.status],
+      customerEmailStatus: customerEmail.status === "fulfilled" ? "sent" : "failed",
+      customerSmsStatus: customerSms.status === "fulfilled" ? customerSms.value.status : "failed",
+      ownerSmsStatus: ownerSms.status === "fulfilled" ? ownerSms.value.status : "error"
     });
   } catch (error) {
     return json(response, error.statusCode || 500, { error: error.message || "The service concern could not be submitted." });
