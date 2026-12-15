@@ -81,3 +81,62 @@ assert.equal(recoveryStep,1);
 assert.equal(staleState.package,null);
 assert.equal(staleState.promo,null);
 assert.equal(staleState.highestStageReached,2);
+
+// Run the actual URL preset, eligibility transition and hours submission.
+// A preset formerly opened the property questions and priced a Standard job.
+const section = (start, end) => {
+  const from = source.indexOf(start);
+  const to = source.indexOf(end, from);
+  assert(from >= 0 && to > from, start);
+  return source.slice(from, to);
+};
+const overlay = { hidden: true, querySelector() { return null; } };
+const fields = { requestedService: {}, propertyStatus: {}, zip: { value: '11421' } };
+const state = {};
+const browser = vm.createContext({
+  state, form: { elements: fields }, URLSearchParams, qualificationCompleteOverlay: overlay,
+  window: { location: { search: '?service=hourly' }, setTimeout(fn) { fn(); }, clearTimeout() {} },
+  qualificationCompleteTimer: 0, closeQualificationComplete() { overlay.hidden = true; },
+  enterPropertyTypeChoice() { assert.fail('Hourly should skip room questions'); },
+  enterServiceChoice() { assert.fail('The link has already selected Hourly'); },
+  organizationHoursInput: { value: '6', max: '23', focus() {} },
+  hourlyDetailsTitle: null, hourlyDetailsHelp: null, wizardDialog: null, syncMobileQuestion() {},
+  setStatus() {}, status: {}, showQuoteContact() { state.contactShown = true; }
+});
+vm.runInContext([
+  section('  const preset =', '  const serviceAddress ='),
+  section('  const showQualificationComplete =', '  const showQuoteContact ='),
+  section('  const enterOrganizationDetails =', '  const enterServiceChoice ='),
+  'showQualificationComplete();'
+].join('\n'), browser);
+assert.equal(overlay.hidden, true);
+assert.equal(browser.organizationMode, true);
+assert.equal(browser.propertyTypeMode, false);
+const submitHours = section('    if (organizationMode) {\n      const selectedHours', '    if (serviceChoiceMode)');
+vm.runInContext('(function(){' + submitHours + '})()', browser);
+assert.equal(state.contactShown, true);
+assert.equal(state.serviceKey, 'hourly');
+assert.equal(state.pricingMode, 'hourly_formula');
+assert.equal(state.eligibility.requestedService, 'hourly');
+assert.equal(state.eligibility.serviceZip, '11421');
+assert.equal(saved.validateAndPrice(state).pkg.priceCents, 48000);
+
+// A prior draft of the broken link must not restore a room-based price or slot.
+const normalizeDraft = vm.runInNewContext(
+  section('  const restoreBookingDraft =', '    suspendDraftSaving = true;') + 'return draft; }; restoreBookingDraft',
+  { serviceArea: { normalize: zip => zip }, canUseInstantQuoteZip: () => true }
+);
+const oldDraft = {
+  fields: { zip: '11421', requestedService: 'hourly', schedule: 'old-time' },
+  quoteContactFields: { quoteEmail: 'example@example.test' },
+  state: { step: 4, pricingMode: 'standard_formula', package: { price: 266 }, highestStageReached: 7 }
+};
+const recovered = normalizeDraft(oldDraft);
+assert.equal(recovered.state.package, undefined);
+assert.equal(recovered.fields.schedule, '');
+assert.equal(recovered.view.organizationMode, true);
+assert.equal(recovered.state.highestStageReached, 2);
+assert.equal(recovered.quoteContactFields.quoteEmail, 'example@example.test');
+const validDraft = { ...oldDraft, state: { ...oldDraft.state, pricingMode: 'hourly_formula', package: quote } };
+assert.equal(normalizeDraft(validDraft), validDraft);
+console.log('Direct Hourly link, saved quote pricing and stale draft recovery passed.');

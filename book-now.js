@@ -2142,7 +2142,9 @@
     window.setTimeout(() => qualificationCompleteOverlay.querySelector(".booking-complete-dialog")?.focus(), 40);
     qualificationCompleteTimer = window.setTimeout(() => {
       qualificationCompleteTimer = 0;
-      if (value("requestedService")) enterPropertyTypeChoice();
+      const selectedService = value("requestedService");
+      if (selectedService === "hourly") enterOrganizationDetails();
+      else if (selectedService) enterPropertyTypeChoice();
       else enterServiceChoice();
     }, 1000);
   };
@@ -2177,6 +2179,7 @@
     propertyTypeMode = false;
     unitCountMode = false;
     quoteDetailsMode = false;
+    closeQualificationComplete();
     if (hourlyDetailsTitle) {
       hourlyDetailsTitle.textContent = crmQuoteMode ? "How many additional work-hours?" : "How many work-hours do you need to hire us for?";
     }
@@ -4964,6 +4967,20 @@
       // Older drafts could be saved before the customer confirmed a service ZIP.
       openZipGate(zip => restoreBookingDraft({ ...draft, fields: { ...draft.fields, zip } }));
       return true;
+    }
+
+    // Old Hourly links could save room questions or a Standard price. Keep
+    // eligibility and contact fields, but ask for hours before pricing again.
+    if (draft.fields.requestedService === "hourly" && (
+      draft.view?.propertyTypeMode || draft.view?.unitCountMode || draft.view?.quoteDetailsMode ||
+      draft.view?.conditionMode || (draft.state?.package && draft.state.pricingMode !== "hourly_formula")
+    )) {
+      draft = {
+        ...draft,
+        fields: { ...draft.fields, schedule: "" },
+        state: { step: 1, highestStageReached: 2, serviceKey: "hourly", unitDetails: [{}] },
+        view: { organizationMode: true }
+      };
     }
 
     suspendDraftSaving = true;
