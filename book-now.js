@@ -400,16 +400,23 @@
   const showRecurringInitialDialog = () => {
     if (recurringInitialDialog && !recurringInitialDialog.open) recurringInitialDialog.showModal();
   };
-  recurringInitialButtons.forEach(button => button.addEventListener("click", () => {
-    recurringInitialAnswer = button.dataset.recurringInitial;
+  const syncRecurringDetails = () => {
     recurringInitialButtons.forEach(choice => {
-      const selected = choice === button;
+      const selected = choice.dataset.recurringInitial === recurringInitialAnswer;
       choice.classList.toggle("is-selected", selected);
       choice.setAttribute("aria-pressed", String(selected));
     });
     recurringReference.hidden = recurringInitialAnswer !== "yes";
     recurringPlanPanel.hidden = recurringInitialAnswer !== "yes" || !recurringVerifiedOrder || Boolean(recurringPlanContext?.locked);
     recurringPlanSummary.hidden = recurringInitialAnswer !== "yes" || !recurringPlanContext?.plan;
+    if (!recurringPlanSummary.hidden) {
+      const { plan, percent, windowStart, windowEnd } = recurringPlanContext;
+      recurringPlanSummary.textContent = `Your plan: ${plan === "biweekly" ? "Every two weeks" : plan === "weekly" ? "Weekly" : "Monthly"} · ${percent}% off. Next cleaning window: ${windowStart} to ${windowEnd}. Contact us to change plans.`;
+    }
+  };
+  recurringInitialButtons.forEach(button => button.addEventListener("click", () => {
+    recurringInitialAnswer = button.dataset.recurringInitial;
+    syncRecurringDetails();
     setStatus(document.querySelector("[data-eligibility-status]"), "");
     if (recurringInitialAnswer === "no") showRecurringInitialDialog();
     else recurringOrderNumberInput?.focus();
@@ -1435,7 +1442,7 @@
       const questions = pricingDetailQuestions(current, value("requestedService"));
       return HOME_DETAIL_KEYS.has(questions[state.currentDetailQuestionIndex]?.key) ? 3 : 4;
     }
-    if (serviceChoiceMode || propertyTypeMode || unitCountMode) return 2;
+    if (serviceChoiceMode || recurringDetailsMode || propertyTypeMode || unitCountMode) return 2;
     return 1;
   };
   const stageIsApplicable = (stageNumber) => (
@@ -1860,6 +1867,7 @@
       return;
     }
     if (recurringDetailsMode) {
+      syncRecurringDetails();
       allMobileQuestions.forEach((question) => question.classList.remove("is-mobile-current"));
       if (organizationForm) organizationForm.hidden = true;
       if (serviceChoiceForm) serviceChoiceForm.hidden = true;
@@ -1940,6 +1948,7 @@
     if (serviceChoiceMode) {
       allMobileQuestions.forEach((question) => question.classList.remove("is-mobile-current"));
       if (organizationForm) organizationForm.hidden = true;
+      if (recurringDetailsForm) recurringDetailsForm.hidden = true;
       if (propertyTypeForm) propertyTypeForm.hidden = true;
       if (unitCountForm) unitCountForm.hidden = true;
       if (quoteDetailsForm) quoteDetailsForm.hidden = true;
@@ -2142,11 +2151,15 @@
     window.setTimeout(() => qualificationCompleteOverlay.querySelector(".booking-complete-dialog")?.focus(), 40);
     qualificationCompleteTimer = window.setTimeout(() => {
       qualificationCompleteTimer = 0;
-      const selectedService = value("requestedService");
-      if (selectedService === "hourly") enterOrganizationDetails();
-      else if (selectedService) enterPropertyTypeChoice();
-      else enterServiceChoice();
+      continueWithService(value("requestedService"));
     }, 1000);
+  };
+  const continueWithService = (selectedService) => {
+    if (!selectedService) enterServiceChoice();
+    else if (selectedService === "hourly") enterOrganizationDetails();
+    else if (selectedService === "recurring") enterRecurringDetails();
+    else if (crmQuoteMode && value("propertyType")) enterUnitCountChoice();
+    else enterPropertyTypeChoice();
   };
   const showQuoteContact = ({ invalidEmail = false } = {}) => {
     if (crmQuoteMode) { if (isOrganizationPath() || requireRoomConditions()) showCrmPriorities(); return; }
@@ -2216,6 +2229,7 @@
     propertyTypeMode = false;
     unitCountMode = false;
     quoteDetailsMode = false;
+    closeQualificationComplete();
     syncMobileQuestion();
     wizardDialog?.scrollTo({ top: 0, behavior: "smooth" });
     window.setTimeout(() => (recurringInitialAnswer === "yes" ? recurringOrderNumberInput : recurringInitialButtons[0])?.focus(), 40);
@@ -2320,6 +2334,7 @@
       goToStep(1);
       organizationMode = false;
       serviceChoiceMode = false;
+      recurringDetailsMode = false;
       propertyTypeMode = false;
       unitCountMode = false;
       quoteDetailsMode = false;
@@ -3840,19 +3855,8 @@
         serviceChoiceButtons[0]?.focus();
         return;
       }
-      if (selectedService === "hourly") {
-        setStatus(status, "");
-        enterOrganizationDetails();
-        return;
-      }
-      if (selectedService === "recurring") {
-        setStatus(status, "");
-        enterRecurringDetails();
-        return;
-      }
       setStatus(status, "");
-      if (crmQuoteMode && value('propertyType')) enterUnitCountChoice();
-      else enterPropertyTypeChoice();
+      continueWithService(selectedService);
       return;
     }
     if (recurringDetailsMode) {
@@ -3941,15 +3945,12 @@
         setStatus(status, "");
         recurringVerifiedOrder = previousOrderNumber;
         recurringPlanContext = data;
-        recurringPlanPanel.hidden = Boolean(data.locked);
+        syncRecurringDetails();
         if (!data.plan) {
-          recurringPlanPanel.hidden = false;
           form.elements.recurringPlan.focus();
           return;
         }
         form.elements.recurringPlan.value = data.plan;
-        recurringPlanSummary.hidden = false;
-        recurringPlanSummary.textContent = `Your plan: ${data.plan === "biweekly" ? "Every two weeks" : data.plan === "weekly" ? "Weekly" : "Monthly"} · ${data.percent}% off. Next cleaning window: ${data.windowStart} to ${data.windowEnd}. Contact us to change plans.`;
         if (data.repeatBooking && data.locked && !recurringManualEntry.checked) {
           const sent = await fetch("/api/booking/recurring-discount", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "request-repeat-code", previousOrderNumber }) });
           const challenge = await sent.json();
@@ -4969,17 +4970,24 @@
       return true;
     }
 
-    // Old Hourly links could save room questions or a Standard price. Keep
-    // eligibility and contact fields, but ask for hours before pricing again.
-    if (draft.fields.requestedService === "hourly" && (
-      draft.view?.propertyTypeMode || draft.view?.unitCountMode || draft.view?.quoteDetailsMode ||
-      draft.view?.conditionMode || (draft.state?.package && draft.state.pricingMode !== "hourly_formula")
-    )) {
+    // Older links could skip hours or recurring verification. Keep the
+    // customer's answers, but discard any price or appointment from that path.
+    const inRoomDetails = draft.view?.propertyTypeMode || draft.view?.unitCountMode ||
+      draft.view?.quoteDetailsMode || draft.view?.conditionMode;
+    const needsHours = draft.fields.requestedService === "hourly" &&
+      (inRoomDetails || (draft.state?.package && draft.state.pricingMode !== "hourly_formula"));
+    const needsRecurringOrder = draft.fields.requestedService === "recurring" &&
+      (inRoomDetails || draft.state?.package) &&
+      (!String(draft.fields.recurringOrderNumber || "").trim() || !draft.fields.recurringPlan);
+    if (needsHours || needsRecurringOrder) {
       draft = {
         ...draft,
         fields: { ...draft.fields, schedule: "" },
-        state: { step: 1, highestStageReached: 2, serviceKey: "hourly", unitDetails: [{}] },
-        view: { organizationMode: true }
+        state: {
+          step: 1, highestStageReached: 2, serviceKey: draft.fields.requestedService,
+          unitDetails: needsHours ? [{}] : draft.state?.unitDetails || [{}]
+        },
+        view: needsHours ? { organizationMode: true } : { recurringDetailsMode: true }
       };
     }
 
