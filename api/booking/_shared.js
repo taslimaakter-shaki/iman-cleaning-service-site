@@ -1364,6 +1364,13 @@ function recommendResidentialService(eligibility = {}) {
     return { type: "instant", serviceKey: "post", reason: "A recently renovated or constructed property qualifies for Post-Construction Cleaning." };
   }
   if (propertyStatus === "moving") {
+    if (!roomConditions.hasMovingEligibility(eligibility)) {
+      return {
+        type: "ineligible",
+        internalReason: "moving_not_empty",
+        reason: "Choose move-in or move-out and confirm that the property will be completely empty or mostly empty at the time of cleaning."
+      };
+    }
     return { type: "instant", serviceKey: "move", reason: "An empty property being prepared before or after a move qualifies for Move-In / Move-Out Cleaning." };
   }
   if (requestedService === "details") {
@@ -2477,6 +2484,7 @@ module.exports = {
   nextAvailableSlotForDate,
   toZonedIso,
   readJsonBody,
+  hasMovingEligibility: roomConditions.hasMovingEligibility,
   recommendResidentialService,
   supabaseRequest,
   syncBookingToGoogleCalendar,

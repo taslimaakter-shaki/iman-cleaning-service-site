@@ -290,6 +290,20 @@ const get=url=>handler({method:'GET',headers:{host:'example.test'},query:{token:
  assert.equal(legacyMovingSaved.status,201,legacyMovingSaved.error);
  const legacyMovingOpened=await get(legacyMovingSaved.quoteUrl);
  assert.equal(legacyMovingOpened.package.priceCents,15000);
+ // Older direct links skipped both answers. A stored price must not bypass the check.
+ const incompleteMoving={...movingBody,eligibility:{...movingBody.eligibility,movingDirection:''}};
+ delete incompleteMoving.eligibility.emptyByService;
+ assert.equal((await post(incompleteMoving)).status,409);
+ assert.equal((await post({...movingBody,eligibility:{...movingBody.eligibility,emptyByService:'no'}})).status,409);
+ const moveId='OLDMOVE1',moveToken=handler.encodeSavedQuote({version:1,quoteId:moveId,expiresAt});
+ for(const packageSnapshot of [undefined,legacyMovingOpened.package]){
+   records.set(moveId,{quoteId:moveId,...incompleteMoving,expiresAt,packageSnapshot});
+   const reopen=await get('https://example.test/book-now?quote='+moveToken);
+   assert.equal(reopen.status,200,reopen.error);
+   assert.equal(reopen.requiresMovingUpdate,true);
+   assert.equal(reopen.package,null);
+   assert.equal(reopen.unitDetails[0].kitchens,1);
+ }
  const upgradedMoving={...movingBody,previousQuoteToken:new URL(legacyMovingSaved.quoteUrl).searchParams.get('quote'),
    eligibility:{...movingBody.eligibility,movingKitchenPricingVersion:1},
    unitDetails:movingBody.unitDetails.map(unit=>({...unit,movingKitchens:[{excludeKitchenItems:'no',cabinetCount:12,drawerCount:6}]}))};

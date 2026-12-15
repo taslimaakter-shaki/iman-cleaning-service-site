@@ -68,7 +68,8 @@
     bookingWizard.hidden = false;
     document.body.classList.add("booking-wizard-open");
     window.setTimeout(() => {
-      if (bookingWizard.hidden || (quoteContactOverlay && !quoteContactOverlay.hidden)) return;
+      if (bookingWizard.hidden || (quoteContactOverlay && !quoteContactOverlay.hidden) ||
+          document.querySelector("[data-moving-eligibility]:not([hidden])")) return;
       wizardDialog?.scrollTo({ top: 0 });
       form.querySelector(".is-mobile-current [data-answer-choice], .is-mobile-current input:not([type='hidden']), [data-step]:not([hidden]) button")?.focus();
     }, 50);
@@ -558,8 +559,7 @@
   const presetService = preset.get("service");
   if (["standard", "deep", "move", "post", "hourly", "recurring"].includes(presetService)) {
     state.unitDetails = [{}];
-    form.elements.propertyStatus.value =
-      presetService === "move" ? "moving" : "occupied";
+    form.elements.propertyStatus.value = "occupied";
     form.elements.requestedService.value = presetService;
   }
 
@@ -1995,6 +1995,7 @@
     condition: value("condition"),
     requestedService: value("requestedService"),
     movingDirection: value("movingDirection"),
+    ...(value("requestedService") === "move" ? { emptyByService: value("emptyByService") } : {}),
     constructionFinished: value("constructionFinished"),
     contractorItemsRemoved: value("contractorItemsRemoved"),
     serviceIntent: value("serviceIntent"),
@@ -2158,6 +2159,7 @@
     if (!selectedService) enterServiceChoice();
     else if (selectedService === "hourly") enterOrganizationDetails();
     else if (selectedService === "recurring") enterRecurringDetails();
+    else if (selectedService === "move" && !crmQuoteMode) openMovingEligibility();
     else if (crmQuoteMode && value("propertyType")) enterUnitCountChoice();
     else enterPropertyTypeChoice();
   };
@@ -2217,6 +2219,7 @@
     syncMobileQuestion();
     wizardDialog?.scrollTo({ top: 0, behavior: "smooth" });
     window.setTimeout(() => {
+      if (movingEligibilityOverlay && !movingEligibilityOverlay.hidden) return;
       const selected = serviceChoiceButtons.find((button) => button.classList.contains("is-selected"));
       (selected || serviceChoiceButtons[0])?.focus();
     }, 40);
@@ -3424,9 +3427,7 @@
     button.addEventListener("click", () => {
       const selectedService = button.dataset.bookingService;
       if (selectedService === "move" && !crmQuoteMode) {
-        if (movingEligibilityStatus) setStatus(movingEligibilityStatus, "");
-        if (movingEligibilityOverlay) movingEligibilityOverlay.hidden = false;
-        window.setTimeout(() => movingEligibilityForm?.elements.movingDirection?.focus(), 40);
+        openMovingEligibility();
         return;
       }
       if (selectedService === "post" && !crmQuoteMode) {
@@ -3480,6 +3481,17 @@
   document.querySelectorAll("[data-close-service-preview]").forEach((control) => {
     control.addEventListener("click", closeServicePreview);
   });
+  const openMovingEligibility = () => {
+    // Back and "Choose another service" must lead to the menu even on a direct link.
+    if (!serviceChoiceMode) enterServiceChoice();
+    if (movingEligibilityStatus) setStatus(movingEligibilityStatus, "");
+    movingEligibilityForm.elements.movingDirection.value = value("movingDirection");
+    movingEligibilityForm.elements.movingEmpty.value = value("emptyByService");
+    movingEligibilityOverlay.hidden = false;
+    window.setTimeout(() => {
+      if (!movingEligibilityOverlay.hidden) movingEligibilityForm.elements.movingDirection.focus();
+    }, 40);
+  };
   const closeMovingEligibility = () => {
     if (movingEligibilityOverlay) movingEligibilityOverlay.hidden = true;
     serviceChoiceButtons.find((button) => button.dataset.bookingService === "move")?.focus();
@@ -3495,6 +3507,11 @@
     if (isEmpty !== "yes") {
       form.elements.requestedService.value = "";
       form.elements.propertyStatus.value = "occupied";
+      form.elements.movingDirection.value = "";
+      form.elements.emptyByService.value = "";
+      delete form.dataset.movingDirection;
+      invalidateDownstreamAfterEdit();
+      syncServiceChoice();
       closeMovingEligibility();
       showQualificationRedirect("moving_not_empty");
       return;
@@ -3502,6 +3519,7 @@
     form.elements.requestedService.value = "move";
     form.elements.propertyStatus.value = "moving";
     form.elements.movingDirection.value = direction;
+    form.elements.emptyByService.value = isEmpty;
     form.dataset.movingDirection = direction;
     invalidateDownstreamAfterEdit();
     syncServiceChoice();
@@ -4870,7 +4888,8 @@
       syncPropertyTypeChoice();
       allMobileQuestions.forEach(syncAnswerChoices);
       syncUnitCount();
-      if (state.serviceKey === "hourly" && Number(organizationHoursInput.value) > Number(organizationHoursInput.max)) {
+      const needsMovingCheck = state.serviceKey === "move" && !window.ImanBookingConditions.hasMovingEligibility(data.eligibility);
+      if (needsMovingCheck || (state.serviceKey === "hourly" && Number(organizationHoursInput.value) > Number(organizationHoursInput.max))) {
         resetAppointmentSelection();
         state.package = null;
         state.promo = null;
@@ -4880,6 +4899,10 @@
         closeZipGate();
         openWizard();
         goToStep(1);
+        if (needsMovingCheck) {
+          openMovingEligibility();
+          return;
+        }
         enterOrganizationDetails();
         setStatus(document.querySelector("[data-eligibility-status]"), "This older quote exceeds the 23-work-hour daily limit. Choose 4–23 work-hours to update your quote.");
         return;
@@ -4970,7 +4993,7 @@
       return true;
     }
 
-    // Older links could skip hours or recurring verification. Keep the
+    // Older links could skip service-specific questions. Keep the
     // customer's answers, but discard any price or appointment from that path.
     const inRoomDetails = draft.view?.propertyTypeMode || draft.view?.unitCountMode ||
       draft.view?.quoteDetailsMode || draft.view?.conditionMode;
@@ -4979,7 +5002,9 @@
     const needsRecurringOrder = draft.fields.requestedService === "recurring" &&
       (inRoomDetails || draft.state?.package) &&
       (!String(draft.fields.recurringOrderNumber || "").trim() || !draft.fields.recurringPlan);
-    if (needsHours || needsRecurringOrder) {
+    const needsMovingCheck = draft.fields.requestedService === "move" &&
+      (inRoomDetails || draft.state?.package) && !window.ImanBookingConditions.hasMovingEligibility(draft.fields);
+    if (needsHours || needsRecurringOrder || needsMovingCheck) {
       draft = {
         ...draft,
         fields: { ...draft.fields, schedule: "" },
@@ -4987,7 +5012,8 @@
           step: 1, highestStageReached: 2, serviceKey: draft.fields.requestedService,
           unitDetails: needsHours ? [{}] : draft.state?.unitDetails || [{}]
         },
-        view: needsHours ? { organizationMode: true } : { recurringDetailsMode: true }
+        view: needsHours ? { organizationMode: true } :
+          needsMovingCheck ? { serviceChoiceMode: true } : { recurringDetailsMode: true }
       };
     }
 
@@ -5117,6 +5143,7 @@
       if (restoredStep === 4) syncCheckoutReview();
       goToStep(restoredStep);
       closeZipGate();
+      if (needsMovingCheck) openMovingEligibility();
       const saveCopy = document.querySelector("[data-booking-save-copy]");
       if (saveCopy) saveCopy.textContent = "Saved progress restored";
       suspendDraftSaving = false;

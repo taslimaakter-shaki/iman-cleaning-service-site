@@ -12,6 +12,8 @@
   // Version 5 increases new kitchen grease extras to 80% Moderate and 100% Heavy.
   const VERSION = 5;
   const supportedVersion = version => [1, 2, 3, 4, VERSION].includes(version);
+  const hasMovingEligibility = answers =>
+    ["move-in", "move-out"].includes(answers?.movingDirection) && answers.emptyByService === "yes";
   const definitions = {
     clutter: {
       title: "How cluttered are the rooms?", label: "Clutter",
@@ -127,5 +129,5 @@
       }))];
     }));
   }
-  return { VERSION, supportedVersion, definitions, roomsForUnit, applicable, levelFor, choicesFor, reconcile, validate };
+  return { VERSION, supportedVersion, hasMovingEligibility, definitions, roomsForUnit, applicable, levelFor, choicesFor, reconcile, validate };
 });
