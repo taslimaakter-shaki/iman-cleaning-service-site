@@ -69,7 +69,7 @@
     document.body.classList.add("booking-wizard-open");
     window.setTimeout(() => {
       if (bookingWizard.hidden || (quoteContactOverlay && !quoteContactOverlay.hidden) ||
-          document.querySelector("[data-moving-eligibility]:not([hidden])")) return;
+          document.querySelector("[data-moving-eligibility]:not([hidden]), [data-post-construction-screening]:not([hidden])")) return;
       wizardDialog?.scrollTo({ top: 0 });
       form.querySelector(".is-mobile-current [data-answer-choice], .is-mobile-current input:not([type='hidden']), [data-step]:not([hidden]) button")?.focus();
     }, 50);
@@ -2160,6 +2160,7 @@
     else if (selectedService === "hourly") enterOrganizationDetails();
     else if (selectedService === "recurring") enterRecurringDetails();
     else if (selectedService === "move" && !crmQuoteMode) openMovingEligibility();
+    else if (selectedService === "post" && !crmQuoteMode) openPostConstructionScreening();
     else if (crmQuoteMode && value("propertyType")) enterUnitCountChoice();
     else enterPropertyTypeChoice();
   };
@@ -2219,7 +2220,7 @@
     syncMobileQuestion();
     wizardDialog?.scrollTo({ top: 0, behavior: "smooth" });
     window.setTimeout(() => {
-      if (movingEligibilityOverlay && !movingEligibilityOverlay.hidden) return;
+      if (!movingEligibilityOverlay.hidden || !postConstructionScreeningOverlay.hidden) return;
       const selected = serviceChoiceButtons.find((button) => button.classList.contains("is-selected"));
       (selected || serviceChoiceButtons[0])?.focus();
     }, 40);
@@ -3431,8 +3432,7 @@
         return;
       }
       if (selectedService === "post" && !crmQuoteMode) {
-        if (postConstructionScreeningOverlay) postConstructionScreeningOverlay.hidden = false;
-        window.setTimeout(() => postConstructionScreeningForm?.elements.constructionFinished?.focus(), 40);
+        openPostConstructionScreening();
         return;
       }
       form.elements.requestedService.value = selectedService;
@@ -3529,6 +3529,16 @@
     persistBookingDraft();
     enterPropertyTypeChoice();
   });
+  const openPostConstructionScreening = () => {
+    if (!serviceChoiceMode) enterServiceChoice();
+    setStatus(document.querySelector("[data-post-construction-screening-status]"), "");
+    postConstructionScreeningForm.elements.constructionFinished.value = value("constructionFinished");
+    postConstructionScreeningForm.elements.contractorItemsRemoved.value = value("contractorItemsRemoved");
+    postConstructionScreeningOverlay.hidden = false;
+    window.setTimeout(() => {
+      if (!postConstructionScreeningOverlay.hidden) postConstructionScreeningForm.elements.constructionFinished.focus();
+    }, 40);
+  };
   const closePostConstructionScreening = () => {
     if (postConstructionScreeningOverlay) postConstructionScreeningOverlay.hidden = true;
     serviceChoiceButtons.find((button) => button.dataset.bookingService === "post")?.focus();
@@ -3542,6 +3552,12 @@
     const constructionFinished = postConstructionScreeningForm.elements.constructionFinished.value;
     const contractorItemsRemoved = postConstructionScreeningForm.elements.contractorItemsRemoved.value;
     if (constructionFinished !== "yes" || contractorItemsRemoved !== "yes") {
+      if (value("requestedService") === "post") {
+        form.elements.propertyStatus.value = "occupied";
+        form.elements.constructionFinished.value = "";
+        form.elements.contractorItemsRemoved.value = "";
+        invalidateDownstreamAfterEdit();
+      }
       const status = document.querySelector("[data-post-construction-screening-status]");
       setStatus(status, "We cannot provide post-construction cleaning unless all construction work is finished and all contractor tools, unused materials, and equipment will be removed before the appointment.");
       return;
@@ -5004,7 +5020,11 @@
       (!String(draft.fields.recurringOrderNumber || "").trim() || !draft.fields.recurringPlan);
     const needsMovingCheck = draft.fields.requestedService === "move" &&
       (inRoomDetails || draft.state?.package) && !window.ImanBookingConditions.hasMovingEligibility(draft.fields);
-    if (needsHours || needsRecurringOrder || needsMovingCheck) {
+    const needsConstructionCheck = draft.fields.requestedService === "post" &&
+      (inRoomDetails || draft.state?.package) &&
+      (draft.fields.propertyStatus !== "renovated" || draft.fields.constructionFinished !== "yes" ||
+        draft.fields.contractorItemsRemoved !== "yes" || (draft.state?.package && draft.state.pricingMode !== "post_formula"));
+    if (needsHours || needsRecurringOrder || needsMovingCheck || needsConstructionCheck) {
       draft = {
         ...draft,
         fields: { ...draft.fields, schedule: "" },
@@ -5013,7 +5033,7 @@
           unitDetails: needsHours ? [{}] : draft.state?.unitDetails || [{}]
         },
         view: needsHours ? { organizationMode: true } :
-          needsMovingCheck ? { serviceChoiceMode: true } : { recurringDetailsMode: true }
+          needsRecurringOrder ? { recurringDetailsMode: true } : { serviceChoiceMode: true }
       };
     }
 
@@ -5144,6 +5164,7 @@
       goToStep(restoredStep);
       closeZipGate();
       if (needsMovingCheck) openMovingEligibility();
+      if (needsConstructionCheck) openPostConstructionScreening();
       const saveCopy = document.querySelector("[data-booking-save-copy]");
       if (saveCopy) saveCopy.textContent = "Saved progress restored";
       suspendDraftSaving = false;

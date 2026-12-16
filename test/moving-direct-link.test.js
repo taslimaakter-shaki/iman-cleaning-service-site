@@ -31,6 +31,7 @@ const browser = vm.createContext({
   closeQualificationComplete() { complete.hidden = true; },
   serviceChoiceButtons: [], serviceChoiceMode: false, wizardDialog: null,
   movingEligibilityOverlay: dialog, movingEligibilityForm: moving, movingEligibilityStatus: null,
+  postConstructionScreeningOverlay: { hidden: true },
   enterPropertyTypeChoice() { propertyShown = true; },
   showQualificationRedirect(reason) { redirect = reason; },
   syncMobileQuestion: noop, setStatus: noop, syncServiceChoice: noop,
