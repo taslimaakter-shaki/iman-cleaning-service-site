@@ -33,7 +33,7 @@ assert.doesNotMatch(browserCode, /uploadOrganizationPhotos|organizationPhotoFile
 assert.match(html, /data-booking-service="hourly"/);
 assert.match(html, /data-booking-service="recurring"/);
 assert.match(html, /data-booking-service="post"/);
-assert.match(browserCode, /\["standard", "deep", "move", "post", "hourly", "recurring"\]\.includes\(presetService\)/);
+assert.match(browserCode, /\["deep", "move", "post", "hourly", "recurring"\]\.includes\(presetService\)/);
 assert.match(browserCode, /selectedService === "hourly"/);
 assert.doesNotMatch(browserCode, /serviceChoiceFromCategory|resumeEligibilityAfterServiceChoice/);
 assert.doesNotMatch(browserCode, /quote\.html\?category=residential&service=hourly/);

@@ -143,8 +143,8 @@ ANSWER: There isn’t one minimum that applies to every service. The pricing pag
 1.07 QUESTION: How much is a deep cleaning?
 ANSWER: Deep-cleaning pricing depends on your rooms, selected tasks, and the property's condition. Enter those details through our pricing link for your estimate or custom-quote guidance.
 
-1.08 QUESTION: How much is a standard cleaning?
-ANSWER: Standard-cleaning pricing is based on your home's details and selected extras. The pricing link will calculate the price before you choose an appointment.
+1.08 QUESTION: How much is recurring cleaning?
+ANSWER: Recurring Cleaning is available to returning clients after a completed, paid visit. Pricing is based on your home's details and selected extras. The pricing link will calculate the price before you choose an appointment.
 
 1.09 QUESTION: How much is move-in or move-out cleaning?
 ANSWER: Enter your property details and select moving cleaning through our pricing link. The property should be empty for the appointment, and renovation dust or unusual conditions may require a custom quote.
@@ -392,16 +392,16 @@ ANSWER: No. Sending the request only asks our team to review availability. After
 5. CLEANING SERVICES
 
 5.01 QUESTION: What cleaning services do you offer?
-ANSWER: We offer residential and commercial cleaning, including standard, deep, moving, Airbnb turnover, hourly, and custom detail or post-construction cleaning. The pricing page helps you choose the right route for your needs.
+ANSWER: We offer residential and commercial cleaning, including recurring, deep, moving, Airbnb turnover, hourly, and custom detail or post-construction cleaning. The pricing page helps you choose the right route for your needs.
 
-5.02 QUESTION: What is included in standard cleaning?
-ANSWER: Standard cleaning covers routine care of accessible living areas, kitchens, bathrooms, and floors, including dusting, vacuuming, mopping, surface wiping, and emptying bins. Appliance interiors and other extras are not automatically included.
+5.02 QUESTION: What is included in recurring cleaning?
+ANSWER: Recurring cleaning covers routine care of accessible living areas, kitchens, bathrooms, and floors, including dusting, vacuuming, mopping, surface wiping, and emptying bins. Appliance interiors and other extras are not automatically included.
 
 5.03 QUESTION: What is included in deep cleaning?
 ANSWER: Deep cleaning gives more attention to built-up dirt, kitchens, bathrooms, baseboards, and accessible surfaces than routine cleaning. Please review the included tasks and any interior-cleaning selections in your written quote before booking.
 
-5.04 QUESTION: What is the difference between standard and deep cleaning?
-ANSWER: Standard cleaning maintains a home that is already in reasonable condition. Deep cleaning allows more attention to buildup and detailed cleaning; neither is a substitute for restoration, biohazard work, or post-construction cleaning.
+5.04 QUESTION: What is the difference between recurring and deep cleaning?
+ANSWER: Recurring cleaning maintains a home that is already in reasonable condition. Deep cleaning allows more attention to buildup and detailed cleaning; neither is a substitute for restoration, biohazard work, or post-construction cleaning.
 
 5.05 QUESTION: Do you offer move-in cleaning?
 ANSWER: Yes. Move-in cleaning is intended for an empty home before you settle in. Use the pricing page and disclose any renovation work or unusual conditions.
@@ -449,7 +449,7 @@ ANSWER: We can review surface cleaning after the water problem has been resolved
 ANSWER: Those conditions need a custom safety and scope review. A request is not a promise of service, and hazardous conditions or obstructed access may require a specialist before our team can work.
 
 5.20 QUESTION: Do you clean occupied and furnished homes?
-ANSWER: Yes, standard and deep cleaning can be requested for occupied, furnished homes. Keep work areas safely accessible; heavy furniture moving is not included.
+ANSWER: Yes, recurring and deep cleaning can be requested for occupied, furnished homes. Keep work areas safely accessible; heavy furniture moving is not included.
 
 5.21 QUESTION: Do you clean empty properties?
 ANSWER: Yes. Move-in/move-out cleaning is designed for empty properties. If there has been construction or water damage, disclose it so the request follows the correct review process.
@@ -477,13 +477,13 @@ ANSWER: We do not offer a standalone window cleaning service.
 ANSWER: Reachable interior windows are included with move-in/move-out cleaning at no extra charge.
 
 6.06 QUESTION: Do you wash walls?
-ANSWER: Wall washing is not included in the regular standard, deep, or moving-cleaning rate. Please request it separately so our team can review the surface, condition, and safe method before agreeing to the work.
+ANSWER: Wall washing is not included in the recurring, deep, or moving-cleaning rate. Please request it separately so our team can review the surface, condition, and safe method before agreeing to the work.
 
 6.07 QUESTION: Do you clean baseboards?
-ANSWER: Yes. Standard cleaning includes dry dusting of baseboards, while deep and moving cleaning include more attention to them. Heavy buildup or specialized scrubbing needs to be discussed in the agreed scope.
+ANSWER: Yes. Recurring cleaning includes dry dusting of baseboards, while deep and moving cleaning include more attention to them. Heavy buildup or specialized scrubbing needs to be discussed in the agreed scope.
 
 6.08 QUESTION: Do you clean blinds?
-ANSWER: Blinds are not automatically included in standard or deep cleaning. Request them as a specific detail-cleaning task so our team can review the material, condition, and access.
+ANSWER: Blinds are not automatically included in recurring or deep cleaning. Request them as a specific detail-cleaning task so our team can review the material, condition, and access.
 
 6.09 QUESTION: Do you clean ceiling fans?
 ANSWER: Please include ceiling fans in your requested tasks. Our team must confirm safe access and the scope; high or fragile fixtures should not be assumed included.
@@ -501,19 +501,19 @@ ANSWER: You can include a basement in your request, but describe its condition a
 ANSWER: Garage cleaning needs an individual scope review. Please describe the space, items, and residue in a custom-quote request; vehicle fluids, chemicals, heavy lifting, and hauling are not ordinary cleaning tasks.
 
 6.14 QUESTION: Do you wash dishes?
-ANSWER: Standard and moving cleaning do not include dishwashing. The deep-cleaning page includes a small load of everyday dishes; please confirm that task in your scope, especially for a larger load or delicate items.
+ANSWER: Recurring and moving cleaning do not include dishwashing. The deep-cleaning page includes a small load of everyday dishes; please confirm that task in your scope, especially for a larger load or delicate items.
 
 6.15 QUESTION: Do you change bed linens?
 ANSWER: We can make beds when you provide clean bedding. For linen changes, including Airbnb turnovers, make sure the request is included in the agreed scope.
 
 6.16 QUESTION: Do you do laundry?
-ANSWER: Laundry is not included in standard, deep, moving, or detail-cleaning rates. If you need laundry assistance, our team must confirm whether it can be arranged separately.
+ANSWER: Laundry is not included in recurring, deep, moving, or detail-cleaning rates. If you need laundry assistance, our team must confirm whether it can be arranged separately.
 
 6.17 QUESTION: Do you clean upholstery?
 ANSWER: Upholstery shampooing is not included in ordinary cleaning. Tell our team what furniture and treatment you need so they can confirm whether an appropriate separate service is available.
 
 6.18 QUESTION: Do you clean carpets or rugs?
-ANSWER: Vacuuming carpets and rugs is included in standard, deep, and moving cleaning. Shampooing, extraction, specialist stain treatment, and delicate-rug cleaning are not automatically included.
+ANSWER: Vacuuming carpets and rugs is included in recurring, deep, and moving cleaning. Shampooing, extraction, specialist stain treatment, and delicate-rug cleaning are not automatically included.
 
 6.19 QUESTION: Do you remove stains?
 ANSWER: We can address ordinary dirt and buildup within the agreed scope, but stain removal is not guaranteed. Permanent discoloration, rust, damage, or worn finishes may need specialist treatment.
@@ -701,7 +701,7 @@ ANSWER: Yes, please identify the surface and any manufacturer-care requirements.
 ANSWER: Please describe any task needing a step stool or ladder in advance. Our team must confirm the equipment and safe reach; do not assume elevated work is included.
 
 9.13 QUESTION: Do you provide carpet-cleaning equipment?
-ANSWER: Routine vacuuming is included where listed, but specialist carpet-cleaning or extraction equipment is not part of a standard cleaning booking. Ask our team to confirm a separate service if needed.
+ANSWER: Routine vacuuming is included where listed, but specialist carpet-cleaning or extraction equipment is not part of recurring cleaning booking. Ask our team to confirm a separate service if needed.
 
 9.14 QUESTION: Do you provide water-extraction equipment?
 ANSWER: No. Water extraction is outside our surface-cleaning scope. Please contact a water-damage restoration provider for extraction and drying.

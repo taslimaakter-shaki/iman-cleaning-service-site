@@ -20,6 +20,16 @@
   ],
   "redirects": [
     {
+      "source": "/standard-cleaning.html",
+      "destination": "/recurring-cleaning.html",
+      "permanent": true
+    },
+    {
+      "source": "/standard-cleaning",
+      "destination": "/recurring-cleaning.html",
+      "permanent": true
+    },
+    {
       "source": "/:page(details-cleaning|extreme-cleaning).html",
       "destination": "/services-hub.html",
       "permanent": true

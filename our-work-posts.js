@@ -275,14 +275,14 @@ window.IMAN_WORK_POSTS = [
     location: "New York City",
     service: "Monthly Studio Apartment Cleaning",
     title: "A studio kept fresh month after month",
-    description: "One of our earliest monthly recurring clients continues to trust Iman Cleaning Service with the care of this studio apartment. During each standard cleaning, our team refreshes the living and sleeping area, kitchenette, bathroom, shower, floors, and everyday surfaces. We are grateful for the lasting relationship and the opportunity to provide dependable monthly care.",
+    description: "One of our earliest monthly recurring clients continues to trust Iman Cleaning Service with the care of this studio apartment. During each recurring cleaning, our team refreshes the living and sleeping area, kitchenette, bathroom, shower, floors, and everyday surfaces. We are grateful for the lasting relationship and the opportunity to provide dependable monthly care.",
     media: [
       {
         type: "image",
         src: "./assets/our-work/studio-standard-cleaning-final-1.jpg?v=20261003",
         width: 1350,
         height: 1800,
-        alt: "Clean studio apartment living and sleeping area after monthly standard cleaning in New York City",
+        alt: "Clean studio apartment living and sleeping area after monthly recurring cleaning in New York City",
         caption: "Monthly result: living and sleeping area"
       },
       {
@@ -290,7 +290,7 @@ window.IMAN_WORK_POSTS = [
         src: "./assets/our-work/studio-standard-cleaning-final-2.jpg?v=20261003",
         width: 1350,
         height: 1800,
-        alt: "Clean studio apartment kitchenette after monthly standard cleaning in New York City",
+        alt: "Clean studio apartment kitchenette after monthly recurring cleaning in New York City",
         caption: "Monthly result: kitchenette"
       },
       {
@@ -298,7 +298,7 @@ window.IMAN_WORK_POSTS = [
         src: "./assets/our-work/studio-standard-cleaning-final-3.jpg?v=20261003",
         width: 1350,
         height: 1800,
-        alt: "Clean studio apartment bathroom after monthly standard cleaning in New York City",
+        alt: "Clean studio apartment bathroom after monthly recurring cleaning in New York City",
         caption: "Monthly result: bathroom"
       },
       {

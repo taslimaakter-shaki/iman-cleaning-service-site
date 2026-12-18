@@ -1,4 +1,4 @@
-const { assertServiceAvailable } = require("./_service-policy");
+const { assertBookableService } = require("./_service-policy");
 const crypto = require("crypto");
 const {
   calculateHourlyCleaningQuote,
@@ -150,7 +150,7 @@ async function loadQuoteRecord(quoteId) {
     ? JSON.parse(downloaded.data)
     : downloaded.data;
   if (record.crmQuote?.deletedAt) throw Object.assign(new Error("This quote is no longer available. Please contact IMAN Cleaning Service."), { statusCode: 410 });
-  assertServiceAvailable(record);
+  assertBookableService(record);
   if (record.crmQuote?.updating) throw Object.assign(new Error("Your quote is being updated. Please try again shortly."), { statusCode: 409 });
   if (record.expiresAt && Date.now() > Number(record.expiresAt)) {
     const error = new Error("This saved quote link has expired. Please create a new quote.");
@@ -334,7 +334,7 @@ async function sendSms({ customer, pkg, quoteUrl }) {
 }
 
 function validateAndPrice(body) {
-  assertServiceAvailable(body);
+  assertBookableService(body);
   const eligibility = body.eligibility && typeof body.eligibility === "object"
     ? body.eligibility
     : {};
@@ -360,7 +360,7 @@ function validateAndPrice(body) {
     const pkg = calculateHourlyCleaningQuote(unitDetails[0]?.hours);
     return { eligibility, serviceKey, unitDetails, pkg };
   }
-  if (!["standard", "recurring", "deep", "move", "post"].includes(serviceKey) || body.pricingMode !== `${serviceKey}_formula`) {
+  if (!["recurring", "deep", "move", "post"].includes(serviceKey) || body.pricingMode !== `${serviceKey}_formula`) {
     const error = new Error("This saved quote request is not supported.");
     error.statusCode = 400;
     throw error;

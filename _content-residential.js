@@ -2,35 +2,35 @@
    Every field is page-specific: no paragraph is reused across pages. */
 window.SERVICES_RESIDENTIAL = [
   {
-    slug: "standard-cleaning",
-    name: "Standard Cleaning",
-    title: "Standard Cleaning Service NYC | Iman Cleaning Service",
+    slug: "recurring-cleaning",
+    name: "Recurring Cleaning",
+    title: "Recurring Cleaning Service NYC | Iman Cleaning Service",
     desc: "Recurring home and apartment cleaning in Brooklyn, Queens, and Manhattan — kitchens, baths, bedrooms, and living areas kept reliably fresh. Your personalized price is confirmed first.",
-    h1: "Standard Cleaning Service",
+    h1: "Recurring Cleaning Service",
     sub: "The upkeep clean that keeps your place guest-ready between visits.",
-    kicker: "Standard cleaning · weekly to one-time",
+    kicker: "Recurring cleaning · weekly to monthly",
     img: "home-hero-clean-living-room", imgW: 1920, imgH: 1280,
     imgAlt: "Tidy, professionally cleaned New York apartment living room",
     price: "Personalized quote",
-    intro: "Standard cleaning is the rhythm service: kitchens degreased, bathrooms disinfected, floors done, surfaces dusted — every visit, the same reliable baseline. Book it weekly, biweekly, monthly, or as a one-time refresh before company arrives.",
+    intro: "Returning clients can book weekly, biweekly or monthly maintenance after a completed, paid cleaning. Each visit covers kitchens, bathrooms, floors and accessible surfaces.",
     intro2: "It's built for lived-in NYC apartments and homes that get regular attention and just need it kept up — not for heavy buildup (that's a deep clean).",
     includes: [
       { h: "Kitchen & dining", p: "Counters, stovetop, sink, cabinet fronts, exterior of appliances, and floors — the daily-use surfaces reset every visit." },
       { h: "Bathrooms", p: "Toilet, tub or shower, vanity, mirror, and floor disinfected and polished; towels straightened, trash out." },
       { h: "Bedrooms & living areas", p: "Dusting within reach, mirrors and glass touchpoints, beds made on request, vacuuming and mopping throughout." }
     ],
-    whenH: "When standard is the right choice",
+    whenH: "When recurring cleaning is the right choice",
     when: [
-      "Choose standard when the space is already in good shape and you want it to stay that way. Most clients start with one deep clean, then hold the result with biweekly standard visits — the most cost-effective pattern for busy NYC households.",
+      "Choose recurring cleaning when the space is already in good shape and you want it to stay that way. Most clients start with one deep clean, then hold the result with biweekly visits — the most cost-effective pattern for busy NYC households.",
       "If it's been more than a couple of months since a professional clean, or there's visible buildup in the kitchen or bath, start with a deep clean instead — we'll tell you honestly which one you need after seeing your photos."
     ],
     sideH: "Recurring clients get priority",
     sideP: "Weekly and biweekly slots are scheduled first, with the same crew wherever possible so your preferences carry over visit to visit — from Upper West Side one-bedrooms to family homes in Queens.",
     faqs: [
-      { q: "What's the difference between standard and deep cleaning?", a: "Standard covers the surfaces you use daily — counters, bathrooms, floors, dusting. Deep cleaning adds baseboards, vents, behind appliances, grout, and buildup removal. If your place hasn't had professional attention recently, deep first, then standard to maintain." },
+      { q: "What's the difference between recurring and deep cleaning?", a: "Recurring cleaning covers the surfaces you use daily — counters, bathrooms, floors, dusting. Deep cleaning adds baseboards, vents, behind appliances, grout, and buildup removal. If your place hasn't had professional attention recently, deep first, then recurring visits to maintain." },
       { q: "Can I get the same cleaner every visit?", a: "For recurring schedules we assign a consistent crew wherever possible, so notes like \"focus on the kitchen\" or \"skip the office\" carry over automatically." },
       { q: "Do you bring supplies and equipment?", a: "Yes — professional-grade products and tools are included at every visit. If you prefer specific products for certain surfaces, leave them out and tell us." },
-      { q: "How long does a standard clean take?", a: "A typical NYC one-bedroom runs 2–3 hours; larger homes get a bigger crew rather than a rushed job. We confirm timing with your quote." }
+      { q: "How long does a routine visit take?", a: "A typical NYC one-bedroom runs 2–3 hours; larger homes get a bigger crew rather than a rushed job. We confirm timing with your quote." }
     ],
     ctaKicker: "Keep it spotless",
     ctaH: "Set your cleaning rhythm — weekly, biweekly, or monthly.",
@@ -58,13 +58,13 @@ window.SERVICES_RESIDENTIAL = [
     ],
     whenH: "When a deep clean is the right call",
     when: [
-      "Book a deep clean before your first recurring visit, after a renovation settles, ahead of hosting, or whenever a space hasn't had professional attention in months. It's the honest starting point — once the buildup is gone, standard cleaning keeps it that way for less.",
+      "Book a deep clean before your first recurring visit, after a renovation settles, ahead of hosting, or whenever a space hasn't had professional attention in months. It's the honest starting point — once the buildup is gone, recurring cleaning keeps it that way for less.",
       "We bring professional-grade supplies and equipment, and we ask up front what you'd like us to pay extra attention to. If we missed something, tell us before we leave and we'll make it right."
     ],
     sideH: "Photos make your quote exact",
     sideP: "Deep cleans vary more than any other service — a Chelsea studio and a three-story Brooklyn home need very different crews. Send photos with your request and the price we confirm is the price you pay.",
     faqs: [
-      { q: "How is deep cleaning different from standard cleaning?", a: "Deep cleaning covers the areas a regular visit doesn't reach — baseboards, vents, behind appliances, inside the oven and fridge on request, grout, and built-up grime in kitchens and bathrooms. It takes longer and we size the team accordingly." },
+      { q: "How is deep cleaning different from recurring cleaning?", a: "Deep cleaning covers the areas a regular visit doesn't reach — baseboards, vents, behind appliances, inside the oven and fridge on request, grout, and built-up grime in kitchens and bathrooms. It takes longer and we size the team accordingly." },
       { q: "How long does a deep clean take in an NYC apartment?", a: "The appointment length depends on the estimate’s maximum labor-hours and the home’s actual condition. Your cleaning may be completed sooner. The maximum service duration and staffing details are shown at final checkout before payment." },
       { q: "Do I get the exact price before you start?", a: "Yes. Submit the quote request with your space details, and we confirm the scope and total before anything is booked." }
     ],
@@ -72,7 +72,7 @@ window.SERVICES_RESIDENTIAL = [
     ctaH: "Send photos, get your deep-clean price, then decide.",
     ctaP: "No commitment until you approve the quote. We confirm the scope, timing, and team size before anything is booked.",
     ctaBtn: "Get my deep-clean quote",
-    related: ["standard-cleaning", "post-construction-cleaning", "move-in-move-out-cleaning"]
+    related: ["recurring-cleaning", "post-construction-cleaning", "move-in-move-out-cleaning"]
   },
   {
     slug: "move-in-move-out-cleaning",
@@ -109,7 +109,7 @@ window.SERVICES_RESIDENTIAL = [
     ctaH: "Lock in your move-out clean before the calendar fills.",
     ctaP: "Send your dates and apartment details. We confirm the exact price and the time slot that fits your handoff.",
     ctaBtn: "Book my move-out clean",
-    related: ["deep-cleaning", "standard-cleaning", "post-construction-cleaning"]
+    related: ["deep-cleaning", "recurring-cleaning", "post-construction-cleaning"]
   },
   {
     slug: "airbnb-cleaning",
@@ -146,6 +146,6 @@ window.SERVICES_RESIDENTIAL = [
     ctaH: "Put your turnovers on autopilot.",
     ctaP: "Send your listing details and typical turnaround window. We'll confirm the per-turnover quote and checklist before you share the calendar.",
     ctaBtn: "Set up turnover service",
-    related: ["standard-cleaning", "deep-cleaning", "janitorial-recurring-cleaning"]
+    related: ["recurring-cleaning", "deep-cleaning", "janitorial-recurring-cleaning"]
   },
 ];

@@ -385,7 +385,7 @@ function selectedServiceDetailsUrl(record, booking) {
     80
   ).toLowerCase();
   const pagesByServiceKey = {
-    standard: "/standard-cleaning.html",
+    standard: "/recurring-cleaning.html",
     recurring: "/recurring-cleaning.html",
     deep: "/deep-cleaning.html",
     details: "/deep-cleaning.html",
@@ -414,7 +414,8 @@ function selectedServiceDetailsUrl(record, booking) {
   if (/janitorial/.test(service)) return `${site}/janitorial-recurring-cleaning.html`;
   if (/commercial/.test(service)) return `${site}/commercial-cleaning.html`;
   if (/recurring/.test(service)) return `${site}/recurring-cleaning.html`;
-  if (/standard|hourly/.test(service)) return `${site}/standard-cleaning.html`;
+  if (/standard/.test(service)) return `${site}/recurring-cleaning.html`;
+  if (/hourly/.test(service)) return `${site}/services-hub.html`;
   return `${site}/services-hub.html`;
 }
 

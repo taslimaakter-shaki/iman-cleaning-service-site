@@ -488,7 +488,6 @@
   let suspendDraftSaving = false;
   let draftSaveTimer = 0;
   const serviceNames = {
-    standard: "Standard Cleaning",
     deep: "Deep Cleaning",
     move: "Move-In / Move-Out Cleaning",
     hourly: "Hourly Cleaning Service",
@@ -544,7 +543,7 @@
     },
     moving_not_empty: {
       title: "Not Eligible for Moving Cleaning",
-      description: "Moving Cleaning is only available when the property will be completely empty or mostly empty at the time of service. Please choose Standard Cleaning or Deep Cleaning instead.",
+      description: "Moving Cleaning is only available when the property will be completely empty or mostly empty at the time of service. Please choose a service for an occupied home, such as Deep Cleaning.",
       backLabel: "Choose another service",
       ineligible: true
     },
@@ -556,8 +555,8 @@
     },
   };
   const preset = new URLSearchParams(window.location.search);
-  const presetService = preset.get("service");
-  if (["standard", "deep", "move", "post", "hourly", "recurring"].includes(presetService)) {
+  const presetService = ["standard", "standard-cleaning"].includes(preset.get("service")) ? "recurring" : preset.get("service");
+  if (["deep", "move", "post", "hourly", "recurring"].includes(presetService)) {
     state.unitDetails = [{}];
     form.elements.propertyStatus.value = "occupied";
     form.elements.requestedService.value = presetService;
@@ -2052,13 +2051,7 @@
     if (answers.requestedService === "deep") {
       return { type: "instant", serviceKey: "deep", reason: "You selected Deep Cleaning for a more thorough top-to-bottom service." };
     }
-    if (answers.requestedService === "standard") {
-      return { type: "instant", serviceKey: "standard", reason: "You selected Standard Cleaning, and the property condition appears eligible for it." };
-    }
-    if (answers.requestedService === "recurring") {
-      return { type: "instant", serviceKey: "recurring", reason: "You selected Recurring Cleaning Service, and the property condition appears eligible for it." };
-    }
-    return { type: "instant", serviceKey: "standard", reason: "The property appears regularly maintained and eligible for Standard Cleaning." };
+    return { type: "instant", serviceKey: "recurring", reason: "Recurring Cleaning is available after a completed, paid initial visit." };
   };
   const quoteUrlFor = (recommendation, answers) => {
     const params = new URLSearchParams({
@@ -2073,7 +2066,7 @@
       answers.recentRenovation === "yes" ? "post-construction" :
       answers.propertyStatus === "moving" ? "move-in-move-out" :
       answers.requestedService === "deep" ? "deep-cleaning" :
-      ["standard", "recurring"].includes(answers.requestedService) ? "standard-cleaning" : ""
+      answers.requestedService === "recurring" ? "recurring-cleaning" : ""
     );
     if (selectedService) params.set("service", selectedService);
     const preservedAnswers = {
@@ -5002,6 +4995,12 @@
 
   const restoreBookingDraft = (draft = readBookingDraft()) => {
     if (!draft) return false;
+    // A retired service must never resume at payment with a stale price.
+    if ((draft.fields.requestedService || draft.state?.serviceKey) === "standard") {
+      draft = { fields: { ...draft.fields, requestedService: "recurring", schedule: "", recurringOrderNumber: "", recurringPlan: "" },
+        quoteContactFields: draft.quoteContactFields, state: { step: 1, serviceKey: "recurring", unitDetails: [{}] },
+        view: { recurringDetailsMode: true } };
+    }
     const restoredZip = serviceArea.normalize(draft.fields.zip || draft.state?.eligibility?.serviceZip);
     if (!canUseInstantQuoteZip(restoredZip)) {
       // Older drafts could be saved before the customer confirmed a service ZIP.

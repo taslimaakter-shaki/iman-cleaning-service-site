@@ -169,7 +169,7 @@
 const residentialQuoteRequest = (() => {
   const params = new URLSearchParams(window.location.search);
   if (params.get("request") !== "residential-custom") return null;
-  const services = { standard: "Standard Cleaning", recurring: "Recurring Cleaning", deep: "Deep Cleaning", move: "Moving Cleaning", post: "Post-Construction Cleaning" };
+  const services = { recurring: "Recurring Cleaning", deep: "Deep Cleaning", move: "Moving Cleaning", post: "Post-Construction Cleaning" };
   const service = services[params.get("service")];
   if (typeof service !== "string") return null;
   const unitCount = Number(params.get("units"));

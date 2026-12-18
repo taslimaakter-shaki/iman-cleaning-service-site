@@ -168,9 +168,9 @@ const get=url=>handler({method:'GET',headers:{host:'example.test'},query:{token:
 
  const kitchenBody = {
    ...body,
-   eligibility: {requestedService:'standard',propertyStatus:'occupied',serviceIntent:'cleaning',cleaningCategory:'residential',
+   eligibility: {requestedService:'recurring',propertyStatus:'occupied',serviceIntent:'cleaning',cleaningCategory:'residential',
      serviceZip:'11432',buildup:'some',clutter:'low',hazards:'none',waterDamage:'no',utilitiesAvailable:'yes',unsafeConditions:'no'},
-   pricingMode:'standard_formula',
+   pricingMode:'recurring_formula', recurringOrderNumber:'12345678', recurringPlan:'weekly',
    customer:{...body.customer,email:'kitchen-test@example.invalid',phone:''},
    unitDetails:[
      {bedrooms:0,fullBathrooms:1,halfBathrooms:0,kitchens:1,livingRooms:0,diningRooms:0,additionalRooms:0,
@@ -237,32 +237,32 @@ const get=url=>handler({method:'GET',headers:{host:'example.test'},query:{token:
  assert.equal((await get(roomsEdited.quoteUrl)).package.dustAdjustment.amount,20);
  assert.equal((await get(roomsSaved.quoteUrl)).package.dustAdjustment.amount,0,'Original dust level and price remain immutable');
 
- // New Standard condition prices survive saving/reopening; old links retain their prices.
- const currentStandard=structuredClone(changedRooms);
- currentStandard.eligibility.roomConditionVersion=4;
- const currentStandardSaved=await post(currentStandard);
- assert.equal(currentStandardSaved.status,201,currentStandardSaved.error);
- const currentStandardOpened=await get(currentStandardSaved.quoteUrl);
- assert.equal(currentStandardOpened.eligibility.roomConditionVersion,4);
- assert.equal(currentStandardOpened.package.buildupAdjustment.amount,126); // bathroom 48 + kitchen/oven grease 78
- assert.equal(currentStandardOpened.package.moldAdjustment.amount,80);
- assert.equal(currentStandardOpened.package.dustAdjustment.amount,32);
- assert.equal(currentStandardOpened.package.clutterAdjustment.amount,30);
+ // Recurring condition prices survive saving/reopening; old links retain their prices.
+ const currentRecurring=structuredClone(changedRooms);
+ currentRecurring.eligibility.roomConditionVersion=4;
+ const currentRecurringSaved=await post(currentRecurring);
+ assert.equal(currentRecurringSaved.status,201,currentRecurringSaved.error);
+ const currentRecurringOpened=await get(currentRecurringSaved.quoteUrl);
+ assert.equal(currentRecurringOpened.eligibility.roomConditionVersion,4);
+ assert.equal(currentRecurringOpened.package.buildupAdjustment.amount,90); // bathroom 30 + kitchen/oven grease 60
+ assert.equal(currentRecurringOpened.package.moldAdjustment.amount,50);
+ assert.equal(currentRecurringOpened.package.dustAdjustment.amount,20);
+ assert.equal(currentRecurringOpened.package.clutterAdjustment.amount,30);
  assert.equal((await get(roomsEdited.quoteUrl)).package.buildupAdjustment.amount,90);
  assert.equal((await get(roomsEdited.quoteUrl)).package.moldAdjustment.amount,50);
 
  // New grease percentages survive saving/reopening without repricing v4 links.
- const currentGrease=structuredClone(currentStandard);
+ const currentGrease=structuredClone(currentRecurring);
  currentGrease.eligibility.roomConditionVersion=5;
  const currentGreaseSaved=await post(currentGrease);
  assert.equal(currentGreaseSaved.status,201,currentGreaseSaved.error);
  const currentGreaseOpened=await get(currentGreaseSaved.quoteUrl);
  assert.equal(currentGreaseOpened.eligibility.roomConditionVersion,5);
- assert.equal(currentGreaseOpened.package.buildupAdjustment.amount,178); // bathroom 48 + kitchen/oven grease 130
- assert.equal(currentGreaseOpened.package.moldAdjustment.amount,80);
- assert.equal(currentGreaseOpened.package.dustAdjustment.amount,32);
+ assert.equal(currentGreaseOpened.package.buildupAdjustment.amount,130); // bathroom 30 + kitchen/oven grease 100
+ assert.equal(currentGreaseOpened.package.moldAdjustment.amount,50);
+ assert.equal(currentGreaseOpened.package.dustAdjustment.amount,20);
  assert.equal(currentGreaseOpened.package.clutterAdjustment.amount,30);
- assert.equal((await get(currentStandardSaved.quoteUrl)).package.buildupAdjustment.amount,126);
+ assert.equal((await get(currentRecurringSaved.quoteUrl)).package.buildupAdjustment.amount,90);
 
  const legacyRoomBody=structuredClone(roomBody);
  legacyRoomBody.eligibility.roomConditionVersion=1;

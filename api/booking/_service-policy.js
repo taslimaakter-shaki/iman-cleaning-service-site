@@ -19,4 +19,15 @@ function assertServiceAvailable(record) {
   }
 }
 
-module.exports = { isRetiredWindowQuote, assertServiceAvailable };
+// Enforce retirement at public entry points without changing purchased bookings.
+function assertBookableService(record = {}) {
+  assertServiceAvailable(record);
+  const identifiers = [record.service, record.serviceKey, record.pricingMode, record.eligibility?.requestedService,
+    record.packageId, ...(Array.isArray(record.packageIds) ? record.packageIds : []),
+    record.packageSnapshot?.serviceKey, record.packageSnapshot?.pricingMode, record.packageSnapshot?.id];
+  if (identifiers.some(value => /^standard(?:$|__|_formula$|[ -]cleaning(?: service)?$)/i.test(String(value || "").trim()))) {
+    throw Object.assign(new Error("This service is no longer available. Returning clients can select Recurring Cleaning after a completed, paid visit. For a first visit, choose another service."), { statusCode: 410 });
+  }
+}
+
+module.exports = { isRetiredWindowQuote, assertServiceAvailable, assertBookableService };

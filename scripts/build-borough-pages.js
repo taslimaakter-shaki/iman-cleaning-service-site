@@ -16,7 +16,7 @@ const queens = {
   intro2: 'From Jamaica and Flushing to Astoria, Forest Hills, Bayside, and the Rockaways, our fully insured team provides one-time and recurring cleaning seven days a week.',
   hoods: 'Jamaica · Flushing · Astoria · Forest Hills · Briarwood · Kew Gardens · Bayside · Sunnyside · Jackson Heights · Long Island City · Ozone Park · The Rockaways',
   services: [
-    { slug: 'standard-cleaning', name: 'Standard cleaning', blurb: 'Routine house and apartment cleaning for a consistently comfortable home.' },
+    { slug: 'recurring-cleaning', name: 'Recurring cleaning', blurb: 'Routine house and apartment cleaning for a consistently comfortable home.' },
     { slug: 'deep-cleaning', name: 'Deep cleaning', blurb: 'A detailed reset for heavier buildup, kitchens, bathrooms, and neglected areas.' },
     { slug: 'move-in-move-out-cleaning', name: 'Move-in / move-out', blurb: 'Empty-home cleaning for leases, closings, handoffs, and new beginnings.' },
     { slug: 'commercial-cleaning', name: 'Commercial cleaning', blurb: 'One-time and recurring cleaning for offices, stores, clinics, and businesses.' }

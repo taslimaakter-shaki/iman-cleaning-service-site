@@ -25,7 +25,7 @@ function harness() {
       state.bookings.push(clone(booking));
     },
     deletePendingBooking: async () => {}, makeUniqueOrderNumber: async () => 'TEST-ONLY',
-    listAllBookings: async () => []
+    listAllBookings: async () => state.history || []
   };
   const deps = { './_shared': mockShared,
     '../crm/_quote-admin': { checkSavedCheckout: async () => '' },
@@ -78,12 +78,22 @@ async function run() {
       address: '123 Example St', city: 'Queens', state: 'NY', zip: '11432' },
     agreements: { laborHours: true, completion: true, condition: true, terms: true }
   };
+  assert.equal((await h.availability(request(body), {})).status, 410);
+  assert.equal((await h.checkout(request(body), {})).status, 410);
+  assert.equal(state.sessions.length, 0);
+  Object.assign(body, { pricingMode: 'recurring_formula', serviceKey: 'recurring',
+    recurringOrderNumber: '12345678', recurringPlan: 'weekly' });
+  body.eligibility.requestedService = 'recurring';
+  state.history = [{ id: 'previous', status: 'Completed', schedule: '2030-09-10T12:00:00Z',
+    email: body.customer.email, phone: body.customer.phone, service: 'standard',
+    estimate: { orderNumber: '12345678', payment: { status: 'paid', paidCents: 10000 } } }];
   const terms = h.checkout._test;
   for (const version of [5, 4, 3, 2]) {
     body.eligibility.roomConditionVersion = version;
     const available = await h.availability(request(body), {});
     assert.equal(available.status, 200, available.error);
-    const pkg = available.package;
+    const pkg = require('../api/booking/_recurring-discount').applyRecurringDiscount(
+      available.package, { plan: 'weekly', code: 'WEEKLY20', percent: 20 });
     body.agreementReview = { accepted: true, signedName: 'Test Customer',
       version: terms.AGREEMENT_VERSION, acceptanceText: terms.AGREEMENT_ACCEPTANCE_TEXT,
       openedAt: new Date(Date.now() - 10000).toISOString(), scrolledToEndAt: new Date(Date.now() - 5000).toISOString(),
@@ -93,7 +103,7 @@ async function run() {
     assert.equal(result.status, 201, result.error);
     assert.equal(result.checkoutUrl, 'https://checkout.stripe.test/test-only');
     const stripe = state.sessions.at(-1), booking = state.bookings.at(-1), cents = Math.round(pkg.price * 100);
-    assert.equal(cents, version === 5 ? 51219 : version === 4 ? 45557 : 38698);
+    assert.equal(cents, version === 5 ? 34442 : 30958);
     assert.equal(stripe.get('metadata[total_amount_cents]'), String(cents));
     assert.equal(stripe.get('line_items[0][price_data][unit_amount]'), String(Math.round(cents * 0.25)));
     assert.equal(stripe.get('metadata[remaining_amount_cents]'), String(cents - Math.round(cents * 0.25)));
@@ -120,7 +130,7 @@ async function run() {
   const missingCondition = clone(body); delete missingCondition.unitDetails[0].roomConditions['kitchens:1'].grease;
   assert.equal((await h.availability(request(missingCondition), {})).status, 400);
   assert.equal((await h.checkout(request(missingCondition), {})).status, 400);
-  const staleAmount = clone(body); staleAmount.eligibility.roomConditionVersion = 4;
+  const staleAmount = clone(body); staleAmount.eligibility.roomConditionVersion = 5;
   const staleResult = await h.checkout(request(staleAmount), {});
   assert.equal(staleResult.status, 400, 'Repriced quotes require a matching agreement');
   assert.match(staleResult.error, /agreement/i);
@@ -134,7 +144,7 @@ async function run() {
   assert.equal(unavailable.status, 409, 'Unavailable appointment cannot proceed');
   assert.equal(unavailable.code, 'APPOINTMENT_CONFLICT');
   assert.deepEqual([state.bookings.length, state.sessions.length], before, 'Invalid requests never create bookings or Stripe sessions');
-  console.log('Standard quote → availability → signed agreement → Stripe: v5, v4 and legacy amounts, saved details, deposit/balance, both payment flows and validation passed. External providers mocked.');
+  console.log('Recurring quote → availability → signed agreement → Stripe: v5, v4 and legacy amounts, saved details, deposit/balance, both payment flows and validation passed. External providers mocked.');
 }
 module.exports = { harness };
 if (require.main === module) run().catch(error => { console.error(error); process.exitCode = 1; });

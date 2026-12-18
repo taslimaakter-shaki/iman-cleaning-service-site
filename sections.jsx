@@ -57,7 +57,7 @@ function HomeSeoIntro() {
   return (
     <section className="home-seo-intro" aria-label="NYC cleaning services">
       <div className="ds-shell home-seo-intro-inner">
-        <p>Iman Cleaning Service LLC provides residential and commercial cleaning in Brooklyn, Queens, and Manhattan, including standard, deep, move-in, move-out, and post-construction cleaning.</p>
+        <p>Iman Cleaning Service LLC provides residential and commercial cleaning in Brooklyn, Queens, and Manhattan, including recurring, deep, move-in, move-out, and post-construction cleaning.</p>
       </div>
     </section>
   );
@@ -403,8 +403,8 @@ function HelpHighlights() {
                 <p>We serve Brooklyn, Queens, and Manhattan. Enter your ZIP code to confirm availability for your address.</p>
               </details>
               <details>
-                <summary>What is the difference between standard and deep cleaning?</summary>
-                <p>Standard cleaning supports routine upkeep. Deep cleaning is designed for heavier buildup and areas that require more detailed attention.</p>
+                <summary>What is the difference between recurring and deep cleaning?</summary>
+                <p>Recurring cleaning covers routine upkeep for returning clients after a completed, paid visit. Deep cleaning is designed for heavier buildup and areas that require more detailed attention.</p>
               </details>
             </div>
             <a className="home-help-link" href="./faq.html">View All FAQs <span aria-hidden="true">→</span></a>

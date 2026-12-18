@@ -1212,12 +1212,12 @@ window.IMAN_DATA = {
     href: "./faq.html"
   }],
   services: [{
-    title: "Standard Cleaning",
+    title: "Recurring Cleaning",
     price: "Personalized quote",
     image: "../../home-hero-clean-living-room.jpg",
     blurb: "Regular upkeep that keeps your home reliably fresh between visits.",
-    points: ["Kitchens, baths, bedrooms & living areas", "Weekly, biweekly, monthly, or one-time"],
-    href: "#"
+    points: ["Kitchens, baths, bedrooms & living areas", "Weekly, biweekly or monthly after a paid initial visit"],
+    href: "./recurring-cleaning.html"
   }, {
     title: "Deep Cleaning",
     price: "Personalized quote",
@@ -1280,9 +1280,9 @@ window.IMAN_DATA = {
     kicker: "Homes & apartments",
     image: "../../home-hero-clean-living-room.jpg",
     services: [{
-      name: "Standard Cleaning",
+      name: "Recurring Cleaning",
       price: "Request a personalized quote",
-      href: "./service-detail.html"
+      href: "./recurring-cleaning.html"
     }, {
       name: "Deep Cleaning",
       price: "Request a personalized quote",
@@ -2013,12 +2013,12 @@ window.IMAN_DATA = {
     href: "./faq.html"
   }],
   services: [{
-    title: "Standard Cleaning",
+    title: "Recurring Cleaning",
     price: "Personalized quote",
     image: "../../home-hero-clean-living-room.jpg",
     blurb: "Regular upkeep that keeps your home reliably fresh between visits.",
-    points: ["Kitchens, baths, bedrooms & living areas", "Weekly, biweekly, monthly, or one-time"],
-    href: "#"
+    points: ["Kitchens, baths, bedrooms & living areas", "Weekly, biweekly or monthly after a paid initial visit"],
+    href: "./recurring-cleaning.html"
   }, {
     title: "Deep Cleaning",
     price: "Personalized quote",
@@ -2081,9 +2081,9 @@ window.IMAN_DATA = {
     kicker: "Homes & apartments",
     image: "../../home-hero-clean-living-room.jpg",
     services: [{
-      name: "Standard Cleaning",
+      name: "Recurring Cleaning",
       price: "Request a personalized quote",
-      href: "./service-detail.html"
+      href: "./recurring-cleaning.html"
     }, {
       name: "Deep Cleaning",
       price: "Request a personalized quote",

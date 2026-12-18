@@ -1,5 +1,5 @@
 const { normalizePhoneNumber } = require("./_saved-quote");
-const { assertServiceAvailable } = require("./_service-policy");
+const { assertBookableService } = require("./_service-policy");
 const { staffingOptions } = require("./_staffing-options");
 const bookingDiscountName = require("../../booking-discount-names");
 const crypto = require("crypto");
@@ -171,7 +171,7 @@ module.exports = async function handler(request, response) {
     }
 
     const body = await readJsonBody(request);
-    assertServiceAvailable(body);
+    assertBookableService(body);
     const quoteAdmin = require("../crm/_quote-admin");
     const savedQuoteId = await quoteAdmin.checkSavedCheckout(body.savedQuoteToken, undefined, body.quoteRevision || '');
     const eligibilityZip = cleanText(body.eligibility?.serviceZip, 15);
@@ -195,7 +195,7 @@ module.exports = async function handler(request, response) {
     const hourlyMode = formulaServiceKey === "hourly" &&
       pricingMode === "hourly_formula";
     const timeBasedMode = hourlyMode;
-    const residentialFormulaMode = ["standard", "recurring", "deep", "move", "post"].includes(formulaServiceKey) &&
+    const residentialFormulaMode = ["recurring", "deep", "move", "post"].includes(formulaServiceKey) &&
       pricingMode === `${formulaServiceKey}_formula`;
     const formulaMode = timeBasedMode || residentialFormulaMode;
     const requestedPackageIds = Array.isArray(body.packageIds) && body.packageIds.length
@@ -304,7 +304,7 @@ module.exports = async function handler(request, response) {
       }
       if (recommendation.serviceKey !== pkg.serviceKey) {
         return json(response, 409, {
-          error: `Based on the property details, ${recommendation.serviceKey === "deep" ? "Deep Cleaning" : recommendation.serviceKey === "move" ? "Move-In / Move-Out Cleaning" : recommendation.serviceKey === "post" ? "Post-Construction Cleaning" : "Standard Cleaning"} is required.`,
+          error: `Based on the property details, ${recommendation.serviceKey === "deep" ? "Deep Cleaning" : recommendation.serviceKey === "move" ? "Move-In / Move-Out Cleaning" : recommendation.serviceKey === "post" ? "Post-Construction Cleaning" : "Recurring Cleaning"} is required.`,
           recommendedService: recommendation.serviceKey
         });
       }

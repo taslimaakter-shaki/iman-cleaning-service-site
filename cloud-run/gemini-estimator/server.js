@@ -137,7 +137,7 @@ function calculateRateEstimate(input, estimatedHours) {
 }
 
 function fallbackEstimate(input = {}) {
-  const service = String(input.service || "Standard Cleaning");
+  const service = String(input.service || "Recurring Cleaning");
   const bedrooms = Number(input.bedrooms || 0);
   const bathrooms = Number(input.bathrooms || 0);
   const sqft = Number(input.sqft || 0);

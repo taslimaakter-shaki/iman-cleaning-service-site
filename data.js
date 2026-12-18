@@ -13,12 +13,12 @@ window.IMAN_DATA = {
   ],
   services: [
     {
-      title: "Standard Cleaning",
+      title: "Recurring Cleaning",
       price: "Personalized quote",
       image: "./home-hero-clean-living-room.jpg",
       blurb: "Regular upkeep that keeps your home reliably fresh between visits.",
-      points: ["Kitchens, baths, bedrooms & living areas", "Weekly, biweekly, monthly, or one-time"],
-      href: "./standard-cleaning.html",
+      points: ["Kitchens, baths, bedrooms & living areas", "Weekly, biweekly or monthly after a paid initial visit"],
+      href: "./recurring-cleaning.html",
     },
     {
       title: "Deep Cleaning",
@@ -67,12 +67,11 @@ window.IMAN_DATA = {
       imageWidth: 900,
       imageHeight: 600,
       services: [
-        { name: "Standard Cleaning", price: "Request a personalized quote", href: "./standard-cleaning.html" },
         { name: "Deep Cleaning", price: "Request a personalized quote", href: "./deep-cleaning.html" },
         { name: "Move-In / Move-Out", price: "Request a personalized quote", href: "./move-in-move-out-cleaning.html" },
         { name: "Residential Post-Construction Cleaning", price: "Request a personalized quote", href: "./post-construction-cleaning.html" },
         { name: "Hourly Cleaning Service", price: "Request a personalized quote", href: "./book-now.html?service=hourly" },
-        { name: "Recurring Cleaning Service", price: "Request a personalized quote", href: "./recurring-cleaning.html" },
+        { name: "Recurring Cleaning Service", price: "Returning clients only", href: "./recurring-cleaning.html" },
       ],
     },
     {

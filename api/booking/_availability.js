@@ -1,4 +1,4 @@
-const { assertServiceAvailable } = require("./_service-policy");
+const { assertBookableService } = require("./_service-policy");
 const { newBookingArrivalSlots } = require("./_arrival-preference");
 const {
   availableSlotsForPackage,
@@ -37,7 +37,7 @@ module.exports = async function handler(request, response) {
 
     if (request.method === "POST") {
       const body = await readJsonBody(request);
-      assertServiceAvailable(body);
+      assertBookableService(body);
       const pausedBorough = temporarilyPausedServiceBorough(body.serviceZip);
       if (pausedBorough) {
         return json(response, 409, { error: `We’re temporarily not providing service in ${pausedBorough}. We expect to resume service there soon.` });
@@ -54,7 +54,7 @@ module.exports = async function handler(request, response) {
         const slots = await availableSlotsForPackage(pkg);
         return json(response, 200, { package: packageForClient(pkg), slots: newBookingArrivalSlots(slots) });
       }
-      if (!["standard", "recurring", "deep", "move", "post"].includes(serviceKey) || body.pricingMode !== `${serviceKey}_formula`) {
+      if (!["recurring", "deep", "move", "post"].includes(serviceKey) || body.pricingMode !== `${serviceKey}_formula`) {
         return json(response, 400, { error: "This pricing request is not supported." });
       }
       const pkg = calculateResidentialQuoteBundle(body.unitDetails, serviceKey, body.eligibility);
@@ -67,7 +67,7 @@ module.exports = async function handler(request, response) {
       .split(",")
       .map((value) => value.trim())
       .filter(Boolean);
-    assertServiceAvailable({ packageId, packageIds });
+    assertBookableService({ packageId, packageIds });
     if (!packageId && !packageIds.length) {
       return json(response, 200, {
         catalog: catalogForClient(),

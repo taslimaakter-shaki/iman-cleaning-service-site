@@ -12,7 +12,7 @@ window.BOROUGHS = [
     intro2: "From FiDi studios to Harlem brownstone floors, our team is available 24 hours a day, 7 days a week.",
     hoods: "Upper East Side · Upper West Side · Midtown · Chelsea · West Village · East Village · SoHo · Tribeca · FiDi · Harlem · Washington Heights · Inwood",
     services: [
-      { slug: "standard-cleaning", name: "Standard cleaning", blurb: "Weekly and biweekly upkeep for apartments and condos — the same crew, timed to your building's service hours. " },
+      { slug: "recurring-cleaning", name: "Recurring cleaning", blurb: "Weekly and biweekly upkeep for apartments and condos — the same crew, timed to your building's service hours. " },
       { slug: "deep-cleaning", name: "Deep cleaning", blurb: "Pre-war radiators, vent dust, and window-sill soot — the full reset Manhattan apartments need once buildup sets in. " },
       { slug: "move-in-move-out-cleaning", name: "Move-in / move-out", blurb: "Timed to co-op board walkthroughs, broker photos, and month-end elevator reservations. " },
       { slug: "office-cleaning", name: "Office & commercial", blurb: "After-hours office floors from Midtown to FiDi, with COIs and freight-window scheduling handled before day one." }
@@ -66,7 +66,7 @@ window.BOROUGHS = [
     intro2: "Landlords and supers: we also turn over units between tenants across the borough, on short notice when needed.",
     hoods: "Riverdale · Kingsbridge · Fordham · Belmont · Pelham Parkway · Morris Park · Parkchester · Throgs Neck · City Island · Concourse · Mott Haven",
     services: [
-      { slug: "standard-cleaning", name: "Standard cleaning", blurb: "Reliable recurring visits for apartments and family homes — same crew, same day, every time. " },
+      { slug: "recurring-cleaning", name: "Recurring cleaning", blurb: "Reliable recurring visits for apartments and family homes — same crew, same day, every time. " },
       { slug: "deep-cleaning", name: "Deep cleaning", blurb: "Full resets for busy households — kitchens and baths recovered, high-touch areas detailed. " },
       { slug: "move-in-move-out-cleaning", name: "Move-in / move-out", blurb: "Unit turnovers for tenants, landlords, and supers — empty-apartment cleans that pass the walkthrough. " }
     ],
@@ -92,7 +92,7 @@ window.BOROUGHS = [
     intro2: "We serve the whole island, St. George to Tottenville, seven days a week.",
     hoods: "St. George · Stapleton · West Brighton · Todt Hill · New Dorp · Great Kills · Eltingville · Annadale · Tottenville · Port Richmond",
     services: [
-      { slug: "standard-cleaning", name: "Standard cleaning", blurb: "Recurring whole-house upkeep — kitchens, baths, and family spaces on a schedule that holds. " },
+      { slug: "recurring-cleaning", name: "Recurring cleaning", blurb: "Recurring whole-house upkeep — kitchens, baths, and family spaces on a schedule that holds. " },
       { slug: "deep-cleaning", name: "Deep cleaning", blurb: "Seasonal whole-home resets including basements and mudrooms — the spaces island houses actually have. " },
       { slug: "move-in-move-out-cleaning", name: "Move-in / move-out", blurb: "Full-house handoff cleans for closings and rentals, garage to attic. " },
       { slug: "post-construction-cleaning", name: "Post-construction", blurb: "Renovation dust removal for the borough's endless kitchen and bath remodels — phased with your contractor." }

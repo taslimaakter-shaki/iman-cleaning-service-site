@@ -17,7 +17,7 @@ This guide explains what every major part of the website does, why it exists, an
 The website has four main jobs:
 
 1. **Explain the business.** It tells visitors which cleaning services are available, where the company works, what prices start at, and how to contact the company.
-2. **Help customers choose a service.** The booking form asks questions and guides customers toward Standard Cleaning, Deep Cleaning, Moving Cleaning, Organization/Decluttering, or a custom quote.
+2. **Help customers choose a service.** The booking form asks questions and guides customers toward Recurring Cleaning (returning clients only), Deep Cleaning, Moving Cleaning, Organization/Decluttering, or a custom quote.
 3. **Accept bookings and payments.** It calculates the price, shows available appointments, sends the customer to Stripe, and confirms the booking after payment.
 4. **Support the customer after booking.** It sends confirmations and reminders, provides invoices, and allows eligible rescheduling or cancellation.
 
@@ -196,7 +196,7 @@ When changing the navigation or footer, inspect the homepage and several support
 
 ### Residential service pages
 
-- `standard-cleaning.html`
+- `recurring-cleaning.html`
 - `deep-cleaning.html`
 - `move-in-move-out-cleaning.html`
 - `details-cleaning.html`

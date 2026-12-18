@@ -15,7 +15,7 @@ const pages = [
     kicker: "New York City cleaning service",
     introTitle: "Cleaning designed for New York City spaces",
     intro: [
-      "Iman Cleaning Service LLC provides standard, deep, move-in, move-out, apartment, office, and commercial cleaning. Queens is our home base, with appointments also available across New York City subject to schedule and ZIP-code confirmation.",
+      "Iman Cleaning Service LLC provides recurring, deep, move-in, move-out, apartment, office, and commercial cleaning. Queens is our home base, with appointments also available across New York City subject to schedule and ZIP-code confirmation.",
       "New York properties have different access rules, layouts, parking conditions, and cleaning priorities. Share the property type, borough, rooms, condition, elevator or stair access, and priority tasks when booking so the team can prepare for your service."
     ],
     detailTitle: "New York City areas we serve",
@@ -25,7 +25,7 @@ const pages = [
     landmarks: "Our service area includes homes and businesses across the five boroughs, with a strong local focus on Queens communities such as Jamaica, Flushing, Briarwood, Kew Gardens, and Forest Hills.",
     source: "cleaning-services-nyc",
     faq: [
-      ["What cleaning services are available in Queens and NYC?", "Services include standard cleaning, deep cleaning, apartment cleaning, move-in and move-out cleaning, office and commercial cleaning, detailed cleaning, organization, and custom cleaning projects."],
+      ["What cleaning services are available in Queens and NYC?", "Services include recurring cleaning, deep cleaning, apartment cleaning, move-in and move-out cleaning, office and commercial cleaning, detailed cleaning, organization, and custom cleaning projects."],
       ["Do you clean both homes and businesses?", "Yes. We clean houses, apartments, condos, co-ops, rentals, offices, stores, and other commercial properties."],
       ["Do you serve all five New York City boroughs?", "Appointments may be available in Queens, Manhattan, Brooklyn, The Bronx, and Staten Island, subject to the service requested, schedule, and ZIP-code confirmation."],
       ["Do you bring cleaning supplies?", "Yes. The team brings the professional products and equipment needed for the confirmed service."],
@@ -35,7 +35,7 @@ const pages = [
   {
     file: "queens-cleaning-service.html",
     title: "Cleaning Services in Queens, NY | Homes, Apartments & Offices",
-    description: "Professional cleaning services in Queens, NY for houses, apartments, offices, and businesses. Standard, deep, move-in, move-out, and commercial cleaning.",
+    description: "Professional cleaning services in Queens, NY for houses, apartments, offices, and businesses. Recurring, deep, move-in, move-out, and commercial cleaning.",
     h1: "Cleaning Services in Queens, NY",
     lead: "Professional cleaning for Queens houses, apartments, condos, co-ops, offices, and businesses—with clear options for routine, deep, moving, and commercial service.",
     kicker: "Queens cleaning service",
@@ -51,8 +51,8 @@ const pages = [
     landmarks: "Local service reaches homes and businesses near Downtown Jamaica, Flushing Meadows Corona Park, Austin Street in Forest Hills, and other Queens community centers.",
     source: "queens-cleaning-service",
     faq: [
-      ["What cleaning services are available in Queens?", "Services include standard cleaning, deep cleaning, move-in and move-out cleaning, apartment cleaning, office and commercial cleaning, detailed cleaning, organization, and custom cleaning projects."],
-      ["How much does house cleaning cost in Queens?", "Standard cleaning starts at $200 and deep cleaning starts at $300. Your exact total depends on the property, condition, selected service, and add-ons shown during booking."],
+      ["What cleaning services are available in Queens?", "Services include recurring cleaning, deep cleaning, move-in and move-out cleaning, apartment cleaning, office and commercial cleaning, detailed cleaning, organization, and custom cleaning projects."],
+      ["How much does house cleaning cost in Queens?", "Recurring cleaning starts at $200 and deep cleaning starts at $300. Your exact total depends on the property, condition, selected service, and add-ons shown during booking."],
       ["Do you clean Queens apartments and co-ops?", "Yes. We clean studios, apartments, condos, co-ops, walk-ups, elevator buildings, and multi-family homes throughout Queens."],
       ["Do you bring cleaning supplies?", "Yes. The team brings the professional products and equipment needed for the confirmed service."],
       ["How do I book cleaning in Queens?", "Use the Book Online button to check your ZIP code and see the available service and price, or call 929-803-4053."]
@@ -61,7 +61,7 @@ const pages = [
   {
     file: "house-cleaning-jamaica-ny.html",
     title: "Cleaning Service in Jamaica, Queens, NY",
-    description: "House and apartment cleaning in Jamaica, Queens, NY. Book standard, deep, move-in, move-out, and office cleaning with clear online pricing.",
+    description: "House and apartment cleaning in Jamaica, Queens, NY. Book recurring, deep, move-in, move-out, and office cleaning with clear online pricing.",
     h1: "Cleaning Service in Jamaica, Queens, NY",
     lead: "Reliable cleaning for houses, apartments, condos, co-ops, multi-family properties, offices, and small businesses in Jamaica, Queens.",
     kicker: "Jamaica, Queens",
@@ -77,8 +77,8 @@ const pages = [
     landmarks: "We serve homes and businesses near Downtown Jamaica, York College, Jamaica Center for Arts and Learning, and surrounding residential communities.",
     source: "house-cleaning-jamaica",
     faq: [
-      ["What cleaning services are available in Jamaica, Queens?", "Available options include standard house cleaning, apartment cleaning, deep cleaning, move-in and move-out cleaning, office cleaning, detailed cleaning, and organization support."],
-      ["How much does cleaning cost in Jamaica, NY?", "Standard cleaning starts at $200 and deep cleaning starts at $300. The booking form calculates the available price from your property details and selected service."],
+      ["What cleaning services are available in Jamaica, Queens?", "Available options include recurring house cleaning, apartment cleaning, deep cleaning, move-in and move-out cleaning, office cleaning, detailed cleaning, and organization support."],
+      ["How much does cleaning cost in Jamaica, NY?", "Recurring cleaning starts at $200 and deep cleaning starts at $300. The booking form calculates the available price from your property details and selected service."],
       ["Can you clean an apartment or multi-family home in Jamaica?", "Yes. We clean apartments, condos, co-ops, walk-ups, elevator buildings, and multi-family homes."],
       ["Are cleaning supplies included?", "Yes. We bring the professional products and equipment needed for the confirmed service."],
       ["How do I schedule Jamaica cleaning?", "Book online to check your ZIP code and available price, or call 929-803-4053 for help."]
@@ -89,7 +89,7 @@ const pages = [
     title: "Home, Apartment & Move-In Cleaning in Flushing, NY",
     description: "Professional home, apartment, deep, move-in, and move-out cleaning in Flushing, Queens, NY. Check your ZIP code and book online.",
     h1: "Home & Apartment Cleaning in Flushing, NY",
-    lead: "Professional standard, deep, move-in, and move-out cleaning for Flushing homes, apartments, condos, co-ops, and multi-family properties.",
+    lead: "Professional recurring, deep, move-in, and move-out cleaning for Flushing homes, apartments, condos, co-ops, and multi-family properties.",
     kicker: "Flushing, Queens",
     introTitle: "Cleaning for Flushing homes and apartments",
     intro: [
@@ -103,10 +103,10 @@ const pages = [
     landmarks: "Local service includes homes and businesses around Downtown Flushing, Main Street, and communities near Flushing Meadows Corona Park.",
     source: "house-cleaning-flushing",
     faq: [
-      ["What cleaning services are available in Flushing?", "Services include standard home and apartment cleaning, deep cleaning, move-in and move-out cleaning, detailed cleaning, and organization support."],
+      ["What cleaning services are available in Flushing?", "Services include recurring home and apartment cleaning, deep cleaning, move-in and move-out cleaning, detailed cleaning, and organization support."],
       ["Do you clean Flushing co-ops and high-rise apartments?", "Yes. We clean co-ops, condos, high-rise apartments, elevator buildings, walk-ups, and multi-family homes."],
       ["Can I book move-in or move-out cleaning in Flushing?", "Yes. Moving cleaning is available for empty homes and includes kitchen cleaning with the refrigerator, oven, and inside empty cabinets."],
-      ["How much does cleaning cost in Flushing?", "Standard cleaning starts at $200 and deep cleaning starts at $300. Your available price is calculated from the property and service details entered during booking."],
+      ["How much does cleaning cost in Flushing?", "Recurring cleaning starts at $200 and deep cleaning starts at $300. Your available price is calculated from the property and service details entered during booking."],
       ["How do I book a Flushing cleaning appointment?", "Use Book Online to check your ZIP code and see the available price, or call 929-803-4053."]
     ]
   }
@@ -136,7 +136,7 @@ function header() {
 function serviceCards() {
   const cards = [
     ["home-residential-cleaning-card.webp", "Professionally cleaned residential living room", "Homes & apartments", "Residential Cleaning", [
-      ["Standard Cleaning", "Starts at $200", "standard-cleaning.html"],
+      ["Recurring Cleaning", "Returning clients only", "recurring-cleaning.html"],
       ["Deep Cleaning", "Starts at $300", "deep-cleaning.html"],
       ["Move-In / Move-Out Cleaning", "Starts at $300", "move-in-move-out-cleaning.html"]
     ]],

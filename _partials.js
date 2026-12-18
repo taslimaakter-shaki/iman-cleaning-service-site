@@ -15,7 +15,7 @@ window.P = (() => {
   const FOOTER_LINKS = [
     ["our-work.html", "Our Work"],
     ["index.html", "Home"], ["services.html", "All services"],
-    ["standard-cleaning.html", "Standard cleaning"], ["deep-cleaning.html", "Deep cleaning"],
+    ["recurring-cleaning.html", "Recurring cleaning"], ["deep-cleaning.html", "Deep cleaning"],
     ["move-in-move-out-cleaning.html", "Move-in / move-out"], ["airbnb-cleaning.html", "Airbnb turnover"],
     ["office-cleaning.html", "Office cleaning"],
     ["retail-store-cleaning.html", "Retail cleaning"], ["restaurant-cleaning.html", "Restaurant cleaning"],

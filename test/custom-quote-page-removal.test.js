@@ -11,7 +11,7 @@ assert.ok(
   "The removed URL must return the permanent Gone response."
 );
 
-for (const file of ["index.html", "services-hub.html", "standard-cleaning.html", "post-construction-cleaning.html", "commercial-cleaning.html", "our-work.html", "book-now.js"]) {
+for (const file of ["index.html", "services-hub.html", "recurring-cleaning.html", "post-construction-cleaning.html", "commercial-cleaning.html", "our-work.html", "book-now.js"]) {
   const source = fs.readFileSync(path.join(root, file), "utf8");
   assert.doesNotMatch(source, /(?:href=["']|return `\.\/)quote\.html/, `${file} still links to the deleted page.`);
 }

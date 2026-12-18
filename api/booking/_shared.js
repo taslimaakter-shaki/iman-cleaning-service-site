@@ -261,7 +261,7 @@ const FORMULA_SERVICES = {
 function calculateResidentialUnitPrice(unit = {}, unitIndex = 0, serviceKey = "standard", eligibility = {}) {
   const service = FORMULA_SERVICES[serviceKey];
   if (!service) {
-    throw Object.assign(new Error("Choose Standard, Deep, Move-Out, or Post-Construction Cleaning."), { statusCode: 400 });
+    throw Object.assign(new Error("Choose Recurring, Deep, Move-Out, or Post-Construction Cleaning."), { statusCode: 400 });
   }
   const unitNumber = unitIndex + 1;
   const bedrooms = wholeNumber(unit.bedrooms, `the number of bedrooms in Unit ${unitNumber}`, 20);
@@ -773,7 +773,7 @@ function assertResidentialDayFits(pkg, zip, allowSplit = false) {
 function calculateResidentialQuoteBundle(unitDetails = [], serviceKey = "standard", eligibility = {}, legacyPetPricing = false) {
   const service = FORMULA_SERVICES[serviceKey];
   if (!service) {
-    throw Object.assign(new Error("Choose Standard, Deep, Move-Out, or Post-Construction Cleaning."), { statusCode: 400 });
+    throw Object.assign(new Error("Choose Recurring, Deep, Move-Out, or Post-Construction Cleaning."), { statusCode: 400 });
   }
   if (!Array.isArray(unitDetails) || !unitDetails.length || unitDetails.length > 10 || unitDetails.some(unit => !unit || typeof unit !== "object" || Array.isArray(unit))) {
     throw Object.assign(new Error("Complete the pricing questions for every residential unit."), { statusCode: 400 });
@@ -1260,7 +1260,7 @@ function getPackageBundle(packageIds) {
 }
 
 function catalogForClient() {
-  return Object.entries(SERVICES).flatMap(([serviceKey, service]) => (
+  return Object.entries(SERVICES).filter(([key]) => key !== "standard").flatMap(([serviceKey, service]) => (
     Object.keys(service.prices).map((tierKey) => packageForClient(getPackage(`${serviceKey}__${tierKey}`)))
   ));
 }
