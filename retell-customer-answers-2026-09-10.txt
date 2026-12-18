@@ -418,8 +418,8 @@ ANSWER: Yes, we offer recurring cleaning. Our team can confirm the schedule, ser
 5.09 QUESTION: Do you provide weekly, biweekly, or monthly cleaning?
 ANSWER: Yes, weekly, biweekly, and monthly cleaning plans are offered. The actual dates, team, and pricing need to be confirmed for your plan.
 
-5.10 QUESTION: Do you offer hourly cleaning?
-ANSWER: Yes, hourly cleaning requests are available through the custom-quote process. That form currently lists a two-hour minimum; your written quote confirms the staffing, time, and price.
+5.10 QUESTION: Do you offer hourly organization?
+ANSWER: Yes. Choose Hourly Organization Service in the booking form. The minimum is four work-hours and the form shows your total before booking.
 
 5.11 QUESTION: Do you provide organization and decluttering?
 ANSWER: No. IMAN Cleaning Service no longer provides organization or decluttering services.

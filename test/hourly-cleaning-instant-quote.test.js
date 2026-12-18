@@ -3,6 +3,7 @@ const shared = require("../api/booking/_shared");
 
 const quote = shared.calculateHourlyCleaningQuote(4);
 assert.equal(quote.serviceKey, "hourly");
+assert.equal(quote.serviceLabel, "Hourly Organization Service");
 assert.equal(quote.pricingMode, "hourly_formula");
 assert.equal(quote.manHourRate, 80);
 assert.equal(quote.manHours, 4);
@@ -13,7 +14,7 @@ assert.doesNotMatch(quote.units[0].baseItems[0].label, /\$|per (?:work-)?hour/i)
 assert.throws(() => shared.calculateHourlyCleaningQuote(3), /4 to 23 work-hours/);
 assert.throws(() => shared.calculateHourlyCleaningQuote(4.5), /whole number/);
 
-console.log("Hourly cleaning instant quote passed: 4-hour minimum, correct total, and no customer-facing hourly rate.");
+console.log("Hourly organization instant quote passed: 4-hour minimum, correct total, and no customer-facing hourly rate.");
 
 const maximum = shared.calculateHourlyCleaningQuote(23);
 assert.equal(maximum.teamHours,11.5);

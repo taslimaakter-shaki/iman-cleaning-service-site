@@ -102,7 +102,7 @@ function buildAgreementAcceptance({ review, request, secretKey, pkg, slot }) {
     signedName,
     acceptanceText: AGREEMENT_ACCEPTANCE_TEXT,
     keyTerms: pkg.serviceKey === "hourly"
-      ? [...AGREEMENT_KEY_TERMS, "Hourly Cleaning Service is charged for every work-hour booked, with a four-work-hour minimum, even if cleaning is completed sooner."]
+      ? [...AGREEMENT_KEY_TERMS, "Hourly Organization Service is charged for every work-hour booked, with a four-work-hour minimum, even if the work is completed sooner."]
       : AGREEMENT_KEY_TERMS,
     context: {
       packageId: pkg.id,
@@ -190,7 +190,7 @@ module.exports = async function handler(request, response) {
     const pricingMode = cleanText(body.pricingMode, 40);
     const formulaServiceKey = cleanText(body.eligibility?.requestedService, 40);
     if (formulaServiceKey === "organization") {
-      return json(response, 410, { error: "Organization Service is no longer available. Please choose another cleaning service." });
+      return json(response, 410, { error: "This booking option has been retired. Please select Hourly Organization Service for a new quote." });
     }
     const hourlyMode = formulaServiceKey === "hourly" &&
       pricingMode === "hourly_formula";
@@ -414,7 +414,7 @@ module.exports = async function handler(request, response) {
     const depositAmountCents = depositCents(pkg.priceCents);
     const remainingAmountCents = Math.max(0, pkg.priceCents - depositAmountCents);
     let unitSummary = timeBasedMode
-      ? `${pkg.manHours} total hourly-cleaning work-hours with 2 team members for ${pkg.teamHours} hours, $${pkg.total.toFixed(2)} including tax.`
+      ? `${pkg.manHours} total work-hours for Hourly Organization Service with 2 team members for ${pkg.teamHours} hours, $${pkg.total.toFixed(2)} including tax.`
       : unitDetails
       .map((unit) => residentialFormulaMode
         ? [
@@ -463,7 +463,7 @@ module.exports = async function handler(request, response) {
       address: fullAddress,
       notes: [
         timeBasedMode
-          ? "Service type: Hourly Cleaning Service."
+          ? "Service type: Hourly Organization Service."
           : `Property type: ${cleanText(eligibility.propertyType, 40) || "residential"}.`,
         `Package: ${pkg.tierLabel}.`,
         unitSummary,

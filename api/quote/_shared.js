@@ -82,12 +82,13 @@ function cleanText(value, fallback = "") {
 function validateQuoteFormFields(formFields = {}) {
   assertServiceAvailable({ formFields });
   const serviceType = cleanText(formFields["Service Type"]);
-  if (serviceType === "Hourly Cleaning Service") {
-    const workHours = Number(formFields["Hourly Cleaning Hours Needed"]);
+  if (["Hourly Organization Service", "Hourly Cleaning Service"].includes(serviceType)) {
+    const hoursField = "Hourly Organization Hours Needed" in formFields ? "Hourly Organization Hours Needed" : "Hourly Cleaning Hours Needed";
+    const workHours = Number(formFields[hoursField]);
     if (!Number.isInteger(workHours) || workHours < 4) {
-      throw Object.assign(new Error("Hourly Cleaning Service requires at least 4 total work hours."), {
+      throw Object.assign(new Error("Hourly Organization Service requires at least 4 total work hours."), {
         statusCode: 400,
-        field: "Hourly Cleaning Hours Needed"
+        field: hoursField
       });
     }
   }

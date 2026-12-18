@@ -490,7 +490,7 @@
   const serviceNames = {
     deep: "Deep Cleaning",
     move: "Move-In / Move-Out Cleaning",
-    hourly: "Hourly Cleaning Service",
+    hourly: "Hourly Organization Service",
     recurring: "Recurring Cleaning Service",
     post: "Post-Construction Cleaning"
   };
@@ -1861,7 +1861,7 @@
       if (quoteDetailsForm) quoteDetailsForm.hidden = true;
       if (organizationForm) organizationForm.hidden = false;
       if (mobileQuestionNav) mobileQuestionNav.hidden = false;
-      setQuestionMeta("Hourly cleaning details · Next: Your quote", "About 1 min left");
+      setQuestionMeta("Hourly Organization Service details · Next: Your quote", "About 1 min left");
       if (eligibilityButtonLabel) eligibilityButtonLabel.textContent = crmQuoteMode ? "Continue" : "See my price";
       return;
     }

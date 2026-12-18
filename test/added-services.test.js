@@ -89,7 +89,7 @@ const {buildSections} = require('../api/booking/_confirmation-pdf');
     }
 
     let review=await service.prepare(await shared.getBooking(fixture.id),draft);
-    assert.deepEqual(review.pricingRows,[['Hourly Cleaning Service','$293.92']]);
+    assert.deepEqual(review.pricingRows,[['Hourly Organization Service','$293.92']]);
     assert.equal(reservedHours,7,'Only two hours are added to the five-hour reservation; no travel gap between services');
     assert.equal(review.durationHours,2);
     await assert.rejects(service.confirm(await shared.getBooking(fixture.id),{...review,confirm:true,draft:{...draft,unitDetails:[{hours:5}]}}),/changed/);

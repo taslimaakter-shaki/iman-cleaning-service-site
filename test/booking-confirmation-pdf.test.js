@@ -97,7 +97,7 @@ const record = {
     ["details", "Detailed Cleaning", "deep-cleaning.html"],
     ["move", "Move-In Cleaning", "move-in-move-out-cleaning.html"],
     ["post", "Post-Construction Cleaning", "post-construction-cleaning.html"],
-    ["hourly", "Hourly Cleaning Service", "services-hub.html"],
+    ["hourly", "Hourly Organization Service", "services-hub.html"],
     ["organization", "Organization", "services-hub.html"],
     ["window", "Window Cleaning", "services-hub.html"],
     ["", "Airbnb Cleaning", "airbnb-cleaning.html"],

@@ -47,7 +47,7 @@ module.exports = async function handler(request, response) {
       }
       const serviceKey = String(body.serviceKey || "").trim();
       if (serviceKey === "organization") {
-        return json(response, 410, { error: "Organization Service is no longer available. Please choose another cleaning service." });
+        return json(response, 410, { error: "This booking option has been retired. Please select Hourly Organization Service for a new quote." });
       }
       if (serviceKey === "hourly" && body.pricingMode === "hourly_formula") {
         const pkg = calculateHourlyCleaningQuote(body.unitDetails?.[0]?.hours);

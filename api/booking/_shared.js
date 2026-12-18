@@ -1118,7 +1118,7 @@ function calculateOrganizationQuote(hoursValue) {
 function calculateHourlyCleaningQuote(hoursValue) {
   const selectedHours = Number(hoursValue);
   if (!Number.isInteger(selectedHours) || selectedHours < HOURLY_CLEANING_MIN_HOURS || selectedHours > 23) {
-    throw Object.assign(new Error("Choose a whole number from 4 to 23 work-hours for hourly cleaning."), {
+    throw Object.assign(new Error("Choose a whole number from 4 to 23 work-hours for Hourly Organization Service."), {
       statusCode: 400
     });
   }
@@ -1150,7 +1150,7 @@ function calculateHourlyCleaningQuote(hoursValue) {
     id: `hourly__${selectedHours}_hours`,
     packageIds: [`hourly__${selectedHours}_hours`],
     serviceKey: "hourly",
-    serviceLabel: "Hourly Cleaning Service",
+    serviceLabel: "Hourly Organization Service",
     tierKey: "hourly",
     tierLabel: `${selectedHours} Work-Hour Service`,
     bedroomsLabel: "",

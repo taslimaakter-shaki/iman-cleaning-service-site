@@ -352,7 +352,7 @@ function validateAndPrice(body) {
   const serviceKey = cleanText(eligibility.requestedService, 40);
   const unitDetails = Array.isArray(body.unitDetails) ? body.unitDetails.slice(0, 10) : [];
   if (serviceKey === "organization") {
-    const error = new Error("Organization Service is no longer available. Please choose another cleaning service.");
+    const error = new Error("This booking option has been retired. Please select Hourly Organization Service for a new quote.");
     error.statusCode = 410;
     throw error;
   }
