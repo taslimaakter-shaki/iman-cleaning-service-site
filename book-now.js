@@ -1466,7 +1466,7 @@
     ...(isMove && Number(unit.kitchens) > 0 ? window.ImanMovingKitchens.questions(unit, !crmQuoteMode) : []),
     ...(isWholePropertyUnit ? [{
       key: "propertyHasPets",
-      question: "Do you have pets that may be present during cleaning or leave behind hair, dander, or odors?",
+      question: "Do any pets live at the property, even if they won’t be there during the cleaning?",
       options: [
         { value: "yes", label: "Yes" },
         { value: "no", label: "No" }
