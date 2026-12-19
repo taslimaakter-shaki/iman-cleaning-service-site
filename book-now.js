@@ -1330,11 +1330,17 @@
     }
     return "";
   };
+  const MAX_ADDITIONAL_ROOMS = 30;
   const pricingDetailQuestions = (unit, serviceKey = value("requestedService"), unitIndex = state.currentUnitIndex) => {
     const isStandard = serviceKey === "standard" || serviceKey === "recurring";
     const isMove = serviceKey === "move";
     const isPostConstruction = serviceKey === "post";
     const isWholePropertyUnit = unitIndex === selectedUnitCount() - 1;
+    // Older drafts and saved estimates store the room count without a Yes/No answer.
+    if (!crmQuoteMode && !unit.hasAdditionalRooms && unit.additionalRooms != null && unit.additionalRooms !== "") {
+      unit.hasAdditionalRooms = Number(unit.additionalRooms) > 0 ? "yes" : "no";
+    }
+    const showRoomTypes = crmQuoteMode ? Number(unit.additionalRooms) > 0 : unit.hasAdditionalRooms === "yes";
     const affectedRoomTypes = () => [
       { value: "bedrooms", label: "Bedrooms", max: Number(unit.bedrooms) || 0 },
       { value: "fullBathrooms", label: "Full bathrooms", max: Number(unit.fullBathrooms) || 0 },
@@ -1379,15 +1385,20 @@
       helper: "Use the + and − buttons to select every affected room in this unit. If this unit is not affected, leave every room at 0 and continue.",
       roomTypes: affectedRoomTypes()
     }] : []),
-    ...([{
+    crmQuoteMode ? {
       key: "additionalRooms",
       type: "number",
       question: "How many additional separate rooms would you like cleaned?",
       label: "Number of additional rooms",
       helper: "Include offices, storage rooms, guest rooms, playrooms, dens, studies, and any other separate rooms.",
       min: 0,
-      max: 30
-    }, ...(Number(unit.additionalRooms) > 0 ? [{
+      max: MAX_ADDITIONAL_ROOMS
+    } : {
+      key: "hasAdditionalRooms",
+      question: "Would you like any additional rooms cleaned?",
+      options: [{ value: "yes", label: "Yes" }, { value: "no", label: "No" }]
+    },
+    ...(showRoomTypes ? [{
       key: "additionalRoomTypes",
       type: "room-breakdown",
       question: "Additional room types",
@@ -1400,7 +1411,7 @@
         { value: "denStudy", label: "Den or study" },
         { value: "other", label: "Other room" }
       ]
-    }] : [])]),
+    }] : []),
     ...(Number(unit.kitchens) > 0 && !isMove && !crmQuoteMode ? [{ key: "kitchenAddOns", question: "Kitchen add-ons" }] : []),
     ...(Number(unit.kitchens) > 0 && !isMove && crmQuoteMode ? [{
       key: "refrigerator",
@@ -1521,9 +1532,7 @@
     });
     const areaConditionKeys = new Set(["moldAreas", "buildupAreas", "clutterAreas", "constructionAreas"]);
     const areaConditionQuestions = kitchenOrderedQuestions.filter((question) => areaConditionKeys.has(question.key));
-    const additionalRoomTarget = kitchenOrderedQuestions.some((question) => question.key === "additionalRoomTypes")
-      ? "additionalRoomTypes"
-      : "additionalRooms";
+    const additionalRoomTarget = showRoomTypes ? "additionalRoomTypes" : (crmQuoteMode ? "additionalRooms" : "hasAdditionalRooms");
     return kitchenOrderedQuestions.flatMap((question) => {
       if (areaConditionKeys.has(question.key)) return [];
       return question.key === additionalRoomTarget ? [question, ...areaConditionQuestions] : [question];
@@ -1546,6 +1555,7 @@
     "clutterAreas",
     "constructionAreas",
     "additionalRooms",
+    "hasAdditionalRooms",
     "additionalRoomTypes",
     "refrigerator",
     "oven",
@@ -1709,21 +1719,33 @@
     return `Unit ${index + 1}`;
   };
   const selectedUnitCount = () => Math.min(10, Math.max(1, Number(value("unitCount")) || 1));
+  const clearAdditionalRoomConditions = unit => {
+    for (const id of Object.keys(unit.roomConditions || {})) {
+      if (id.startsWith("additionalRooms:")) delete unit.roomConditions[id];
+    }
+  };
   const clearRemovedAdditionalRooms = (unit) => {
-    // An empty input can be a temporary edit. Only a real zero hides the counters.
+    // Preserve assignments when a staff member is retyping the total.
     if (unit.additionalRooms == null || unit.additionalRooms === "" || Number(unit.additionalRooms) !== 0) return;
     unit.additionalRoomTypes = {};
     for (const areas of [unit.constructionAreas, unit.moldAreas, unit.buildupAreas, unit.clutterAreas]) {
       if (areas) delete areas.additionalRooms;
     }
-    for (const id of Object.keys(unit.roomConditions || {})) {
-      if (id.startsWith("additionalRooms:")) delete unit.roomConditions[id];
-    }
+    clearAdditionalRoomConditions(unit);
   };
   const assignedAdditionalRooms = (unit) => Object.values(unit.additionalRoomTypes || {})
     .reduce((total, amount) => total + (Number(amount) || 0), 0);
+  const syncAdditionalRoomTotal = unit => {
+    const count = unit.hasAdditionalRooms === "yes" ? assignedAdditionalRooms(unit) : 0;
+    // Conditions use positional IDs. A change in room types can shift those IDs.
+    if (count && Number(unit.additionalRooms) !== count) clearAdditionalRoomConditions(unit);
+    unit.additionalRooms = String(count);
+    clearRemovedAdditionalRooms(unit);
+  };
   const additionalRoomAssignmentError = (unit) => {
     const count = Number(unit.additionalRooms);
+    if (unit.hasAdditionalRooms === "yes" && !count) return "Select at least one additional room or choose No.";
+    if (count > MAX_ADDITIONAL_ROOMS) return `Select up to ${MAX_ADDITIONAL_ROOMS} additional rooms.`;
     if (!(count > 0)) return "";
     const assigned = assignedAdditionalRooms(unit);
     if (assigned === count) return "";
@@ -1807,6 +1829,7 @@
     container.setAttribute("aria-label", question.question);
     container.replaceChildren();
     if (isCounterBreakdown) {
+      const roomLimit = crmQuoteMode ? Number(current.additionalRooms) : MAX_ADDITIONAL_ROOMS;
       const breakdown = current[question.key] && typeof current[question.key] === "object"
         ? current[question.key]
         : {};
@@ -1816,6 +1839,7 @@
         const currentQuantity = () => Math.min(...linkedValues.map((key) => Number(breakdown[key]) || 0));
         const setCurrentQuantity = (amount) => {
           linkedValues.forEach((key) => { breakdown[key] = amount; });
+          if (isRoomBreakdown && !crmQuoteMode) syncAdditionalRoomTotal(current);
           onAnswer();
         };
         const row = document.createElement("div");
@@ -1837,14 +1861,14 @@
         decrease.disabled = !(currentQuantity() > 0);
         increase.disabled = isAffectedAreaBreakdown
           ? currentQuantity() >= roomType.max
-          : assignedAdditionalRooms(current) >= Number(current.additionalRooms);
+          : assignedAdditionalRooms(current) >= roomLimit;
         decrease.addEventListener("click", () => {
           setCurrentQuantity(Math.max(0, currentQuantity() - 1));
         });
         increase.addEventListener("click", () => {
           const canIncrease = isAffectedAreaBreakdown
             ? currentQuantity() < roomType.max
-            : assignedAdditionalRooms(current) < Number(current.additionalRooms);
+            : assignedAdditionalRooms(current) < roomLimit;
           if (canIncrease) {
             setCurrentQuantity(currentQuantity() + 1);
           }
@@ -1876,6 +1900,7 @@
       button.append(label, check);
       button.addEventListener("click", () => {
         window.ImanMovingKitchens.setAnswer(current, question, option.value);
+        if (question.key === "hasAdditionalRooms") syncAdditionalRoomTotal(current);
         if (question.key === "cabinets" && option.value === "no") {
           current.cabinetCount = "";
           current.drawerCount = "";
@@ -1942,8 +1967,10 @@
           }
           if (n > 0 && !["cabinetCount", "drawerCount"].includes(key)) anyRooms = true;
         } else if (type === "room-breakdown") {
+          if (!Number(unit.additionalRooms)) return { rows };
           const error = additionalRoomAssignmentError(unit);
           if (error) return { rows, error };
+          anyRooms = true;
         } else if (question.roomTypes) {
           // A customer may reduce a room count after selecting affected rooms.
           const areas = unit[key] || {};
@@ -2030,7 +2057,7 @@
   };
   const roomLabels = {
     bedrooms: "Bedrooms", fullBathrooms: "Full bathrooms", halfBathrooms: "Half bathrooms",
-    kitchens: "Kitchens", livingRooms: "Living rooms", additionalRooms: "Additional rooms"
+    kitchens: "Kitchens", livingRooms: "Living rooms"
   };
   const buildHomeRow = entry => {
     const { unit, unitIndex, index, question } = entry;
@@ -2054,7 +2081,7 @@
     }
     const roomLabel = roomLabels[question.key];
     if (roomLabel) row.className = "booking-home-room";
-    // Room types belong to the preceding Additional rooms count. The group
+    // Room types belong to the preceding Yes/No question. The group
     // keeps its accessible name through renderDetailOptions.
     const heading = question.type === "room-breakdown" ? null : document.createElement("h2");
     if (heading) {
@@ -2129,10 +2156,10 @@
     syncStageProgress();
     // A quantity often takes several taps. Keep its buttons under the pointer
     // while the next row appears, even if that row is taller than the viewport.
-    if (edited && !edited.querySelector(".booking-home-count, .booking-kitchen-extras")) {
+    if (edited && edited.dataset.homeQuestion !== "additionalRoomTypes" && !edited.querySelector(".booking-home-count, .booking-kitchen-extras")) {
       const target = edited.nextElementSibling || (ready ? eligibilityContinue : null);
       if (target) {
-        const heading = target.querySelector("h2");
+        const heading = target.querySelector("h2, .booking-room-counter");
         const reveal = heading && target.offsetHeight > wizardDialog.clientHeight / 2 ? heading : target;
         reveal.scrollIntoView({ block: "nearest", behavior: "instant" });
       }

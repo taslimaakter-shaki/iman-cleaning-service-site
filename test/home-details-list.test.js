@@ -12,14 +12,21 @@ const section = (start, end) => {
 };
 const fields = { requestedService: "deep" };
 const state = { currentUnitIndex: 0, unitDetails: [] };
-const { emptyUnitDetails, homeDetailsPage, setDetailNumber } = vm.runInNewContext([
+const roomButtons = new Map();
+const { emptyUnitDetails, homeDetailsPage, setDetailNumber, renderDetailOptions } = vm.runInNewContext([
   section("const emptyUnitDetails =", "const CLEANING_STAGES ="),
   section("const selectedUnitCount =", "const syncUnitCount ="),
-  section("const setDetailNumber =", "const renderDetailOptions ="),
-  section("const homeDetailsPage =", "const buildHomeNumber ="),
-  "({ emptyUnitDetails, homeDetailsPage, setDetailNumber })"
+  section("const setDetailNumber =", "const buildHomeNumber ="),
+  "({ emptyUnitDetails, homeDetailsPage, setDetailNumber, renderDetailOptions })"
 ].join("\n"), {
   state, crmQuoteMode: false, window: { ImanMovingKitchens: kitchens },
+  document: { querySelector() {}, createElement: tag => ({
+    dataset: {}, append() {}, setAttribute(key, text) {
+      if (tag === "button" && key === "aria-label") roomButtons.set(text, this);
+    },
+    addEventListener(event, handler) { this[event] = handler; }
+  }) },
+  createConditionPhotoChoice: button => button, setStatus() {},
   value: name => name === "unitCount" ? state.unitDetails.length : fields[name]
 });
 
@@ -108,13 +115,47 @@ for (const [doors, drawers] of [["", "0"], ["0","0"], ["1", ""], ["12","101"], [
 Object.assign(unit, { cabinetCount: "12", drawerCount: "0" });
 answer("livingRooms", "1");
 answer("livingDining", "combined");
-answer("additionalRooms", "2");
-last("additionalRoomTypes");
-unit.additionalRoomTypes = { office: 1, playroom: 1 };
+// Choose rooms through the actual Yes/No and per-type button handlers.
+const roomControls = (key, unitIndex = 0) => {
+  const entry = homeDetailsPage().rows.find(row => row.unitIndex === unitIndex && row.question.key === key);
+  const container = {
+    setAttribute() {}, replaceChildren() { roomButtons.clear(); },
+    append(button) {
+      if (button.dataset.standardDetailAnswer) roomButtons.set(button.dataset.standardDetailAnswer, button);
+    }
+  };
+  renderDetailOptions(entry.unit, entry.question, container, () => {});
+  return roomButtons;
+};
+const chooseRooms = (choice, index) => roomControls("hasAdditionalRooms", index).get(choice).click();
+const adjustRoom = label => roomControls("additionalRoomTypes").get(label).click();
+assert.equal(last("hasAdditionalRooms").answer, undefined);
+chooseRooms("yes");
+assert.equal(last("additionalRoomTypes").question.roomTypes.length, 7);
+adjustRoom("Add one Office");
+adjustRoom("Add one Playroom");
+assert.equal(unit.additionalRooms, "2");
 assert.equal(homeDetailsPage().ready, true);
-setDetailNumber(unit, { key: "additionalRooms" }, "1");
-assert.match(homeDetailsPage().error, /Remove 1 room/);
-setDetailNumber(unit, { key: "additionalRooms" }, "0");
+delete unit.hasAdditionalRooms; // Resume a legacy quote with two rooms.
+assert.equal(homeDetailsPage().ready, true);
+assert.equal(unit.hasAdditionalRooms, "yes");
+adjustRoom("Remove one Office");
+adjustRoom("Remove one Playroom");
+last("additionalRoomTypes");
+assert.equal(unit.additionalRooms, "0");
+for (let i = 0; i < 30; i++) adjustRoom("Add one Office");
+assert.equal(roomControls("additionalRoomTypes").get("Add one Storage room").disabled, true);
+unit.roomConditions = { "bedrooms:1": { dust: "none" }, "additionalRooms:1": { dust: "heavy" } };
+unit.constructionAreas = { additionalRooms: 1 };
+chooseRooms("no");
+assert.equal(unit.additionalRooms, "0");
+assert.deepEqual(Object.keys(unit.additionalRoomTypes), []);
+assert.deepEqual(Object.keys(unit.roomConditions), ["bedrooms:1"]);
+assert.deepEqual(unit.constructionAreas, {});
+delete unit.hasAdditionalRooms;
+assert.equal(homeDetailsPage().ready, true);
+assert.equal(unit.hasAdditionalRooms, "no");
+assert.ok(!homeDetailsPage().rows.some(row => row.question.key === "additionalRoomTypes"));
 setDetailNumber(unit, { key: "kitchens" }, "0");
 assert.equal(unit.dishwasher, undefined);
 assert.equal(unit.cabinetCount, "");
@@ -144,7 +185,7 @@ answer("fullBathrooms", "0", 1);
 answer("halfBathrooms", "0", 1);
 answer("kitchens", "0", 1);
 answer("livingRooms", "0", 1);
-answer("additionalRooms", "0", 1);
+chooseRooms("no", 1);
 last("constructionAreas", 1);
 unit.constructionAreas = { fullBathrooms: 1 };
 assert.equal(homeDetailsPage().ready, true);
