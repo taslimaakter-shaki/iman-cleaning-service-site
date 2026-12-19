@@ -1390,8 +1390,7 @@
     }, ...(Number(unit.additionalRooms) > 0 ? [{
       key: "additionalRoomTypes",
       type: "room-breakdown",
-      question: "What types of additional rooms would you like cleaned?",
-      helper: `Use + and − to assign ${Number(unit.additionalRooms)} additional room${Number(unit.additionalRooms) === 1 ? "" : "s"} by type. Each room is priced the same as a bedroom.`,
+      question: "Additional room types",
       roomTypes: [
         { value: "office", label: "Office" },
         { value: "storage", label: "Storage room" },
@@ -2055,10 +2054,14 @@
     }
     const roomLabel = roomLabels[question.key];
     if (roomLabel) row.className = "booking-home-room";
-    const heading = document.createElement("h2");
-    heading.id = `home-question-${unitIndex}-${index}`;
-    heading.textContent = roomLabel || question.question;
-    row.append(heading);
+    // Room types belong to the preceding Additional rooms count. The group
+    // keeps its accessible name through renderDetailOptions.
+    const heading = question.type === "room-breakdown" ? null : document.createElement("h2");
+    if (heading) {
+      heading.id = `home-question-${unitIndex}-${index}`;
+      heading.textContent = roomLabel || question.question;
+      row.append(heading);
+    }
     if (question.helper) {
       const hint = document.createElement("small");
       hint.className = "booking-service-guide";
@@ -2067,7 +2070,7 @@
     }
     const controls = document.createElement("div");
     controls.setAttribute("role", "group");
-    controls.setAttribute("aria-labelledby", heading.id);
+    if (heading) controls.setAttribute("aria-labelledby", heading.id);
     const onAnswer = () => {
       setStatus(document.querySelector("[data-eligibility-status]"), "");
       if (question.roomTypes) {
