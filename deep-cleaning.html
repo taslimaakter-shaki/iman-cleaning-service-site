@@ -68,7 +68,22 @@
     <link rel="stylesheet" href="./unified-navbar.css?v=20260929-restored-menu-size">
       <link rel="stylesheet" href="./homepage-footer.css?v=20260929-compact-footer-v2" />
     <script src="./meta-pixel.js?v=20261028-meta-checkout-v2"></script>
-</head>
+  <style>
+      .standard-service-columns { align-items: start; }
+      .kitchen-tasks { min-width: 0; }
+      .kitchen-tasks summary {
+        padding: 14px 16px;
+        border-radius: 14px;
+        background: #eff8ec;
+        color: var(--forest);
+        cursor: pointer;
+        font-weight: 750;
+        line-height: 1.4;
+      }
+      .kitchen-tasks summary:hover { background: #e1f1db; }
+      .kitchen-tasks .standard-check-list { margin-top: 12px; }
+    </style>
+  </head>
   <body class="homepage services-page standard-cleaning-page deep-cleaning-page">
 <a class="service-skip-link" href="#main-content">Skip to main content</a>
 <header class="site-header is-homepage iman-unified-navbar">
@@ -129,24 +144,104 @@
         <div class="home-shell standard-service-columns">
           <article class="standard-cleaning-card">
             <h2>Kitchen Deep Cleaning Includes</h2>
-            <ul class="standard-check-list">
-              <li>Cleaning countertops</li>
-              <li>Cleaning sink and faucet area</li>
-              <li>Cleaning stovetop surface</li>
-              <li>Wiping outside of appliances</li>
-              <li>Cleaning behind appliances that are safe to move</li>
-              <li>Cleaning inside microwave</li>
-              <li>Cleaning inside refrigerator</li>
-              <li>Cleaning inside oven</li>
-              <li>Cleaning inside cabinets and drawers</li>
-              <li>Light dishwashing</li>
-              <li>Wiping cabinet doors and drawer fronts</li>
-              <li>Wiping backsplash</li>
-              <li>Wiping tables and visible surfaces</li>
-              <li>Removing light to moderate grease buildup from accessible surfaces</li>
-              <li>Emptying trash</li>
-              <li>Sweeping and mopping floor</li>
-            </ul>
+            <details class="kitchen-tasks" open>
+              <summary>Countertops, Sink &amp; Backsplash</summary>
+              <ul class="standard-check-list">
+                <li>Cleaning countertops</li>
+                <li>Cleaning and scrubbing sink</li>
+                <li>Cleaning faucet and surrounding areas</li>
+                <li>Removing accessible mineral deposits and hard water buildup</li>
+                <li>Cleaning and scrubbing backsplash</li>
+                <li>Wiping tables and visible surfaces</li>
+              </ul>
+            </details>
+            <details class="kitchen-tasks">
+              <summary>Stovetop &amp; Range Hood</summary>
+              <ul class="standard-check-list">
+                <li>Cleaning stovetop surface</li>
+                <li>Cleaning stovetop burners</li>
+                <li>Cleaning stovetop grates</li>
+                <li>Cleaning removable drip pans</li>
+                <li>Cleaning stovetop control knobs</li>
+                <li>Cleaning range hood exterior and underside</li>
+                <li>Degreasing safely removable range hood filters</li>
+              </ul>
+            </details>
+            <details class="kitchen-tasks">
+              <summary>Appliances</summary>
+              <ul class="standard-check-list">
+                <li>Wiping outside of appliances</li>
+                <li>Cleaning appliance handles</li>
+                <li>Cleaning behind appliances that are safe to move</li>
+                <li>Cleaning underneath appliances that are safe to move</li>
+                <li>Cleaning inside microwave</li>
+                <li>Cleaning inside refrigerator</li>
+                <li>Cleaning refrigerator shelves and drawers</li>
+                <li>Cleaning refrigerator door seals</li>
+                <li>Cleaning inside oven</li>
+                <li>Cleaning oven racks</li>
+                <li>Cleaning oven door and interior glass</li>
+                <li>Cleaning dishwasher exterior and accessible door edges</li>
+              </ul>
+            </details>
+            <details class="kitchen-tasks">
+              <summary>Cabinets &amp; Drawers</summary>
+              <ul class="standard-check-list">
+                <li>Wiping cabinet doors and drawer fronts</li>
+                <li>Cleaning cabinet and drawer handles</li>
+                <li>Cleaning inside cabinets</li>
+                <li>Cleaning inside drawers</li>
+                <li>Cleaning accessible cabinet tops</li>
+                <li>Cleaning cabinet edges and corners</li>
+                <li>Cleaning cabinet toe kicks</li>
+                <li>Removing light to heavy grease buildup from accessible surfaces</li>
+              </ul>
+            </details>
+            <details class="kitchen-tasks">
+              <summary>Walls, Doors &amp; Fixtures</summary>
+              <ul class="standard-check-list">
+                <li>Removing accessible grease splatters from walls</li>
+                <li>Removing cobwebs</li>
+                <li>Dusting accessible ceiling corners</li>
+                <li>Dusting accessible light fixtures</li>
+                <li>Cleaning light switches</li>
+                <li>Wiping electrical outlet covers</li>
+                <li>Cleaning doors</li>
+                <li>Cleaning doorframes</li>
+                <li>Cleaning door handles</li>
+                <li>Dusting the interior windows</li>
+                <li>Cleaning baseboards</li>
+              </ul>
+            </details>
+            <details class="kitchen-tasks">
+              <summary>Floors &amp; Furniture</summary>
+              <ul class="standard-check-list">
+                <li>Sweeping or vacuuming floors</li>
+                <li>Mopping floors</li>
+                <li>Scrubbing accessible floor stains</li>
+                <li>Scrubbing floor edges and corners</li>
+                <li>Wiping tables and chairs</li>
+                <li>Cleaning furniture legs</li>
+                <li>Cleaning behind and underneath safely movable light furniture</li>
+              </ul>
+            </details>
+            <details class="kitchen-tasks">
+              <summary>Dishes &amp; Trash</summary>
+              <ul class="standard-check-list">
+                <li>Light dishwashing</li>
+                <li>Cleaning dish drying racks</li>
+                <li>Emptying trash</li>
+                <li>Cleaning trash can interior and exterior</li>
+                <li>Replacing trash bags when provided</li>
+              </ul>
+            </details>
+            <details class="kitchen-tasks">
+              <summary>Disinfection</summary>
+              <ul class="standard-check-list">
+                <li>Disinfecting appropriate countertops after cleaning</li>
+                <li>Disinfecting appropriate high-touch surfaces</li>
+              </ul>
+            </details>
             <p class="standard-cleaning-note">Cabinets and drawers should be emptied before the appointment so we can clean the interiors safely. Light dishwashing covers a small load of everyday dishes. We do not clean expensive, fragile, or unsafe dishes without an agreement before the appointment.</p>
           </article>
           <article class="standard-cleaning-card">
@@ -203,8 +298,8 @@
             <li>Moving heavy furniture</li>
             <li>Cleaning behind heavy appliances that are unsafe to move</li>
             <li>Stairs and Hallways</li>
-            <li>Floor Washing or Scrubbing</li>
-            <li>Heavy Grease</li>
+            <li>Floor washing or scrubbing beyond the listed kitchen tasks</li>
+            <li>Heavy grease removal outside the listed kitchen tasks</li>
             <li>High-reach cleaning requiring unsafe ladders</li>
             <li>Post-construction cleaning</li>
             <li>Hoarding cleanup</li>
