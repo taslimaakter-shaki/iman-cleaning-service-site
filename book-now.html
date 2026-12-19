@@ -25,7 +25,7 @@
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-6MEJH73E0H');</script>
   <link rel="stylesheet" href="./design-system.css">
   <link rel="stylesheet" href="./site.css?v=20260929-restored-menu-size">
-  <link rel="stylesheet" href="./booking.css?v=20261219-home-list">
+  <link rel="stylesheet" href="./booking.css?v=20261219-quote-choices">
   <link rel="stylesheet" href="/service-agreement.css?v=20261219-v3">
   <link rel="stylesheet" href="./booking-holiday-offer.css?v=20261204-snow">
   <script type="application/ld+json">
@@ -110,6 +110,14 @@
           <div class="booking-wizard-backdrop" data-wizard-close aria-hidden="true"></div>
           <section class="booking-wizard-dialog" data-current-step="1" role="dialog" aria-modal="true" aria-labelledby="booking-wizard-title">
             <div class="booking-wizard-toolbar">
+              <div class="booking-area-confirmed" data-area-confirmed hidden>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                  <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/>
+                  <circle cx="12" cy="10" r="2.8"/>
+                </svg>
+                <span>ZIP <strong data-confirmed-zip></strong></span>
+                <button type="button" data-change-zip>Change ZIP</button>
+              </div>
               <button type="button" data-wizard-close aria-label="Close booking">×</button>
             </div>
             <h1 class="booking-visually-hidden" id="booking-wizard-title">Cleaning service booking assistant</h1>
@@ -132,14 +140,7 @@
           </div>
 
           <section class="booking-step" data-step="1">
-            <div class="booking-question-context">
-              <div class="booking-area-confirmed" data-area-confirmed hidden>
-                <span>Service location · ZIP <strong data-confirmed-zip></strong></span>
-                <button type="button" data-change-zip>Change ZIP</button>
-              </div>
-            </div>
-            <div class="booking-mobile-question-nav">
-            </div>
+            <div class="booking-mobile-question-nav"></div>
 
             <div class="booking-question-panel">
               <div class="booking-fields" data-mobile-questions>
@@ -165,7 +166,7 @@
               <input type="hidden" name="buildup" value="none">
               <ol class="booking-eligibility-list" aria-label="Residential cleaning eligibility" role="list" hidden>
                 <li data-mobile-question>
-                  <h2>Are you looking for cleaning related to flooding, sewage backup, or significant water damage?</h2>
+                  <h2>Is this cleaning related to flooding, sewage backup, or significant water damage?</h2>
                   <select name="waterDamage" required>
                     <option value="">Select option</option>
                     <option value="yes">Yes</option>
@@ -173,16 +174,16 @@
                   </select>
                 </li>
                 <li data-mobile-question>
-                  <h2>Will electricity and running water be available?</h2>
+                  <h2>Will both electricity and running water be available?</h2>
                   <select name="utilitiesAvailable" required>
                     <option value="">Select option</option>
-                    <option value="yes">Yes, both electricity and water will be available</option>
-                    <option value="no">No, one or both utilities will not be available</option>
+                    <option value="yes">Yes, both</option>
+                    <option value="no">No</option>
                   </select>
                 </li>
                 <li data-mobile-question>
                   <h2>Does the property have any unsafe or hazardous conditions that could put our cleaning team at risk?</h2>
-                  <small class="booking-service-guide">This includes exposed needles or sharp objects, hazardous chemicals, aggressive animals, unsafe flooring or structures, blocked or dangerous access, or other conditions that may make the property unsafe to clean.</small>
+                  <small class="booking-service-guide">Examples include exposed needles or sharp objects, hazardous chemicals, aggressive animals, unsafe floors or structures, and blocked or dangerous access.</small>
                   <select name="unsafeConditions" required>
                     <option value="">Select option</option>
                     <option value="yes">Yes</option>
@@ -190,10 +191,10 @@
                   </select>
                 </li>
                 <li data-mobile-question data-safety-question>
-                  <h2>Are there any safety concerns?</h2>
+                  <h2>Do any of these conditions apply?</h2>
                   <select name="hazards" required>
                     <option value="">Select option</option>
-                    <option value="none">No pests or human/animal waste</option>
+                    <option value="none">None of these</option>
                     <option value="pests">Active pest infestation</option>
                     <option value="waste">Human or significant animal waste</option>
                   </select>
@@ -954,7 +955,7 @@
   <script src="./booking-condition-picker.js?v=20261218-recaulking"></script>
   <script src="./booking-moving-kitchens.js?v=20261218-appliances"></script>
   <script src="./booking-holiday-offer.js?v=20261218-before-quote"></script>
-  <script src="./book-now.js?v=20261219-home-list"></script>
+  <script src="./book-now.js?v=20261219-quote-choices"></script>
 <script defer src="./site-reviews.js?v=20260911-trusted-title"></script>
 </body>
 </html>

@@ -41,6 +41,42 @@ const answer = (key, value, ...indexes) => {
 const unit = emptyUnitDetails();
 state.unitDetails = [unit];
 assert.equal(homeDetailsPage().rows.length, 1);
+// Exercise the quantity controls using the same answers the quote renderer reads.
+const buildHomeNumber = vm.runInNewContext(section("const buildHomeNumber =", "const buildHomeRow =") + "\nbuildHomeNumber", {
+  setDetailNumber, window: { ImanMovingKitchens: kitchens },
+  document: { createElement: () => ({
+    setAttribute(name, value) { this[name] = value; },
+    addEventListener(name, listener) { this[name] = listener; },
+    get valueAsNumber() { return this.value === "" ? NaN : Number(this.value); }
+  }) }
+});
+const quantity = entry => {
+  const controls = { append(...children) { this.children = children; } };
+  buildHomeNumber(entry, controls, () => {});
+  return controls.children;
+};
+const [less, input, more] = quantity(last("bedrooms"));
+assert.equal(input.value, "");
+assert.equal(less.textContent, "None");
+less.click();
+assert.equal(input.value, "0");
+assert.equal(less.disabled, true);
+last("fullBathrooms");
+more.click();
+assert.equal(less.textContent, "−");
+assert.equal(less.disabled, false);
+assert.equal(unit.bedrooms, "1");
+input.value = "20";
+input.input();
+assert.equal(more.disabled, true);
+less.click();
+assert.equal(unit.bedrooms, "19");
+assert.equal(more.disabled, false);
+assert.equal(quantity(homeDetailsPage().rows[0])[1].value, "19");
+input.value = "";
+input.change();
+assert.equal(less.textContent, "None");
+last("bedrooms");
 for (const bad of ["", "21", "0.5", "-1"]) {
   answer("bedrooms", bad);
   last("bedrooms");
@@ -54,6 +90,14 @@ answer("oven", "no");
 answer("dishwasher", "empty");
 answer("smallAirFryer", "yes");
 answer("cabinets", "yes");
+const [fewerDoors, doors, moreDoors] = quantity(last("cabinetCount"));
+assert.equal(fewerDoors.disabled, true);
+moreDoors.click();
+assert.equal(doors.value, "1");
+assert.equal(fewerDoors.disabled, true);
+last("drawerCount");
+doors.value = "";
+doors.input();
 answer("cabinetCount", "0");
 answer("cabinetCount", "12");
 answer("drawerCount", "0");

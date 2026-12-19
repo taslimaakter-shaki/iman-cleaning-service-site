@@ -1930,34 +1930,38 @@
     input.max = question.max;
     input.enterKeyHint = "next";
     input.setAttribute("aria-label", question.label);
-    const quickCounts = ["cabinetCount", "drawerCount"].includes(question.key) ? [] : ["0", "1", "2", "3"];
-    controls.className = quickCounts.length ? "booking-home-count" : "booking-home-number";
-    input.placeholder = quickCounts.length ? "Other" : question.label;
-    const selectCount = selected => {
-      controls.querySelectorAll("button").forEach(button => {
-        button.setAttribute("aria-pressed", String(selected === button.value));
-      });
+    controls.className = "booking-home-count";
+    input.placeholder = "Qty";
+    input.value = String(answer ?? "");
+    const decrease = document.createElement("button");
+    const increase = document.createElement("button");
+    decrease.type = increase.type = "button";
+    increase.textContent = "+";
+    increase.setAttribute("aria-label", "Increase " + question.label.toLowerCase());
+    // Never assume an unanswered room count is zero. Offer an explicit None
+    // action until the customer chooses a quantity, then allow adjustments.
+    const syncButtons = () => {
+      const empty = input.value === "";
+      const offerNone = empty && question.min === 0;
+      decrease.textContent = offerNone ? "None" : "−";
+      decrease.setAttribute("aria-label", (offerNone ? "Set to zero: " : "Decrease ") + question.label.toLowerCase());
+      decrease.disabled = empty ? !offerNone : input.valueAsNumber <= question.min;
+      increase.disabled = !empty && input.valueAsNumber >= question.max;
     };
-    for (const count of quickCounts) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.value = button.textContent = count;
-      button.addEventListener("click", () => {
-        input.value = "";
-        selectCount(count);
-        setDetailNumber(unit, question, count);
-        onAnswer();
-      });
-      controls.append(button);
-    }
-    const initial = String(answer ?? "");
-    if (!quickCounts.includes(initial)) input.value = initial;
-    selectCount(initial);
+    syncButtons();
     const applyNumber = () => {
-      selectCount("");
+      syncButtons();
       setDetailNumber(unit, question, input.value);
       onAnswer();
     };
+    const step = delta => {
+      const count = input.valueAsNumber || 0;
+      const current = delta > 0 ? Math.floor(count) : Math.ceil(count);
+      input.value = String(Math.min(question.max, Math.max(question.min, current + delta)));
+      applyNumber();
+    };
+    decrease.addEventListener("click", () => step(-1));
+    increase.addEventListener("click", () => step(1));
     input.addEventListener("input", applyNumber);
     input.addEventListener("change", () => {
       // Some mobile numeric keyboards commit a value only on change.
@@ -1968,11 +1972,16 @@
       if (event.key !== "Enter") return;
       event.preventDefault();
       const row = controls.closest("li");
-      const next = row.nextElementSibling?.querySelector("button:not(:disabled), input");
+      const following = row.nextElementSibling;
+      const next = following?.querySelector("input") || following?.querySelector("button:not(:disabled)");
       if (next) next.focus();
       else if (!eligibilityContinue.hidden) eligibilityContinue.focus();
     });
-    controls.append(input);
+    controls.append(decrease, input, increase);
+  };
+  const roomLabels = {
+    bedrooms: "Bedrooms", fullBathrooms: "Full bathrooms", halfBathrooms: "Half bathrooms",
+    kitchens: "Kitchens", livingRooms: "Living rooms", additionalRooms: "Additional rooms"
   };
   const buildHomeRow = entry => {
     const { unit, unitIndex, index, question } = entry;
@@ -1980,15 +1989,28 @@
     row.dataset.homeQuestion = question.key;
     row.dataset.unitIndex = unitIndex;
     if (question.kitchenIndex != null) row.dataset.kitchenIndex = question.kitchenIndex;
-    if (!index && (selectedUnitCount() > 1 || value("propertyType") === "house")) {
-      const label = document.createElement("span");
-      label.className = "booking-unit-question-label";
-      label.textContent = quoteUnitLabel(unitIndex);
-      row.append(label);
+    if (!index) {
+      const intro = document.createElement("div");
+      intro.className = "booking-room-intro";
+      const title = document.createElement("strong");
+      title.textContent = "Rooms to clean";
+      intro.append(title);
+      if (selectedUnitCount() > 1 || value("propertyType") === "house") {
+        const label = document.createElement("span");
+        label.className = "booking-unit-question-label";
+        label.textContent = quoteUnitLabel(unitIndex);
+        intro.append(label);
+      }
+      const hint = document.createElement("small");
+      hint.textContent = "Tap +, type a count, or choose None.";
+      intro.append(hint);
+      row.append(intro);
     }
+    const roomLabel = roomLabels[question.key];
+    if (roomLabel) row.className = "booking-home-room";
     const heading = document.createElement("h2");
     heading.id = `home-question-${unitIndex}-${index}`;
-    heading.textContent = question.question;
+    heading.textContent = roomLabel || question.question;
     row.append(heading);
     if (question.helper) {
       const hint = document.createElement("small");
@@ -2027,7 +2049,9 @@
     const error = document.createElement("p");
     error.className = "booking-eligibility-error";
     error.setAttribute("aria-live", "polite");
-    row.append(controls, error);
+    if (roomLabel) heading.after(controls);
+    else row.append(controls);
+    row.append(error);
     return row;
   };
   const syncHomeList = (edited = null) => {
@@ -2047,7 +2071,9 @@
     feedback.textContent = error || "";
     setListContinue(Boolean(ready));
     syncStageProgress();
-    if (edited) {
+    // A quantity often takes several taps. Keep its buttons under the pointer
+    // while the next row appears, even if that row is taller than the viewport.
+    if (edited && !edited.querySelector(".booking-home-count")) {
       const target = edited.nextElementSibling || (ready ? eligibilityContinue : null);
       if (target) {
         const heading = target.querySelector("h2");
@@ -2326,15 +2352,11 @@
       const currentDetail = detailQuestions[state.currentDetailQuestionIndex];
       const inHomeDetails = HOME_DETAIL_KEYS.has(currentDetail?.key);
       if (questionBack && inHomeDetails) questionBack.className = "booking-secondary";
-      const stageKeys = HOME_DETAIL_KEYS.has(currentDetail?.key)
-        ? detailQuestions.filter((question) => HOME_DETAIL_KEYS.has(question.key))
-        : detailQuestions.filter((question) => !HOME_DETAIL_KEYS.has(question.key));
-      const localQuestionIndex = Math.max(0, stageKeys.findIndex((question) => question.key === currentDetail?.key));
-      const stageName = HOME_DETAIL_KEYS.has(currentDetail?.key) ? "Home details" : "Extras";
+      const stageName = inHomeDetails ? "Home details" : "Extras";
       const unitPrefix = count > 1 || value("propertyType") === "house" ? `${quoteUnitLabel(state.currentUnitIndex)} · ` : "";
       const nextStage = stageName === "Home details" ? "Extras" : "Your quote";
       setQuestionMeta(
-        `${unitPrefix}Question ${localQuestionIndex + 1} of ${stageKeys.length} · Next: ${nextStage}`,
+        `${unitPrefix}${stageName} · Next: ${nextStage}`,
         stageName === "Home details" ? "About 3 min left" : "About 2 min left"
       );
       if (eligibilityButtonLabel) {
@@ -2354,7 +2376,7 @@
       if (unitCountForm) unitCountForm.hidden = false;
       syncUnitCount();
       if (mobileQuestionNav) mobileQuestionNav.hidden = false;
-      setQuestionMeta("Question 3 of 3 · Next: Home details", "About 4 min left");
+      setQuestionMeta("Property details · Next: Home details", "About 4 min left");
       if (eligibilityButtonLabel) eligibilityButtonLabel.textContent = "Continue";
       return;
     }

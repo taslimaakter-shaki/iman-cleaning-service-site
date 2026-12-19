@@ -2712,34 +2712,32 @@ body.booking-agreement-open {
 
 .booking-area-confirmed {
   display: flex;
-  justify-content: space-between;
-  gap: 14px;
   align-items: center;
-  margin: -12px 0 20px;
-  padding: 10px 14px;
-  color: #276d42;
-  background: var(--success-soft);
-  border: 1px solid #c8e6d1;
-  border-radius: 11px;
-  font-size: .76rem;
-  font-weight: 750;
+  gap: 7px;
+  color: var(--slate-700);
+  font-size: .875rem;
+  font-weight: 500;
 }
 
-.booking-area-confirmed[hidden] {
+.booking-area-confirmed svg { color: var(--brand); }
+
+.booking-area-confirmed[hidden],
+.booking-wizard-dialog:not([data-current-step="1"]) .booking-area-confirmed {
   display: none;
 }
 
 .booking-area-confirmed button {
-  padding: 4px 0;
+  min-height: 40px;
+  padding: 0 6px;
   color: var(--brand);
   background: transparent;
   border: 0;
   font: inherit;
-  font-size: .72rem;
-  font-weight: 850;
+  font-size: .8125rem;
+  font-weight: 600;
   cursor: pointer;
   text-decoration: underline;
-  text-underline-offset: 2px;
+  text-underline-offset: 3px;
 }
 
 [data-service-zip-note] {
@@ -2991,10 +2989,6 @@ body.booking-agreement-open {
 
   .booking-zip-control button {
     width: 100%;
-  }
-
-  .booking-area-confirmed {
-    align-items: flex-start;
   }
 }
 
@@ -3783,22 +3777,6 @@ body.booking-agreement-open {
   padding-top: 22px;
 }
 
-.booking-question-context {
-  display: grid;
-  gap: 8px;
-  margin-bottom: 22px;
-}
-
-.booking-question-context .booking-area-confirmed {
-  margin: 0;
-  padding: 10px 14px;
-  color: var(--teal-800);
-  background: var(--teal-50);
-  border: 1px solid var(--teal-100);
-  border-radius: 13px;
-  font-size: .76rem;
-}
-
 .booking-eligibility-intro {
   display: grid;
   gap: 2px;
@@ -3814,16 +3792,6 @@ body.booking-agreement-open {
 .booking-eligibility-intro strong {
   color: var(--teal-800);
   font-size: .76rem;
-}
-
-.booking-question-context > a {
-  justify-self: center;
-  color: var(--text-muted);
-  font-size: .72rem;
-  font-weight: 750;
-  text-decoration: underline;
-  text-decoration-color: var(--teal-200);
-  text-underline-offset: 3px;
 }
 
 .booking-wizard-dialog[data-current-step="1"] .booking-mobile-question-nav {
@@ -6143,15 +6111,6 @@ body.booking-agreement-open {
     padding: 0 0 14px;
   }
 
-  .booking-question-context {
-    margin-bottom: 18px;
-  }
-
-  .booking-question-context .booking-area-confirmed {
-    gap: 8px;
-    font-size: .7rem;
-  }
-
   .booking-eligibility-intro {
     font-size: .7rem;
   }
@@ -6479,19 +6438,80 @@ body.booking-agreement-open {
   .booking-zip-control button { font-size: .9375rem; min-height: 46px; padding: 12px 18px; }
 }
 
+/* Keep the quote steps quieter than the active question. */
+.booking-wizard-dialog[data-current-step="1"] .booking-wizard-toolbar {
+  padding-left: clamp(20px, 6vw, 46px);
+  padding-block: 8px;
+}
+.booking-wizard-dialog[data-current-step="1"] .booking-form > .booking-stage-progress {
+  gap: 9px;
+  padding-block: 16px 10px;
+  background: #fff;
+  border-bottom-color: var(--line);
+}
+.booking-wizard-dialog[data-current-step="1"] .booking-stage-heading strong {
+  font-size: .875rem;
+  color: var(--brand-deep);
+}
+.booking-wizard-dialog[data-current-step="1"] .booking-stage-heading span {
+  font-weight: 500;
+  font-size: .8125rem;
+}
+.booking-wizard-dialog[data-current-step="1"] .booking-stage-meter { height: 5px; }
+.booking-wizard-dialog[data-current-step="1"] .booking-stage-nav.is-quote-stage {
+  grid-template-columns: repeat(5, minmax(min-content, 1fr));
+  gap: 3px;
+  padding: 0;
+}
+.booking-wizard-dialog[data-current-step="1"] .booking-stage-nav button {
+  min-width: 0;
+  min-height: 40px;
+  padding: 4px 2px;
+  border: none;
+  border-radius: 10px;
+  box-shadow: none;
+}
+.booking-wizard-dialog[data-current-step="1"] .booking-stage-nav button:disabled {
+  background: transparent;
+  color: var(--text-muted);
+  opacity: 1;
+}
+.booking-wizard-dialog[data-current-step="1"] .booking-stage-nav span {
+  font-size: clamp(.75rem, 2.75vw, .8125rem);
+  font-weight: 500;
+}
+.booking-wizard-dialog[data-current-step="1"] .booking-stage-nav .is-current span {
+  color: var(--brand);
+  font-weight: 700;
+}
+.booking-wizard-dialog[data-current-step="1"] .booking-form { padding-bottom: 16px; }
+.booking-wizard-dialog[data-current-step="1"] .booking-question-actions > [data-check-eligibility].booking-next {
+  font-size: 1rem;
+  font-weight: 600;
+  min-height: 46px;
+  padding-inline: 24px;
+  box-shadow: 0 4px 10px rgba(11, 100, 116, .12);
+}
+
+.booking-wizard-dialog[data-current-step="1"] .booking-question-actions > [data-question-back] {
+  padding-inline: 4px 14px;
+  background: transparent;
+  color: var(--brand);
+  border: none;
+  box-shadow: none;
+}
+
 /* Shared progressive question lists inside the quote dialog. */
 .booking-eligibility-list {
   margin: 0;
   padding: 0;
   list-style: none;
-  counter-reset: eligibility;
 }
 
 .booking-wizard-dialog[data-current-step="1"] .booking-eligibility-list > .is-mobile-current {
   animation: none;
-  gap: 12px;
+  gap: 10px;
   text-align: left;
-  counter-increment: eligibility;
 }
 
 .booking-eligibility-list > li,
@@ -6504,38 +6524,24 @@ body.booking-agreement-open {
 }
 
 .booking-eligibility-list > .is-mobile-current ~ .is-mobile-current {
-  margin-top: 22px;
-  padding-top: 22px;
-  border-top: 1px solid var(--teal-100);
+  margin-top: 16px;
 }
 
 .booking-wizard-dialog[data-current-step="1"] :is(.booking-eligibility-list [data-mobile-question], .booking-service-list [role="listitem"], .booking-home-list li) h2 {
-  display: grid;
-  grid-template-columns: 26px 1fr;
-  gap: 10px;
+  color: var(--teal-950);
   max-width: none;
   margin: 0;
-  font-size: 1.0625rem;
+  font-family: var(--font-sans);
+  font-size: 1.125rem;
+  font-weight: var(--fw-semibold);
   line-height: 1.45;
   letter-spacing: -.01em;
   text-align: left;
   text-wrap: pretty;
 }
 
-:is(.booking-eligibility-list, .booking-service-list, .booking-home-list) h2::before {
-  content: counter(eligibility);
-  display: grid;
-  place-items: center;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--teal-50);
-  color: var(--teal-800);
-  font-size: .85rem;
-  font-weight: 700;
-}
-
 .booking-wizard-dialog[data-current-step="1"] :is(.booking-eligibility-list, .booking-service-list, .booking-home-list) .booking-service-guide {
-  margin: -5px 0 0 36px;
+  margin: -5px 0 0;
   font-size: .875rem;
   text-align: left;
 }
@@ -6552,19 +6558,48 @@ body.booking-agreement-open {
 }
 
 :is(.booking-eligibility-list, .booking-service-list, .booking-home-list) .booking-answer-choice {
-  min-height: 46px;
+  min-height: 44px;
   padding: 10px 12px;
-  gap: 8px;
-  grid-template-columns: 1fr 22px;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 10px;
+  color: var(--slate-700);
+  background: #f8faf9;
+  border: 1px solid var(--line);
   border-radius: 12px;
-  font-size: .9375rem;
-  line-height: 1.4;
+  font-size: var(--text-sm);
+  font-weight: var(--fw-regular);
+  line-height: 1.45;
   box-shadow: none;
+  transform: none;
 }
 
 :is(.booking-eligibility-list, .booking-service-list, .booking-home-list) .booking-answer-choice i {
-  width: 22px;
-  height: 22px;
+  grid-area: 1 / 1;
+  width: 18px;
+  height: 18px;
+  background: white;
+  border: 1.5px solid var(--slate-400);
+  font-size: .75rem;
+  font-weight: 700;
+}
+
+:is(.booking-eligibility-list, .booking-service-list, .booking-home-list) .booking-answer-choice.is-selected {
+  background: var(--teal-50);
+  border-color: var(--brand);
+  color: var(--teal-800);
+  font-weight: var(--fw-medium);
+}
+:is(.booking-eligibility-list, .booking-service-list, .booking-home-list) .booking-answer-choice.is-selected i {
+  background: var(--brand);
+  color: #fff;
+  border-color: transparent;
+}
+@media (hover: hover) {
+  :is(.booking-eligibility-list, .booking-service-list, .booking-home-list) .booking-answer-choice:hover,
+  .booking-home-list .booking-home-count:hover {
+    border-color: var(--brand);
+  }
+  .booking-home-count button:enabled:hover { background: var(--teal-50); }
 }
 
 .booking-eligibility-error {
@@ -6584,15 +6619,14 @@ body.booking-agreement-open {
 body:not(.crm-quote-mode) .booking-service-list,
 .booking-home-list {
   display: grid;
-  gap: 22px;
-  counter-reset: eligibility;
+  gap: 16px;
 }
 
 body:not(.crm-quote-mode) .booking-service-list [role="listitem"],
 .booking-home-list > li {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
   padding: 0;
   background: none;
@@ -6601,14 +6635,20 @@ body:not(.crm-quote-mode) .booking-service-list [role="listitem"],
   box-shadow: none;
   text-align: left;
   animation: none;
-  counter-increment: eligibility;
 }
 
+.booking-eligibility-list > .is-mobile-current ~ .is-mobile-current,
 body:not(.crm-quote-mode) .booking-service-list [role="listitem"]:not([hidden]) ~ [role="listitem"],
 body:not(.crm-quote-mode) [data-recurring-details-form]:not([hidden]) ~ [role="listitem"],
 .booking-home-list > li + li {
-  padding-top: 22px;
-  border-top: 1px solid var(--teal-100);
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.booking-wizard-dialog .booking-service-list .booking-service-choice-options strong {
+  font-weight: inherit;
+  color: inherit;
+  font-size: inherit;
 }
 
 .booking-home-list .booking-answer-options:has(> :nth-child(3)),
@@ -6616,7 +6656,26 @@ body:not(.crm-quote-mode) [data-recurring-details-form]:not([hidden]) ~ [role="l
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .booking-service-list .booking-service-choice-options { margin: 0; gap: 8px; }
-.booking-service-list .booking-house-levels > p:first-child { margin: 0 0 10px 36px; text-align: left; }
+body:not(.crm-quote-mode) .booking-service-list .booking-house-levels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.booking-service-list .booking-house-levels > p:first-child { margin: 0; text-align: left; }
+body:not(.crm-quote-mode) .booking-house-levels > :is(p, [data-house-other-count]) {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+body:not(.crm-quote-mode) .booking-house-levels > label:not([data-house-other-count]) {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  gap: 10px;
+  min-height: 44px;
+  margin: 0;
+  padding: 9px 12px;
+  color: var(--slate-700);
+}
+.booking-service-list .booking-house-levels input[type="checkbox"] { flex-shrink: 0; margin: 0; }
 .booking-service-list .booking-house-levels > label:has(input:checked) {
   background: var(--teal-50);
   border-color: var(--brand);
@@ -6641,6 +6700,14 @@ body:not(.crm-quote-mode) [data-recurring-details-form]:not([hidden]) ~ [role="l
   display: none;
 }
 
+/* A centered dialog would move each time the room list grows. */
+@media (min-width: 621px) {
+  .booking-wizard-dialog[data-current-step="1"]:has(.booking-home-list:not([hidden])) {
+    align-self: start;
+    scrollbar-gutter: stable;
+  }
+}
+
 .booking-quote-details-form:has(.booking-home-list:not([hidden])) {
   padding: 0;
   border: 0;
@@ -6656,9 +6723,44 @@ body:not(.crm-quote-mode) [data-recurring-details-form]:not([hidden]) ~ [role="l
   list-style: none;
   grid-template-columns: minmax(0, 1fr);
 }
-.booking-home-list .booking-unit-question-label {
-  justify-self: start;
-  margin-bottom: 4px;
+.booking-room-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-bottom: 6px;
+  color: var(--teal-950);
+  font-size: 1.125rem;
+}
+.booking-room-intro small {
+  flex: 1 0 100%;
+  font-size: .875rem;
+  font-weight: var(--fw-regular);
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+.booking-room-intro .booking-unit-question-label {
+  color: var(--brand);
+  background: var(--teal-50);
+  box-shadow: none;
+  font-size: var(--text-xs);
+  font-weight: var(--fw-semibold);
+  text-transform: none;
+  letter-spacing: normal;
+}
+.booking-home-list > li.booking-home-room {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.booking-home-room > :is(.booking-room-intro, .booking-service-guide, .booking-eligibility-error) {
+  grid-column: 1 / -1;
+}
+.booking-home-list > .booking-home-room + .booking-home-room:not(:has(.booking-room-intro)) {
+  padding-top: 12px;
+  margin-top: -4px;
+}
+.booking-wizard-dialog[data-current-step="1"] .booking-home-list li.booking-home-room h2 {
+  font-size: 1rem;
 }
 .booking-home-counters {
   display: grid;
@@ -6666,37 +6768,51 @@ body:not(.crm-quote-mode) [data-recurring-details-form]:not([hidden]) ~ [role="l
 }
 .booking-home-count {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(78px, 1.55fr);
-  gap: 8px;
-}
-.booking-home-count button,
-.booking-home-list input {
-  width: 100%;
-  min-width: 0;
-  min-height: 46px;
-  padding: 8px;
+  grid-template-columns: 52px 48px 52px;
+  align-items: center;
+  border: 1px solid var(--line);
   border-radius: 12px;
   background: #fff;
-  color: var(--teal-900);
-  border: 1.5px solid var(--teal-100);
-  font-size: 1rem;
-  font-weight: 650;
+  color: var(--brand);
+  justify-self: start;
+}
+.booking-home-count button,
+.booking-home-count input {
+  min-width: 0;
+  width: 100%;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 1.25rem;
+  font-weight: var(--fw-semibold);
   text-align: center;
 }
 .booking-home-count button { cursor: pointer; }
-.booking-home-count button[aria-pressed="true"],
-.booking-home-list input:not(:placeholder-shown) {
-  background: var(--teal-50);
-  border-color: var(--brand);
-  box-shadow: inset 0 0 0 1px var(--brand);
+.booking-home-count button:disabled { color: var(--slate-400); cursor: default; }
+.booking-home-count:has(input:placeholder-shown[min="0"]) button:first-child { font-size: .875rem; }
+.booking-home-count input {
+  background: #f8faf9;
+  border-inline: 1px solid var(--line);
+  border-radius: 0;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--teal-950);
+  appearance: textfield;
 }
-.booking-home-count input { appearance: textfield; }
+.booking-home-count input::placeholder { color: var(--text-muted); font-size: .875rem; font-weight: 400; }
 .booking-home-count input::-webkit-inner-spin-button { appearance: none; }
+.booking-home-count:focus-within { border-color: var(--brand); }
+.booking-home-count :focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 .booking-home-list .booking-room-counter { font-size: .9375rem; }
 @media (max-width: 360px) {
-  .booking-home-count { gap: 5px; }
-  .booking-home-count button, .booking-home-count input { padding: 6px 2px; }
+  body:not(.crm-quote-mode) .booking-service-list .booking-house-levels { grid-template-columns: 1fr; }
+  .booking-home-count { grid-template-columns: 48px 44px 48px; }
   .booking-home-list .booking-room-counter { padding: 8px; gap: 8px; }
+  .booking-wizard-dialog[data-current-step="1"] .booking-stage-nav.is-quote-stage { gap: 1px; }
 }
 
 @media (max-width: 460px) {
@@ -6709,11 +6825,8 @@ body:not(.crm-quote-mode) [data-recurring-details-form]:not([hidden]) ~ [role="l
 }
 
 @media (max-width: 520px) {
-  .booking-eligibility-list .booking-answer-options[data-answer-options-for="utilitiesAvailable"] {
-    grid-template-columns: 1fr;
-  }
   .booking-wizard-dialog[data-current-step="1"] :is(.booking-eligibility-list [data-mobile-question], .booking-service-list [role="listitem"], .booking-home-list li) h2 {
-    font-size: 1rem;
+    font-size: var(--text-body-lg);
   }
 }
 
@@ -6859,7 +6972,6 @@ body.crm-quote-mode [data-booking-save-copy],
 body.crm-quote-mode [data-iman-cookie-banner],
 body.crm-quote-mode .booking-wizard-toolbar,
 body.crm-quote-mode .booking-wizard-backdrop,
-body.crm-quote-mode .booking-question-context,
 body.crm-quote-mode .booking-mobile-question-nav,
 body.crm-quote-mode .booking-help,
 body.crm-quote-mode .site-header,
