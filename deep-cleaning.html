@@ -70,8 +70,8 @@
     <script src="./meta-pixel.js?v=20261028-meta-checkout-v2"></script>
   <style>
       .standard-service-columns { align-items: start; }
-      :is(.kitchen-tasks, .bathroom-tasks) { min-width: 0; }
-      :is(.kitchen-tasks, .bathroom-tasks) summary {
+      .standard-service-columns details { min-width: 0; }
+      .standard-service-columns details summary {
         padding: 14px 16px;
         border-radius: 14px;
         background: #eff8ec;
@@ -80,8 +80,8 @@
         font-weight: 750;
         line-height: 1.4;
       }
-      :is(.kitchen-tasks, .bathroom-tasks) summary:hover { background: #e1f1db; }
-      :is(.kitchen-tasks, .bathroom-tasks) .standard-check-list { margin-top: 12px; }
+      .standard-service-columns details summary:hover { background: #e1f1db; }
+      .standard-service-columns details .standard-check-list { margin-top: 12px; }
     </style>
   </head>
   <body class="homepage services-page standard-cleaning-page deep-cleaning-page">
@@ -361,20 +361,95 @@
             <p class="standard-cleaning-note">Heavy soap scum, hard-water stains, rust, mold, old grout discoloration, or permanent stains may not be fully removable. Mold remediation is not included. We clean visible and safely accessible bathroom areas.</p>
           </article>
           <article class="standard-cleaning-card">
-            <h2>Bedrooms &amp; Living Areas Include</h2>
-            <ul class="standard-check-list">
-              <li>Detailed dusting of surfaces</li>
-              <li>Washing baseboards</li>
-              <li>Detailed dusting of walls and upper corners, including removal of reachable cobwebs</li>
-              <li>Wiping down ceiling fans and blades</li>
-              <li>Vacuuming and mopping under beds and other furniture</li>
-              <li>Vacuuming carpets and rugs</li>
-              <li>Sweeping and mopping hard floors</li>
-              <li>Light straightening of visible areas</li>
-              <li>Making beds if clean bedding is provided</li>
-              <li>Emptying trash bins</li>
-              <li>Wiping down switches, doors, door handles, and other high-touch areas</li>
-            </ul>
+            <h2>Bedrooms &amp; Living Areas Deep Cleaning Includes</h2>
+            <details class="living-tasks" open>
+              <summary>Furniture &amp; Surfaces</summary>
+              <ul class="standard-check-list">
+                <li>Detailed dusting of accessible surfaces</li>
+                <li>Cleaning tables and coffee tables</li>
+                <li>Cleaning nightstands</li>
+                <li>Cleaning dressers and dresser tops</li>
+                <li>Cleaning desks</li>
+                <li>Cleaning shelves and bookshelves</li>
+                <li>Dusting decorative items</li>
+                <li>Dusting picture frames</li>
+                <li>Cleaning furniture legs</li>
+                <li>Cleaning furniture edges and corners</li>
+                <li>Wiping exterior surfaces of wardrobes and closets</li>
+                <li>Dusting accessible tops of cabinets and furniture</li>
+                <li>Dusting exterior surfaces of electronics using appropriate methods</li>
+                <li>Cleaning mirrors and glass furniture surfaces</li>
+              </ul>
+            </details>
+            <details class="living-tasks">
+              <summary>Walls, Ceilings &amp; Fixtures</summary>
+              <ul class="standard-check-list">
+                <li>Detailed dusting of walls</li>
+                <li>Dusting accessible ceiling corners</li>
+                <li>Removing reachable cobwebs</li>
+                <li>Wiping down accessible ceiling fans and blades</li>
+                <li>Dusting accessible light fixtures</li>
+                <li>Dusting lamps and lampshades</li>
+                <li>Dusting exterior surfaces of accessible air vents</li>
+                <li>Washing baseboards</li>
+                <li>Cleaning doors</li>
+                <li>Cleaning doorframes</li>
+                <li>Cleaning door handles</li>
+                <li>Cleaning light switches</li>
+                <li>Wiping electrical outlet covers</li>
+              </ul>
+            </details>
+            <details class="living-tasks">
+              <summary>Windows &amp; Window Treatments</summary>
+              <ul class="standard-check-list">
+                <li>Dusting interior windows</li>
+                <li>Dusting accessible blinds</li>
+                <li>Light dusting of curtain surfaces</li>
+              </ul>
+            </details>
+            <details class="living-tasks">
+              <summary>Beds &amp; Upholstered Furniture</summary>
+              <ul class="standard-check-list">
+                <li>Making beds if clean bedding is provided</li>
+                <li>Vacuuming accessible sofa and chair surfaces</li>
+                <li>Vacuuming underneath removable sofa cushions</li>
+                <li>Removing accessible surface-level pet hair from upholstered furniture</li>
+                <li>Cleaning behind and underneath safely movable light furniture</li>
+                <li>Vacuuming and mopping underneath accessible beds</li>
+              </ul>
+            </details>
+            <details class="living-tasks">
+              <summary>Floors &amp; Carpets</summary>
+              <ul class="standard-check-list">
+                <li>Sweeping hard floors</li>
+                <li>Vacuuming hard floors</li>
+                <li>Vacuuming carpets and rugs</li>
+                <li>Vacuuming accessible areas underneath rugs</li>
+                <li>Mopping hard floors</li>
+                <li>Scrubbing accessible floor stains</li>
+                <li>Cleaning floor edges and corners</li>
+                <li>Removing accessible dust and debris underneath furniture</li>
+              </ul>
+            </details>
+            <details class="living-tasks">
+              <summary>Straightening &amp; Trash</summary>
+              <ul class="standard-check-list">
+                <li>Light straightening of visible areas</li>
+                <li>Arranging pillows and cushions</li>
+                <li>Folding and arranging throw blankets</li>
+                <li>Emptying trash bins</li>
+                <li>Cleaning trash bin interior and exterior</li>
+                <li>Replacing trash bags when provided</li>
+              </ul>
+            </details>
+            <details class="living-tasks">
+              <summary>Disinfection</summary>
+              <ul class="standard-check-list">
+                <li>Disinfecting appropriate high-touch surfaces after cleaning</li>
+                <li>Disinfecting appropriate door handles and light switches</li>
+                <li>Disinfecting appropriate frequently touched furniture surfaces</li>
+              </ul>
+            </details>
             <p class="standard-cleaning-note">We clean only areas we can safely reach without tall ladders or climbing on furniture. We clean under beds and other furniture only when the space underneath is empty or mostly empty.</p>
           </article>
         </div>
@@ -387,16 +462,16 @@
           </div>
           <ul class="standard-exclusion-list">
             <li>Inside closets</li>
-            <li>Blind or shutter cleaning</li>
+            <li>Shutter cleaning and blind cleaning beyond dusting accessible blinds</li>
             <li>Wall washing</li>
             <li>Laundry</li>
             <li>Organizing closets, cabinets, or drawers</li>
             <li>Decluttering</li>
-            <li>Detailed furniture cleaning</li>
+            <li>Furniture cleaning beyond the tasks listed above</li>
             <li>Moving heavy furniture</li>
             <li>Cleaning behind heavy appliances that are unsafe to move</li>
             <li>Stairs and Hallways</li>
-            <li>Floor washing or scrubbing beyond the listed kitchen and bathroom tasks</li>
+            <li>Floor washing or scrubbing beyond the tasks listed above</li>
             <li>Heavy grease removal outside the listed kitchen tasks</li>
             <li>High-reach cleaning requiring unsafe ladders</li>
             <li>Post-construction cleaning</li>
