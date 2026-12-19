@@ -23,8 +23,8 @@ assert.doesNotMatch(
   "Instant quote answers must not automatically advance to the next question."
 );
 const detailAnswerHandler = browserCode.indexOf('button.addEventListener("click", () => {', browserCode.indexOf("(isCounterBreakdown"));
-const detailAnswerRedraw = browserCode.indexOf("loadCurrentUnitDetails();", detailAnswerHandler);
-const persistedAnswer = browserCode.indexOf('state.unitDetails[answeredUnitIndex] = current;', detailAnswerHandler);
+const detailAnswerRedraw = browserCode.indexOf("onAnswer();", detailAnswerHandler);
+const persistedAnswer = browserCode.indexOf('window.ImanMovingKitchens.setAnswer(current, question, option.value);', detailAnswerHandler);
 assert.ok(detailAnswerHandler >= 0 && detailAnswerRedraw >= 0 && persistedAnswer >= 0);
 assert.ok(persistedAnswer < detailAnswerRedraw, "Persist the answer before redrawing conditional pet questions.");
 assert.doesNotMatch(html, /name="organizationPhotos"|data-organization-photos/);
@@ -60,7 +60,7 @@ assert.equal(
   2,
   "Legacy mold and post-construction questions retain the shared living/dining layout; clutter and buildup use the all-unit room picker."
 );
-assert.match(browserCode, /additionalRooms: 0/);
+assert.match(browserCode, /additionalRooms: crmQuoteMode \? 0 : ""/);
 assert.match(browserCode, /detailValue = standardDetailNumberInput\.value/);
 assert.match(browserCode, /Some quotes have no applicable extra questions/);
 assert.doesNotMatch(browserCode, /currentDetailQuestionIndex = firstUnitQuestions\.findIndex/);

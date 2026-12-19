@@ -1,0 +1,130 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const kitchens = require("../booking-moving-kitchens");
+
+const source = fs.readFileSync(require.resolve("../book-now.js"), "utf8");
+const section = (start, end) => {
+  const from = source.indexOf(start);
+  const to = source.indexOf(end, from);
+  assert.ok(from >= 0 && to > from, start);
+  return source.slice(from, to);
+};
+const fields = { requestedService: "deep" };
+const state = { currentUnitIndex: 0, unitDetails: [] };
+const { emptyUnitDetails, homeDetailsPage, setDetailNumber } = vm.runInNewContext([
+  section("const emptyUnitDetails =", "const CLEANING_STAGES ="),
+  section("const selectedUnitCount =", "const syncUnitCount ="),
+  section("const setDetailNumber =", "const renderDetailOptions ="),
+  section("const homeDetailsPage =", "const buildHomeNumber ="),
+  "({ emptyUnitDetails, homeDetailsPage, setDetailNumber })"
+].join("\n"), {
+  state, crmQuoteMode: false, window: { ImanMovingKitchens: kitchens },
+  value: name => name === "unitCount" ? state.unitDetails.length : fields[name]
+});
+
+const last = (key, unitIndex = 0, kitchenIndex) => {
+  const { rows, ready } = homeDetailsPage();
+  assert.ok(!ready, "Unanswered questions must block Continue");
+  const row = rows.at(-1);
+  assert.equal(row.unitIndex, unitIndex);
+  assert.equal(row.question.key, key);
+  assert.equal(row.question.kitchenIndex, kitchenIndex);
+  return row;
+};
+const answer = (key, value, ...indexes) => {
+  const { unit, question } = last(key, ...indexes);
+  if (question.type === "number") setDetailNumber(unit, question, value);
+  else kitchens.setAnswer(unit, question, value);
+};
+
+const unit = emptyUnitDetails();
+state.unitDetails = [unit];
+assert.equal(homeDetailsPage().rows.length, 1);
+for (const bad of ["", "21", "0.5", "-1"]) {
+  answer("bedrooms", bad);
+  last("bedrooms");
+}
+answer("bedrooms", "2");
+answer("fullBathrooms", "1");
+answer("halfBathrooms", "0");
+answer("kitchens", "1");
+answer("refrigerator", "empty");
+answer("oven", "no");
+answer("dishwasher", "empty");
+answer("smallAirFryer", "yes");
+answer("cabinets", "yes");
+answer("cabinetCount", "0");
+answer("cabinetCount", "12");
+answer("drawerCount", "0");
+answer("cabinetsEmpty", "yes");
+answer("livingRooms", "1");
+answer("livingDining", "combined");
+answer("additionalRooms", "2");
+last("additionalRoomTypes");
+unit.additionalRoomTypes = { office: 1, playroom: 1 };
+assert.equal(homeDetailsPage().ready, true);
+setDetailNumber(unit, { key: "additionalRooms" }, "1");
+assert.match(homeDetailsPage().error, /Remove 1 room/);
+setDetailNumber(unit, { key: "additionalRooms" }, "0");
+setDetailNumber(unit, { key: "kitchens" }, "0");
+assert.equal(unit.dishwasher, undefined);
+assert.equal(unit.cabinetCount, "");
+assert.equal(homeDetailsPage().ready, true);
+assert.ok(!homeDetailsPage().rows.some(({ question }) => question.key === "oven"));
+
+fields.requestedService = "post";
+last("constructionAreas");
+unit.constructionAreas = { bedrooms: 2 };
+assert.equal(homeDetailsPage().ready, true);
+setDetailNumber(unit, { key: "bedrooms" }, "1");
+assert.equal(homeDetailsPage().ready, true);
+assert.equal(unit.constructionAreas.bedrooms, 1);
+setDetailNumber(unit, { key: "bedrooms" }, "0");
+last("constructionAreas");
+assert.ok(!unit.constructionAreas.bedrooms);
+unit.constructionAreas = { livingRooms: 1, diningRooms: 1 };
+assert.equal(homeDetailsPage().ready, true);
+setDetailNumber(unit, { key: "livingRooms" }, "0");
+assert.match(homeDetailsPage().error, /at least one room/);
+
+// A floor with no dust is allowed when a different floor has affected rooms.
+const second = emptyUnitDetails();
+state.unitDetails.push(second);
+answer("bedrooms", "1", 1);
+answer("fullBathrooms", "0", 1);
+answer("halfBathrooms", "0", 1);
+answer("kitchens", "0", 1);
+answer("livingRooms", "0", 1);
+answer("additionalRooms", "0", 1);
+last("constructionAreas", 1);
+unit.constructionAreas = { fullBathrooms: 1 };
+assert.equal(homeDetailsPage().ready, true);
+
+// Editing a prior floor hides later answers until its new requirements are met.
+fields.requestedService = "move";
+setDetailNumber(unit, { key: "kitchens" }, "2");
+answer("excludeKitchenItems", "no", 0, 0);
+answer("cabinetCount", "22", 0, 0);
+answer("drawerCount", "0", 0, 0);
+answer("dishwasher", "empty", 0, 0);
+answer("smallAirFryer", "no", 0, 0);
+answer("excludeKitchenItems", "yes", 0, 1);
+for (const key of ["excludeOven", "excludeRefrigerator", "excludeCabinets"]) answer(key, "yes", 0, 1);
+answer("dishwasher", "no", 0, 1);
+answer("smallAirFryer", "yes", 0, 1);
+assert.equal(homeDetailsPage().ready, true);
+assert.equal(unit.movingKitchens[0].cabinetCount, "22");
+assert.equal(unit.movingKitchens[1].cabinetCount, "");
+setDetailNumber(unit, { key: "kitchens" }, "0");
+assert.equal(unit.movingKitchens.length, 0);
+
+fields.requestedService = "recurring";
+state.unitDetails = JSON.parse(JSON.stringify(state.unitDetails));
+assert.equal(homeDetailsPage().ready, true);
+state.unitDetails[0].halfBathrooms = "";
+last("halfBathrooms");
+answer("halfBathrooms", "1");
+assert.equal(homeDetailsPage().ready, true);
+assert.ok(!homeDetailsPage().rows.some(({ question }) => question.key === "propertyHasPets"));
+console.log("Home details progression, edits, room limits, drafts and multi-floor service branches passed.");

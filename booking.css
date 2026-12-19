@@ -6496,6 +6496,8 @@ body.booking-agreement-open {
 
 .booking-eligibility-list > li,
 .booking-service-list [role="listitem"],
+.booking-home-list li,
+.booking-home-list h2,
 .booking-eligibility-error,
 .booking-question-actions > [data-check-eligibility] {
   scroll-margin-block: 70px 20px;
@@ -6507,7 +6509,7 @@ body.booking-agreement-open {
   border-top: 1px solid var(--teal-100);
 }
 
-.booking-wizard-dialog[data-current-step="1"] :is(.booking-eligibility-list [data-mobile-question], .booking-service-list [role="listitem"]) h2 {
+.booking-wizard-dialog[data-current-step="1"] :is(.booking-eligibility-list [data-mobile-question], .booking-service-list [role="listitem"], .booking-home-list li) h2 {
   display: grid;
   grid-template-columns: 26px 1fr;
   gap: 10px;
@@ -6520,7 +6522,7 @@ body.booking-agreement-open {
   text-wrap: pretty;
 }
 
-:is(.booking-eligibility-list, .booking-service-list) h2::before {
+:is(.booking-eligibility-list, .booking-service-list, .booking-home-list) h2::before {
   content: counter(eligibility);
   display: grid;
   place-items: center;
@@ -6532,23 +6534,24 @@ body.booking-agreement-open {
   font-weight: 700;
 }
 
-.booking-wizard-dialog[data-current-step="1"] :is(.booking-eligibility-list, .booking-service-list) .booking-service-guide {
+.booking-wizard-dialog[data-current-step="1"] :is(.booking-eligibility-list, .booking-service-list, .booking-home-list) .booking-service-guide {
   margin: -5px 0 0 36px;
   font-size: .875rem;
   text-align: left;
 }
 
-:is(.booking-eligibility-list, .booking-service-list) .booking-answer-options {
+:is(.booking-eligibility-list, .booking-service-list, .booking-home-list) .booking-answer-options {
   gap: 8px;
   margin-top: 0;
 }
 
 .booking-eligibility-list .booking-answer-options:not([data-answer-options-for="hazards"]),
-.booking-service-list .booking-answer-options {
+.booking-service-list .booking-answer-options,
+.booking-home-list .booking-answer-options {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-:is(.booking-eligibility-list, .booking-service-list) .booking-answer-choice {
+:is(.booking-eligibility-list, .booking-service-list, .booking-home-list) .booking-answer-choice {
   min-height: 46px;
   padding: 10px 12px;
   gap: 8px;
@@ -6559,7 +6562,7 @@ body.booking-agreement-open {
   box-shadow: none;
 }
 
-:is(.booking-eligibility-list, .booking-service-list) .booking-answer-choice i {
+:is(.booking-eligibility-list, .booking-service-list, .booking-home-list) .booking-answer-choice i {
   width: 22px;
   height: 22px;
 }
@@ -6578,13 +6581,15 @@ body.booking-agreement-open {
 .booking-service-list [hidden] { display: none !important; }
 .booking-service-list [data-recurring-details-form]:not([hidden]) { display: contents; }
 
-body:not(.crm-quote-mode) .booking-service-list {
+body:not(.crm-quote-mode) .booking-service-list,
+.booking-home-list {
   display: grid;
   gap: 22px;
   counter-reset: eligibility;
 }
 
-body:not(.crm-quote-mode) .booking-service-list [role="listitem"] {
+body:not(.crm-quote-mode) .booking-service-list [role="listitem"],
+.booking-home-list > li {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
@@ -6600,11 +6605,13 @@ body:not(.crm-quote-mode) .booking-service-list [role="listitem"] {
 }
 
 body:not(.crm-quote-mode) .booking-service-list [role="listitem"]:not([hidden]) ~ [role="listitem"],
-body:not(.crm-quote-mode) [data-recurring-details-form]:not([hidden]) ~ [role="listitem"] {
+body:not(.crm-quote-mode) [data-recurring-details-form]:not([hidden]) ~ [role="listitem"],
+.booking-home-list > li + li {
   padding-top: 22px;
   border-top: 1px solid var(--teal-100);
 }
 
+.booking-home-list .booking-answer-options:has(> :nth-child(3)),
 .booking-service-list .booking-answer-options:has(> :nth-child(3)) {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
@@ -6629,7 +6636,72 @@ body:not(.crm-quote-mode) [data-recurring-details-form]:not([hidden]) ~ [role="l
   padding: 12px 14px;
 }
 
+.booking-home-list[hidden],
+.booking-quote-details-form:has(.booking-home-list:not([hidden])) > :not(.booking-home-list) {
+  display: none;
+}
+
+.booking-quote-details-form:has(.booking-home-list:not([hidden])) {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: none;
+  animation: none;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.booking-home-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  grid-template-columns: minmax(0, 1fr);
+}
+.booking-home-list .booking-unit-question-label {
+  justify-self: start;
+  margin-bottom: 4px;
+}
+.booking-home-counters {
+  display: grid;
+  gap: 8px;
+}
+.booking-home-count {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(78px, 1.55fr);
+  gap: 8px;
+}
+.booking-home-count button,
+.booking-home-list input {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 8px;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--teal-900);
+  border: 1.5px solid var(--teal-100);
+  font-size: 1rem;
+  font-weight: 650;
+  text-align: center;
+}
+.booking-home-count button { cursor: pointer; }
+.booking-home-count button[aria-pressed="true"],
+.booking-home-list input:not(:placeholder-shown) {
+  background: var(--teal-50);
+  border-color: var(--brand);
+  box-shadow: inset 0 0 0 1px var(--brand);
+}
+.booking-home-count input { appearance: textfield; }
+.booking-home-count input::-webkit-inner-spin-button { appearance: none; }
+.booking-home-list .booking-room-counter { font-size: .9375rem; }
+@media (max-width: 360px) {
+  .booking-home-count { gap: 5px; }
+  .booking-home-count button, .booking-home-count input { padding: 6px 2px; }
+  .booking-home-list .booking-room-counter { padding: 8px; gap: 8px; }
+}
+
 @media (max-width: 460px) {
+  .booking-home-list .booking-answer-options:has(> :nth-child(3)),
+  .booking-home-list [data-home-question="excludeKitchenItems"] .booking-answer-options,
   .booking-service-list .booking-answer-options:has(> :nth-child(3)),
   .booking-service-list .booking-answer-options[data-answer-options-for="movingDirection"] {
     grid-template-columns: 1fr;
@@ -6640,7 +6712,7 @@ body:not(.crm-quote-mode) [data-recurring-details-form]:not([hidden]) ~ [role="l
   .booking-eligibility-list .booking-answer-options[data-answer-options-for="utilitiesAvailable"] {
     grid-template-columns: 1fr;
   }
-  .booking-wizard-dialog[data-current-step="1"] :is(.booking-eligibility-list [data-mobile-question], .booking-service-list [role="listitem"]) h2 {
+  .booking-wizard-dialog[data-current-step="1"] :is(.booking-eligibility-list [data-mobile-question], .booking-service-list [role="listitem"], .booking-home-list li) h2 {
     font-size: 1rem;
   }
 }

@@ -436,6 +436,7 @@
   const unitCountLabel = form.querySelector("[data-unit-count-label]");
   const unitPreview = form.querySelector("[data-unit-preview]");
   const quoteDetailsForm = form.querySelector("[data-quote-details-form]");
+  const homeList = form.querySelector(".booking-home-list");
   const unitDetailsKicker = form.querySelector("[data-unit-details-kicker]");
   const unitDetailsTitle = form.querySelector("[data-unit-details-title]");
   const unitDetailsCopy = form.querySelector("[data-unit-details-copy]");
@@ -1270,7 +1271,7 @@
     excludeOven: "",
     excludeRefrigerator: "",
     excludeCabinets: "",
-    additionalRooms: 0,
+    additionalRooms: crmQuoteMode ? 0 : "",
     additionalRoomTypes: {},
     propertyHasPets: "",
     propertyPetCount: "",
@@ -1291,11 +1292,11 @@
     moldBedroomCount: "",
     moldLivingRoom: ""
   });
-  const pricingDetailQuestions = (unit, serviceKey = value("requestedService")) => {
+  const pricingDetailQuestions = (unit, serviceKey = value("requestedService"), unitIndex = state.currentUnitIndex) => {
     const isStandard = serviceKey === "standard" || serviceKey === "recurring";
     const isMove = serviceKey === "move";
     const isPostConstruction = serviceKey === "post";
-    const isWholePropertyUnit = state.currentUnitIndex === selectedUnitCount() - 1;
+    const isWholePropertyUnit = unitIndex === selectedUnitCount() - 1;
     const affectedRoomTypes = () => [
       { value: "bedrooms", label: "Bedrooms", max: Number(unit.bedrooms) || 0 },
       { value: "fullBathrooms", label: "Full bathrooms", max: Number(unit.fullBathrooms) || 0 },
@@ -1413,7 +1414,7 @@
         ]
       }
     ] : [])] : []),
-    ...(isMove ? window.ImanMovingKitchens.questions(unit) : []),
+    ...(isMove && Number(unit.kitchens) > 0 ? window.ImanMovingKitchens.questions(unit) : []),
     ...(isWholePropertyUnit ? [{
       key: "propertyHasPets",
       question: "Are there any pets or pet hair at the property?",
@@ -1536,6 +1537,11 @@
     { label: "Review & book", start: 93, end: 99 }
   ];
   const isOrganizationPath = () => organizationMode || state.serviceKey === "hourly";
+  const atHomeQuestion = () => {
+    const current = state.unitDetails[state.currentUnitIndex] || emptyUnitDetails();
+    const question = pricingDetailQuestions(current)[state.currentDetailQuestionIndex];
+    return HOME_DETAIL_KEYS.has(question?.key);
+  };
   const currentStageNumber = () => {
     const organizationPath = isOrganizationPath();
     if (quoteContactOverlay && !quoteContactOverlay.hidden) return 5;
@@ -1545,11 +1551,7 @@
     if (serviceChoiceMode) return 2;
     if (organizationPath) return organizationMode ? 2 : 1;
     if (conditionMode) return 4;
-    if (quoteDetailsMode) {
-      const current = state.unitDetails[state.currentUnitIndex] || emptyUnitDetails();
-      const questions = pricingDetailQuestions(current, value("requestedService"));
-      return HOME_DETAIL_KEYS.has(questions[state.currentDetailQuestionIndex]?.key) ? 3 : 4;
-    }
+    if (quoteDetailsMode) return atHomeQuestion() ? 3 : 4;
     if (recurringDetailsMode || propertyTypeMode || unitCountMode) return 2;
     return 1;
   };
@@ -1590,15 +1592,14 @@
     for (let unitIndex = 0; unitIndex < count; unitIndex += 1) {
       const questions = pricingDetailQuestions(
         state.unitDetails[unitIndex] || emptyUnitDetails(),
-        value("requestedService")
+        value("requestedService"), unitIndex
       );
       const stageQuestions = questions.filter((question) => HOME_DETAIL_KEYS.has(question.key) === homeDetails);
       total += stageQuestions.length;
       if (unitIndex < state.currentUnitIndex) {
         completed += stageQuestions.length;
       } else if (unitIndex === state.currentUnitIndex) {
-        const currentKey = questions[state.currentDetailQuestionIndex]?.key;
-        const localIndex = stageQuestions.findIndex((question) => question.key === currentKey);
+        const localIndex = stageQuestions.indexOf(questions[state.currentDetailQuestionIndex]);
         completed += Math.max(0, localIndex + 1);
       }
     }
@@ -1724,6 +1725,338 @@
   const saveCurrentUnitDetails = () => {
     syncUnitCount();
   };
+  const setDetailNumber = (current, question, answer) => {
+    window.ImanMovingKitchens.setAnswer(current, question, answer);
+    // While a number is being retyped, preserve its dependent answers until a valid count is entered.
+    if (answer === "" || !Number.isInteger(Number(answer)) || Number(answer) < question.min || Number(answer) > question.max) return;
+    if (question.key === "additionalRooms") clearRemovedAdditionalRooms(current);
+    if (question.key === "kitchens" && value("requestedService") === "move") window.ImanMovingKitchens.reconcile(current);
+    if (question.key === "livingRooms") {
+      current.diningRooms = answer;
+    }
+    if ((question.key === "livingRooms" || question.key === "diningRooms") && Number(answer) === 0) {
+      current.livingDining = "";
+    }
+    if (question.key === "kitchens" && Number(answer) === 0) {
+      current.grease = "";
+      current.refrigerator = "";
+      current.oven = "";
+      for (const { key } of window.ImanMovingKitchens.applianceExtras) delete current[key];
+      current.cabinets = "";
+      current.cabinetCount = "";
+      current.drawerCount = "";
+      current.cabinetsEmpty = "";
+      current.excludeKitchenItems = "";
+      current.excludeOven = "";
+      current.excludeRefrigerator = "";
+      current.excludeCabinets = "";
+      current.moldKitchen = "";
+    }
+  };
+  const renderDetailOptions = (current, question, container, onAnswer) => {
+    const detailTarget = window.ImanMovingKitchens.answerTarget(current, question);
+    const isRoomBreakdown = question.type === "room-breakdown";
+    const isMoldBreakdown = question.type === "mold-breakdown";
+    const isConditionBreakdown = question.type === "condition-breakdown";
+    const isAffectedAreaBreakdown = isMoldBreakdown || isConditionBreakdown;
+    const isCounterBreakdown = isRoomBreakdown || isAffectedAreaBreakdown;
+    container.setAttribute("aria-label", question.question);
+    container.replaceChildren();
+    if (isCounterBreakdown) {
+      const breakdown = current[question.key] && typeof current[question.key] === "object"
+        ? current[question.key]
+        : {};
+      current[question.key] = breakdown;
+      question.roomTypes.forEach((roomType) => {
+        const linkedValues = Array.isArray(roomType.linkedValues) ? roomType.linkedValues : [roomType.value];
+        const currentQuantity = () => Math.min(...linkedValues.map((key) => Number(breakdown[key]) || 0));
+        const setCurrentQuantity = (amount) => {
+          linkedValues.forEach((key) => { breakdown[key] = amount; });
+          onAnswer();
+        };
+        const row = document.createElement("div");
+        row.className = "booking-room-counter";
+        const label = document.createElement("span");
+        label.textContent = roomType.label;
+        const controls = document.createElement("div");
+        controls.className = "booking-room-counter-controls";
+        const decrease = document.createElement("button");
+        decrease.type = "button";
+        decrease.textContent = "−";
+        decrease.setAttribute("aria-label", `Remove one ${roomType.label}`);
+        const quantity = document.createElement("strong");
+        quantity.textContent = String(currentQuantity());
+        const increase = document.createElement("button");
+        increase.type = "button";
+        increase.textContent = "+";
+        increase.setAttribute("aria-label", `Add one ${roomType.label}`);
+        decrease.disabled = !(currentQuantity() > 0);
+        increase.disabled = isAffectedAreaBreakdown
+          ? currentQuantity() >= roomType.max
+          : assignedAdditionalRooms(current) >= Number(current.additionalRooms);
+        decrease.addEventListener("click", () => {
+          setCurrentQuantity(Math.max(0, currentQuantity() - 1));
+        });
+        increase.addEventListener("click", () => {
+          const canIncrease = isAffectedAreaBreakdown
+            ? currentQuantity() < roomType.max
+            : assignedAdditionalRooms(current) < Number(current.additionalRooms);
+          if (canIncrease) {
+            setCurrentQuantity(currentQuantity() + 1);
+          }
+        });
+        controls.append(decrease, quantity, increase);
+        row.append(label, controls);
+        container.append(row);
+      });
+    }
+    (isCounterBreakdown ? [] : (question.options || [])).forEach((option) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = `booking-answer-choice${detailTarget[question.key] === option.value ? " is-selected" : ""}`;
+      button.dataset.standardDetailAnswer = option.value;
+      button.setAttribute("aria-pressed", String(detailTarget[question.key] === option.value));
+      const label = document.createElement("span");
+      if (option.examplePhoto) {
+        const [title, ...description] = option.label.split(" — ");
+        const strong = document.createElement("strong");
+        strong.textContent = title;
+        const detail = document.createElement("span");
+        detail.textContent = description.join(" — ");
+        label.append(strong, detail);
+        label.className = "booking-condition-option-copy";
+      } else label.textContent = option.label;
+      const check = document.createElement("i");
+      check.setAttribute("aria-hidden", "true");
+      check.textContent = "✓";
+      button.append(label, check);
+      button.addEventListener("click", () => {
+        window.ImanMovingKitchens.setAnswer(current, question, option.value);
+        if (question.key === "cabinets" && option.value === "no") {
+          current.cabinetCount = "";
+          current.drawerCount = "";
+          current.cabinetsEmpty = "";
+        }
+        if (question.key === "excludeKitchenItems" && option.value === "no") {
+          current.excludeOven = "";
+          current.excludeRefrigerator = "";
+          current.excludeCabinets = "";
+        }
+        if (question.key === "propertyHasPets" && option.value === "no") {
+          current.propertyPetCount = "";
+          current.propertyPetType = "";
+          current.propertyOtherPetType = "";
+          current.petsSecured = "";
+        }
+        if (question.key === "propertyHasPets" && option.value === "yes") {
+          current.previousPetBuildup = "";
+        }
+        if (question.key === "propertyPetType" && option.value !== "other") {
+          current.propertyOtherPetType = "";
+        }
+        if (question.key === "moldBathrooms" && option.value === "no") {
+          current.moldFullBathrooms = "";
+          current.moldHalfBathrooms = "";
+        }
+        if (question.key === "moldBedrooms" && option.value === "no") {
+          current.moldBedroomCount = "";
+        }
+        onAnswer();
+        if (question.key === "additionalCleaning" && option.value === "yes") {
+          if (additionalCleaningNotice) additionalCleaningNotice.hidden = false;
+          window.setTimeout(() => additionalCleaningNoticeContinue?.focus(), 40);
+        }
+        setStatus(document.querySelector("[data-eligibility-status]"), "");
+      });
+      container.append(createConditionPhotoChoice(button, option.label.split(" — ")[0] + " grease buildup", option.examplePhoto));
+    });
+  };
+  // The public Home details page spans every selected floor. Stop at the first
+  // missing answer, even when a later floor already has answers in a draft.
+  const homeDetailsPage = () => {
+    const rows = [];
+    const affected = new Set();
+    let anyRooms = false;
+    const count = selectedUnitCount();
+    for (let unitIndex = 0; unitIndex < count; unitIndex++) {
+      const unit = state.unitDetails[unitIndex];
+      const questions = pricingDetailQuestions(unit, value("requestedService"), unitIndex);
+      for (const [index, question] of questions.entries()) {
+        if (!HOME_DETAIL_KEYS.has(question.key)) continue;
+        const { key, type, min, max } = question;
+        const answer = window.ImanMovingKitchens.answerTarget(unit, question)[key];
+        rows.push({ unit, unitIndex, index, question, answer });
+        if (type === "number") {
+          if (answer == null || String(answer).trim() === "") return { rows };
+          const n = Number(answer);
+          if (!Number.isInteger(n) || n < min || n > max) {
+            return { rows, error: `Enter a whole number from ${min} to ${max}.` };
+          }
+          if (n > 0 && !["cabinetCount", "drawerCount"].includes(key)) anyRooms = true;
+        } else if (type === "room-breakdown") {
+          const error = additionalRoomAssignmentError(unit);
+          if (error) return { rows, error };
+        } else if (question.roomTypes) {
+          // A customer may reduce a room count after selecting affected rooms.
+          const areas = unit[key] || {};
+          const allowed = new Set();
+          for (const room of question.roomTypes) {
+            const keys = room.linkedValues || [room.value];
+            const quantity = Math.min(room.max, ...keys.map(k => Number(areas[k]) || 0));
+            if (quantity > 0) affected.add(key);
+            for (const k of keys) {
+              allowed.add(k);
+              if (areas[k] != null) areas[k] = quantity;
+            }
+          }
+          for (const k of Object.keys(areas)) if (!allowed.has(k)) delete areas[k];
+          if (!question.roomTypes.length) rows.pop();
+          if (unitIndex === count - 1 && anyRooms && !affected.has(key)) {
+            const condition = key === "constructionAreas" ? "construction dust or debris" : "possible mold or mildew";
+            return { rows, error: `Select at least one room with ${condition} using the + buttons.` };
+          }
+        } else if (!question.options.some(option => option.value === answer)) {
+          return { rows };
+        }
+      }
+    }
+    return anyRooms ? { rows, ready: true } : { rows, error: "Select at least one room to clean." };
+  };
+  const buildHomeNumber = ({ unit, question, answer }, controls, onAnswer) => {
+    const input = document.createElement("input");
+    input.type = "number";
+    input.inputMode = "numeric";
+    input.min = question.min;
+    input.max = question.max;
+    input.enterKeyHint = "next";
+    input.setAttribute("aria-label", question.label);
+    const quickCounts = ["cabinetCount", "drawerCount"].includes(question.key) ? [] : ["0", "1", "2", "3"];
+    controls.className = quickCounts.length ? "booking-home-count" : "booking-home-number";
+    input.placeholder = quickCounts.length ? "Other" : question.label;
+    const selectCount = selected => {
+      controls.querySelectorAll("button").forEach(button => {
+        button.setAttribute("aria-pressed", String(selected === button.value));
+      });
+    };
+    for (const count of quickCounts) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.value = button.textContent = count;
+      button.addEventListener("click", () => {
+        input.value = "";
+        selectCount(count);
+        setDetailNumber(unit, question, count);
+        onAnswer();
+      });
+      controls.append(button);
+    }
+    const initial = String(answer ?? "");
+    if (!quickCounts.includes(initial)) input.value = initial;
+    selectCount(initial);
+    const applyNumber = () => {
+      selectCount("");
+      setDetailNumber(unit, question, input.value);
+      onAnswer();
+    };
+    input.addEventListener("input", applyNumber);
+    input.addEventListener("change", () => {
+      // Some mobile numeric keyboards commit a value only on change.
+      const saved = window.ImanMovingKitchens.answerTarget(unit, question)[question.key];
+      if (input.value !== String(saved ?? "")) applyNumber();
+    });
+    input.addEventListener("keydown", event => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      const row = controls.closest("li");
+      const next = row.nextElementSibling?.querySelector("button:not(:disabled), input");
+      if (next) next.focus();
+      else if (!eligibilityContinue.hidden) eligibilityContinue.focus();
+    });
+    controls.append(input);
+  };
+  const buildHomeRow = entry => {
+    const { unit, unitIndex, index, question } = entry;
+    const row = document.createElement("li");
+    row.dataset.homeQuestion = question.key;
+    row.dataset.unitIndex = unitIndex;
+    if (question.kitchenIndex != null) row.dataset.kitchenIndex = question.kitchenIndex;
+    if (!index && (selectedUnitCount() > 1 || value("propertyType") === "house")) {
+      const label = document.createElement("span");
+      label.className = "booking-unit-question-label";
+      label.textContent = quoteUnitLabel(unitIndex);
+      row.append(label);
+    }
+    const heading = document.createElement("h2");
+    heading.id = `home-question-${unitIndex}-${index}`;
+    heading.textContent = question.question;
+    row.append(heading);
+    if (question.helper) {
+      const hint = document.createElement("small");
+      hint.className = "booking-service-guide";
+      hint.textContent = question.helper;
+      row.append(hint);
+    }
+    const controls = document.createElement("div");
+    controls.setAttribute("role", "group");
+    controls.setAttribute("aria-labelledby", heading.id);
+    const onAnswer = () => {
+      setStatus(document.querySelector("[data-eligibility-status]"), "");
+      if (question.roomTypes) {
+        const focused = document.activeElement?.getAttribute("aria-label");
+        renderDetailOptions(unit, question, controls, onAnswer);
+        const buttons = Array.from(controls.querySelectorAll("button"));
+        const previous = buttons.find(button => button.getAttribute("aria-label") === focused);
+        if (previous) (previous.disabled ? previous.parentElement.querySelector("button:enabled") : previous)?.focus({ preventScroll: true });
+      } else if (question.options) {
+        const answer = window.ImanMovingKitchens.answerTarget(unit, question)[question.key];
+        controls.querySelectorAll("button").forEach(button => {
+          const selected = button.dataset.standardDetailAnswer === answer;
+          button.classList.toggle("is-selected", selected);
+          button.setAttribute("aria-pressed", String(selected));
+        });
+      }
+      syncHomeList(row);
+      invalidateDownstreamAfterEdit();
+      persistBookingDraft();
+    };
+    if (question.type === "number") buildHomeNumber(entry, controls, onAnswer);
+    else {
+      controls.className = question.roomTypes ? "booking-home-counters" : "booking-answer-options";
+      renderDetailOptions(unit, question, controls, onAnswer);
+    }
+    const error = document.createElement("p");
+    error.className = "booking-eligibility-error";
+    error.setAttribute("aria-live", "polite");
+    row.append(controls, error);
+    return row;
+  };
+  const syncHomeList = (edited = null) => {
+    const { rows, ready, error } = homeDetailsPage();
+    const last = rows[rows.length - 1];
+    state.currentUnitIndex = last.unitIndex;
+    state.currentDetailQuestionIndex = last.index;
+    // Keep the focused control (including its caret) in place during input.
+    if (!edited) homeList.replaceChildren();
+    else {
+      while (edited.nextElementSibling) edited.nextElementSibling.remove();
+      edited.querySelector(".booking-eligibility-error").textContent = "";
+    }
+    const suffix = rows.slice(homeList.childElementCount);
+    for (const entry of suffix) homeList.append(buildHomeRow(entry));
+    const feedback = homeList.lastElementChild.querySelector(".booking-eligibility-error");
+    feedback.textContent = error || "";
+    setListContinue(Boolean(ready));
+    syncStageProgress();
+    if (edited) {
+      const target = edited.nextElementSibling || (ready ? eligibilityContinue : null);
+      if (target) {
+        const heading = target.querySelector("h2");
+        const reveal = heading && target.offsetHeight > wizardDialog.clientHeight / 2 ? heading : target;
+        reveal.scrollIntoView({ block: "nearest", behavior: "instant" });
+      }
+    }
+    return ready;
+  };
   const loadCurrentUnitDetails = () => {
     syncUnitCount();
     const count = selectedUnitCount();
@@ -1733,198 +2066,57 @@
       current.diningRooms = current.livingRooms;
     }
     const questions = pricingDetailQuestions(current);
-      state.currentDetailQuestionIndex = Math.max(0, Math.min(state.currentDetailQuestionIndex, questions.length - 1));
-      const question = questions[state.currentDetailQuestionIndex];
-      const detailTarget = window.ImanMovingKitchens.answerTarget(current, question);
-      if (unitDetailsKicker) {
-        const isPropertyPetQuestion = PROPERTY_PET_KEYS.has(question.key);
-        unitDetailsKicker.textContent = isPropertyPetQuestion ? "Whole Property" : quoteUnitLabel(state.currentUnitIndex);
-        unitDetailsKicker.hidden = !isPropertyPetQuestion && count <= 1 && value("propertyType") !== "house";
+    state.currentDetailQuestionIndex = Math.max(0, Math.min(state.currentDetailQuestionIndex, questions.length - 1));
+    const question = questions[state.currentDetailQuestionIndex];
+    const detailTarget = window.ImanMovingKitchens.answerTarget(current, question);
+    if (unitDetailsKicker) {
+      const isPropertyPetQuestion = PROPERTY_PET_KEYS.has(question.key);
+      unitDetailsKicker.textContent = isPropertyPetQuestion ? "Whole Property" : quoteUnitLabel(state.currentUnitIndex);
+      unitDetailsKicker.hidden = !isPropertyPetQuestion && count <= 1 && value("propertyType") !== "house";
+    }
+    if (unitDetailsTitle) unitDetailsTitle.textContent = question.question;
+    if (unitDetailsCopy) unitDetailsCopy.hidden = true;
+    const unsecuredPets = question.key === "petsSecured" && detailTarget.petsSecured === "no";
+    if (eligibilityContinue) {
+      eligibilityContinue.hidden = unsecuredPets;
+      eligibilityContinue.style.display = unsecuredPets ? "none" : "";
+    }
+    if (standardDetailHelper) {
+      standardDetailHelper.hidden = !unsecuredPets && !question.helper;
+      standardDetailHelper.textContent = unsecuredPets ? petSafetyMessage : question.helper || "";
+    }
+    const isTypedAnswer = question.type === "number" || question.type === "text";
+    const hasGreasePhotos = question.key === "grease";
+    standardDetailQuestion?.classList.toggle("booking-condition-question", hasGreasePhotos);
+    standardDetailQuestion?.classList.toggle("booking-grease-photos", hasGreasePhotos);
+    if (greasePhotoNote) greasePhotoNote.hidden = !hasGreasePhotos;
+    if (standardDetailOptions) {
+      standardDetailOptions.hidden = isTypedAnswer;
+      renderDetailOptions(current, question, standardDetailOptions, () => {
+        invalidateDownstreamAfterEdit();
+        loadCurrentUnitDetails();
+      });
+    }
+    if (standardDetailNumber) standardDetailNumber.hidden = !isTypedAnswer;
+    if (isTypedAnswer && standardDetailNumberInput) {
+      standardDetailNumberLabel.textContent = question.label;
+      standardDetailNumberInput.type = question.type;
+      standardDetailNumberInput.inputMode = question.type === "number" ? "numeric" : "text";
+      standardDetailNumberInput.min = question.type === "number" ? String(question.min) : "";
+      standardDetailNumberInput.max = question.type === "number" ? String(question.max) : "";
+      standardDetailNumberInput.step = question.type === "number" ? "1" : "";
+      if (question.type === "text") {
+        standardDetailNumberInput.maxLength = question.maxLength;
+      } else {
+        standardDetailNumberInput.removeAttribute("maxlength");
       }
-      if (unitDetailsTitle) unitDetailsTitle.textContent = question.question;
-      if (unitDetailsCopy) unitDetailsCopy.hidden = true;
-      const unsecuredPets = question.key === "petsSecured" && detailTarget.petsSecured === "no";
-      if (eligibilityContinue) {
-        eligibilityContinue.hidden = unsecuredPets;
-        eligibilityContinue.style.display = unsecuredPets ? "none" : "";
-      }
-      if (standardDetailHelper) {
-        standardDetailHelper.hidden = !unsecuredPets && !question.helper;
-        standardDetailHelper.textContent = unsecuredPets ? petSafetyMessage : question.helper || "";
-      }
-      const isTypedAnswer = question.type === "number" || question.type === "text";
-      const isRoomBreakdown = question.type === "room-breakdown";
-      const isMoldBreakdown = question.type === "mold-breakdown";
-      const isConditionBreakdown = question.type === "condition-breakdown";
-      const isAffectedAreaBreakdown = isMoldBreakdown || isConditionBreakdown;
-      const isCounterBreakdown = isRoomBreakdown || isAffectedAreaBreakdown;
-      const hasGreasePhotos = question.key === "grease";
-      standardDetailQuestion?.classList.toggle("booking-condition-question", hasGreasePhotos);
-      standardDetailQuestion?.classList.toggle("booking-grease-photos", hasGreasePhotos);
-      if (greasePhotoNote) greasePhotoNote.hidden = !hasGreasePhotos;
-      if (standardDetailOptions) {
-        standardDetailOptions.hidden = isTypedAnswer;
-        standardDetailOptions.setAttribute("aria-label", question.question);
-        standardDetailOptions.replaceChildren();
-        if (isCounterBreakdown) {
-          const breakdown = current[question.key] && typeof current[question.key] === "object"
-            ? current[question.key]
-            : {};
-          current[question.key] = breakdown;
-          question.roomTypes.forEach((roomType) => {
-            const linkedValues = Array.isArray(roomType.linkedValues) ? roomType.linkedValues : [roomType.value];
-            const currentQuantity = () => Math.min(...linkedValues.map((key) => Number(breakdown[key]) || 0));
-            const setCurrentQuantity = (amount) => {
-              linkedValues.forEach((key) => { breakdown[key] = amount; });
-              if (isRoomBreakdown) invalidateDownstreamAfterEdit();
-            };
-            const row = document.createElement("div");
-            row.className = "booking-room-counter";
-            const label = document.createElement("span");
-            label.textContent = roomType.label;
-            const controls = document.createElement("div");
-            controls.className = "booking-room-counter-controls";
-            const decrease = document.createElement("button");
-            decrease.type = "button";
-            decrease.textContent = "−";
-            decrease.setAttribute("aria-label", `Remove one ${roomType.label}`);
-            const quantity = document.createElement("strong");
-            quantity.textContent = String(currentQuantity());
-            const increase = document.createElement("button");
-            increase.type = "button";
-            increase.textContent = "+";
-            increase.setAttribute("aria-label", `Add one ${roomType.label}`);
-            decrease.disabled = !(currentQuantity() > 0);
-            increase.disabled = isAffectedAreaBreakdown
-              ? currentQuantity() >= roomType.max
-              : assignedAdditionalRooms(current) >= Number(current.additionalRooms);
-            decrease.addEventListener("click", () => {
-              setCurrentQuantity(Math.max(0, currentQuantity() - 1));
-              loadCurrentUnitDetails();
-            });
-            increase.addEventListener("click", () => {
-              const canIncrease = isAffectedAreaBreakdown
-                ? currentQuantity() < roomType.max
-                : assignedAdditionalRooms(current) < Number(current.additionalRooms);
-              if (canIncrease) {
-                setCurrentQuantity(currentQuantity() + 1);
-                loadCurrentUnitDetails();
-              }
-            });
-            controls.append(decrease, quantity, increase);
-            row.append(label, controls);
-            standardDetailOptions.append(row);
-          });
-        }
-        (isCounterBreakdown ? [] : (question.options || [])).forEach((option) => {
-          const button = document.createElement("button");
-          button.type = "button";
-          button.className = `booking-answer-choice${detailTarget[question.key] === option.value ? " is-selected" : ""}`;
-          button.dataset.standardDetailAnswer = option.value;
-          button.setAttribute("aria-pressed", String(detailTarget[question.key] === option.value));
-          const label = document.createElement("span");
-          if (option.examplePhoto) {
-            const [title, ...description] = option.label.split(" — ");
-            const strong = document.createElement("strong");
-            strong.textContent = title;
-            const detail = document.createElement("span");
-            detail.textContent = description.join(" — ");
-            label.append(strong, detail);
-            label.className = "booking-condition-option-copy";
-          } else label.textContent = option.label;
-          const check = document.createElement("i");
-          check.setAttribute("aria-hidden", "true");
-          check.textContent = "✓";
-          button.append(label, check);
-          button.addEventListener("click", () => {
-            const answeredUnitIndex = state.currentUnitIndex;
-            window.ImanMovingKitchens.setAnswer(current, question, option.value);
-            if (question.key === "cabinets" && option.value === "no") {
-              current.cabinetCount = "";
-              current.drawerCount = "";
-              current.cabinetsEmpty = "";
-            }
-            if (question.key === "excludeKitchenItems" && option.value === "no") {
-              current.excludeOven = "";
-              current.excludeRefrigerator = "";
-              current.excludeCabinets = "";
-            }
-            if (question.key === "propertyHasPets" && option.value === "no") {
-              current.propertyPetCount = "";
-              current.propertyPetType = "";
-              current.propertyOtherPetType = "";
-              current.petsSecured = "";
-            }
-            if (question.key === "propertyHasPets" && option.value === "yes") {
-              current.previousPetBuildup = "";
-            }
-            if (question.key === "propertyPetType" && option.value !== "other") {
-              current.propertyOtherPetType = "";
-            }
-            if (question.key === "moldBathrooms" && option.value === "no") {
-              current.moldFullBathrooms = "";
-              current.moldHalfBathrooms = "";
-            }
-            if (question.key === "moldBedrooms" && option.value === "no") {
-              current.moldBedroomCount = "";
-            }
-            invalidateDownstreamAfterEdit();
-            // Persist the answer before regenerating conditional pet questions.
-            state.unitDetails[answeredUnitIndex] = current;
-            loadCurrentUnitDetails();
-            if (question.key === "additionalCleaning" && option.value === "yes") {
-              if (additionalCleaningNotice) additionalCleaningNotice.hidden = false;
-              window.setTimeout(() => additionalCleaningNoticeContinue?.focus(), 40);
-            }
-            setStatus(document.querySelector("[data-eligibility-status]"), "");
-          });
-          standardDetailOptions.append(createConditionPhotoChoice(button, option.label.split(" — ")[0] + " grease buildup", option.examplePhoto));
-        });
-      }
-      if (standardDetailNumber) standardDetailNumber.hidden = !isTypedAnswer;
-      if (isTypedAnswer && standardDetailNumberInput) {
-        standardDetailNumberLabel.textContent = question.label;
-        standardDetailNumberInput.type = question.type;
-        standardDetailNumberInput.inputMode = question.type === "number" ? "numeric" : "text";
-        standardDetailNumberInput.min = question.type === "number" ? String(question.min) : "";
-        standardDetailNumberInput.max = question.type === "number" ? String(question.max) : "";
-        standardDetailNumberInput.step = question.type === "number" ? "1" : "";
-        if (question.type === "text") {
-          standardDetailNumberInput.maxLength = question.maxLength;
-        } else {
-          standardDetailNumberInput.removeAttribute("maxlength");
-        }
-        standardDetailNumberInput.placeholder = question.placeholder || "";
-        standardDetailNumberInput.value = detailTarget[question.key] ?? "";
-        standardDetailNumberInput.oninput = () => {
-          window.ImanMovingKitchens.setAnswer(current, question, standardDetailNumberInput.value);
-          if (question.key === "additionalRooms") clearRemovedAdditionalRooms(current);
-          if (question.key === "kitchens" && value("requestedService") === "move") window.ImanMovingKitchens.reconcile(current);
-          if (question.key === "livingRooms") {
-            current.diningRooms = standardDetailNumberInput.value;
-          }
-          if ((question.key === "livingRooms" || question.key === "diningRooms") && Number(standardDetailNumberInput.value) === 0) {
-            current.livingDining = "";
-          }
-          if (question.key === "kitchens" && Number(standardDetailNumberInput.value) === 0) {
-            current.grease = "";
-            current.refrigerator = "";
-            current.oven = "";
-            for (const { key } of window.ImanMovingKitchens.applianceExtras) delete current[key];
-            current.cabinets = "";
-            current.cabinetCount = "";
-            current.drawerCount = "";
-            current.cabinetsEmpty = "";
-            current.excludeKitchenItems = "";
-            current.excludeOven = "";
-            current.excludeRefrigerator = "";
-            current.excludeCabinets = "";
-            current.moldKitchen = "";
-          }
-          setStatus(document.querySelector("[data-eligibility-status]"), "");
-        };
-      }
-      return;
+      standardDetailNumberInput.placeholder = question.placeholder || "";
+      standardDetailNumberInput.value = detailTarget[question.key] ?? "";
+      standardDetailNumberInput.oninput = () => {
+        setDetailNumber(current, question, standardDetailNumberInput.value);
+        setStatus(document.querySelector("[data-eligibility-status]"), "");
+      };
+    }
   };
   const setQuestionMeta = (text, time) => {
     if (mobileQuestionCount) mobileQuestionCount.textContent = text;
@@ -1992,7 +2184,7 @@
     }
     return n >= 5 || !form.querySelector('[name="houseFloorChoice"][value="5+"]:checked');
   };
-  const serviceNext = (visible, label = "Continue") => {
+  const setListContinue = (visible, label = "Continue") => {
     eligibilityContinue.hidden = !visible;
     eligibilityContinue.style.display = visible ? "" : "none";
     eligibilityButtonLabel.textContent = label;
@@ -2011,11 +2203,11 @@
     }
     unitCountForm.hidden = !showCount;
     if (recurringStep === "order") {
-      serviceNext(Boolean(recurringOrderNumberInput.value.trim()), "Verify order");
+      setListContinue(Boolean(recurringOrderNumberInput.value.trim()), "Verify order");
     } else if (recurringStep === "code") {
-      serviceNext(Boolean(value("recurringRepeatCode").trim()));
+      setListContinue(Boolean(value("recurringRepeatCode").trim()));
     } else {
-      serviceNext(showProperty && Boolean(value("propertyType")) && (!showCount || validServiceUnits()));
+      setListContinue(showProperty && Boolean(value("propertyType")) && (!showCount || validServiceUnits()));
     }
   };
   const revealServiceAnswer = (current) => {
@@ -2046,6 +2238,8 @@
       ? eligibilityPageState(activeQuestions) : { visibleQuestions: [] };
     eligibilityList.hidden = !onEligibility || mobileQuestionIndex === 0;
     serviceList.hidden = !(organizationMode || recurringDetailsMode || propertyTypeMode || unitCountMode);
+    homeList.hidden = true;
+    homeList.replaceChildren();
     syncStageProgress();
     if (eligibilityContinue) {
       if (eligibilityList.hidden) eligibilityContinue.hidden = false;
@@ -2115,6 +2309,13 @@
       if (propertyTypeForm) propertyTypeForm.hidden = true;
       if (unitCountForm) unitCountForm.hidden = true;
       if (quoteDetailsForm) quoteDetailsForm.hidden = false;
+      if (!crmQuoteMode && atHomeQuestion()) {
+        homeList.hidden = false;
+        questionBack.className = "booking-secondary";
+        if (mobileQuestionNav) mobileQuestionNav.hidden = true;
+        syncHomeList();
+        return;
+      }
       loadCurrentUnitDetails();
       if (mobileQuestionNav) mobileQuestionNav.hidden = false;
       const count = selectedUnitCount();
@@ -2561,6 +2762,14 @@
       }
     }
     syncMobileQuestion();
+    if (!homeList.hidden) {
+      wizardDialog.scrollTo({ top: 0, behavior: "instant" });
+      const row = target && homeList.querySelector(`[data-unit-index="${target.unitIndex}"][data-home-question="${target.key}"]`);
+      if (row) row.scrollIntoView({ block: "nearest", behavior: "instant" });
+      (row || homeList).querySelector("button:enabled, input")?.focus({ preventScroll: true });
+      persistBookingDraft();
+      return;
+    }
     wizardDialog?.scrollTo({ top: 0, behavior: "smooth" });
     window.setTimeout(() => {
       standardDetailOptions?.querySelector("button")?.focus();
@@ -3860,7 +4069,7 @@
     syncStageProgress();
   });
   const syncServiceUnits = () => {
-    if (!crmQuoteMode && !unitCountForm.hidden) serviceNext(validServiceUnits());
+    if (!crmQuoteMode && !unitCountForm.hidden) setListContinue(validServiceUnits());
   };
   unitCountForm.addEventListener("change", syncServiceUnits);
   unitCountForm.addEventListener("input", syncServiceUnits);
@@ -3887,6 +4096,11 @@
       return;
     }
     if (quoteDetailsMode) {
+      if (!homeList.hidden) {
+        setStatus(document.querySelector("[data-eligibility-status]"), "");
+        exitQuoteDetails();
+        return;
+      }
       const currentQuestions = pricingDetailQuestions(
         state.unitDetails[state.currentUnitIndex] || emptyUnitDetails(),
         value("requestedService")
@@ -3920,6 +4134,11 @@
         }
       }
       if (!inHomeDetails) {
+        if (!crmQuoteMode) {
+          setStatus(document.querySelector("[data-eligibility-status]"), "");
+          enterQuoteDetails();
+          return;
+        }
         state.currentUnitIndex = selectedUnitCount() - 1;
         const previousQuestions = pricingDetailQuestions(
           state.unitDetails[state.currentUnitIndex] || emptyUnitDetails(),
@@ -4230,6 +4449,16 @@
     }
     if (!quoteDetailsMode && !conditionMode) {
       submitEligibilityPage();
+      return;
+    }
+    if (!homeList.hidden) {
+      if (!homeDetailsPage().ready) {
+        syncHomeList();
+        return;
+      }
+      setStatus(status, "");
+      enterQuoteDetailsAtStage(false);
+      persistBookingDraft();
       return;
     }
     if (!conditionMode) {
@@ -4789,6 +5018,7 @@
         unitCountMode = false;
         quoteDetailsMode = true;
         state.currentUnitIndex = 0;
+        state.currentDetailQuestionIndex = 0;
         mobileQuestionIndex = 1;
         syncMobileQuestion();
       }

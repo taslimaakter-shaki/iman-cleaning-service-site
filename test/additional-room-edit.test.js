@@ -36,6 +36,7 @@ const wizard = vm.runInNewContext(`
   ({ syncUnitCount, loadCurrentUnitDetails, next, requireRoomConditions, pricingDetailQuestions })
 `, {
   state, status, value: name => fields[name], standardDetailNumberInput: input,
+  crmQuoteMode: true, homeList: { hidden: true },
   window: { ImanMovingKitchens: require("../booking-moving-kitchens"), setTimeout() {} },
   form: { elements: { unitCount: {}, houseFloorSelection: { value: '["Basement","Second floor"]' } } },
   document: { createElement, querySelector: () => status }, setStatus: (_, message) => { status.message = message; },
