@@ -550,7 +550,7 @@ function buildCustomerEmail({ record, booking = null, invoicePdf, confirmationPd
           <li>Make sure the areas being cleaned are accessible.</li>
           <li>Contact us before the appointment if your property condition or requested cleaning tasks have changed.</li>
         </ul>
-        ${inspectionNotice ? `<h2 style="color:#073f49;font-size:20px;margin:28px 0 8px;">Final inspection</h2><p>${escapeHtml(inspectionNotice)}</p>` : ""}
+        ${inspectionNotice ? `<h2 style="color:#073f49;font-size:20px;margin:28px 0 8px;">Final inspection</h2><p>${escapeHtml(inspectionNotice).replace(/\n\n/g, "</p><p>")}</p>` : ""}
         <p><strong>Important:</strong> Your booking covers only the services listed in your service details and attached booking record, for up to the maximum labor time shown. Any work outside that scope requires approval before it begins and may result in an additional charge.</p>
         ${externalPayment ? '<h2 style="color:#073f49;font-size:20px;margin:28px 0 8px;">Need to Make Changes?</h2><p>Reply to this email or call 929-232-1930 to arrange appointment changes or refunds through your original payment method.</p>' : ''}
         ${managementUrl && !awaitingSchedule ? `<h2 style="color:#073f49;font-size:20px;margin:28px 0 8px;">Need to Make Changes?</h2><p>You can reschedule or cancel your appointment using the secure link below.</p><p><a href="${escapeHtml(managementUrl)}" style="display:inline-block;padding:13px 20px;background:#0b6474;color:#fff;text-decoration:none;border-radius:999px;font-weight:bold;">Manage Your Appointment</a></p>` : ""}
@@ -868,8 +868,9 @@ async function sendPaymentRecordForSessionId({ sessionId, siteUrl, source = "suc
         && metadata.balance_collection === "automatic_48h_authorization";
       const estimate = {
         ...(bookingConfirmation.booking.estimate || {}),
-        ...(!inspection.agreementVersion(bookingConfirmation.booking.estimate) && metadata.agreement_version === inspection.AGREEMENT_VERSION
-          ? { agreementVersion: inspection.AGREEMENT_VERSION } : {}),
+        ...(!inspection.agreementVersion(bookingConfirmation.booking.estimate) &&
+          [inspection.AGREEMENT_VERSION, inspection.PREVIOUS_VERSION].includes(metadata.agreement_version)
+          ? { agreementVersion: metadata.agreement_version } : {}),
         payment: {
           ...priorPayment,
           paymentType: cleanText(metadata.payment_type || priorPayment.paymentType),

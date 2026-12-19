@@ -162,7 +162,7 @@ function buildReminderEmail(booking, stage) {
         <table style="width:100%;margin:20px 0;border-collapse:collapse;">${rows}</table>
         <p>Before we arrive, please make sure we can access the property.</p>
         <p>If access instructions have changed, please call <a href="tel:+19292321930" style="color:#0b6474;font-weight:bold;">929-232-1930</a>.</p>
-        ${inspection ? `<p>${escapeHtml(inspection)}</p>` : ""}
+        ${inspection ? `<p>${escapeHtml(inspection).replace(/\n\n/g, "</p><p>")}</p>` : ""}
         <p style="margin-bottom:0;">Thank you for choosing Iman Cleaning Service LLC.</p>
       </div>
     </div>

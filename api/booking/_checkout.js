@@ -58,7 +58,7 @@ function validReviewTime(value) {
   return Number.isFinite(date.getTime()) ? date : null;
 }
 
-function buildAgreementAcceptance({ review, request, secretKey, pkg, slot }) {
+function buildAgreementAcceptance({ review, request, secretKey, pkg, slot, inspectionAvailable }) {
   if (!review || review.accepted !== true || review.version !== AGREEMENT_VERSION) {
     throw agreementError("Please review and accept the current Service Agreement before payment.");
   }
@@ -101,6 +101,7 @@ function buildAgreementAcceptance({ review, request, secretKey, pkg, slot }) {
     acceptanceMethod: "scroll_to_end_typed_name_then_checkbox",
     signedName,
     acceptanceText: AGREEMENT_ACCEPTANCE_TEXT,
+    ...(inspectionAvailable ? { inspectionAcknowledgment: { answer: inspectionAvailable, version: AGREEMENT_VERSION } } : {}),
     keyTerms: pkg.serviceKey === "hourly"
       ? [...AGREEMENT_KEY_TERMS, "Hourly Organization Service is charged for every work-hour booked, with a four-work-hour minimum, even if the work is completed sooner."]
       : AGREEMENT_KEY_TERMS,
@@ -397,18 +398,22 @@ module.exports = async function handler(request, response) {
     if (!agreements.laborHours || !agreements.completion || !agreements.condition || !agreements.terms) {
       return json(response, 400, { error: "All required service acknowledgments must be accepted." });
     }
+    const inspectionAvailable = body.inspectionAvailable;
+    if (inspectionAvailable !== "yes" && inspectionAvailable !== "no") {
+      return json(response, 400, { error: "Please choose Yes or No for the final inspection on the scheduling step." });
+    }
+    if (body.inspectionAcknowledgment?.version !== AGREEMENT_VERSION || body.inspectionAcknowledgment.answer !== inspectionAvailable) {
+      return json(response, 400, { error: "Please check “I understand” for the final walkthrough and recleaning policy on the scheduling step." });
+    }
     const agreementAcceptance = buildAgreementAcceptance({
       review: body.agreementReview,
+      inspectionAvailable,
       request,
       secretKey,
       pkg,
       slot: secondStart ? { ...slot, secondStart } : slot
     });
 
-    const inspectionAvailable = body.inspectionAvailable;
-    if (inspectionAvailable !== "yes" && inspectionAvailable !== "no") {
-      return json(response, 400, { error: "Please choose Yes or No for the final inspection on the scheduling step." });
-    }
     bookingId = makeBookingId();
     const orderNumber = await makeUniqueOrderNumber();
     const priorities = Array.isArray(body.priorities)

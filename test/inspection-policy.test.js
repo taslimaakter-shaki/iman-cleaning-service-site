@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
-const { AGREEMENT_VERSION, QUESTION } = require("../api/booking/_inspection-policy");
+const { AGREEMENT_VERSION, PREVIOUS_VERSION, QUESTION, inspectionNotice } = require("../api/booking/_inspection-policy");
 const { buildSections } = require("../api/booking/_confirmation-pdf");
 const { buildCustomerEmail } = require("../api/quote/_payment-record");
 const { buildReminderEmail } = require("../api/booking/_notifications");
@@ -13,45 +13,70 @@ const previous = "2026-10-30-arrival-rescheduling-v2";
 assert.equal(require("../api/booking/_checkout")._test.AGREEMENT_VERSION, AGREEMENT_VERSION);
 assert(client.includes(`const AGREEMENT_VERSION = "${AGREEMENT_VERSION}"`));
 assert(agreement.includes(`data-agreement-version="${AGREEMENT_VERSION}"`));
-assert.match(agreement, /17\. Final Inspection and Re-clean Policy/);
-assert.match(agreement, /within 24 hours of service completion/);
-assert.match(agreement, /No refunds are issued for missed\s+spots unless required by law/);
+assert.match(agreement, /17\. Final Walkthrough and Recleaning Policy/);
 assert(html.includes(QUESTION));
 const question = html.slice(html.indexOf("data-inspection-question"), html.indexOf("What should we prioritize"));
 assert.equal(question.match(/type="radio" name="inspectionAvailable" value="(yes|no)" required/g)?.length, 2);
 assert(!question.includes("checked"));
 assert.match(question, /id="inspection-note" hidden/);
-assert.match(question, /within 24 hours of service completion/);
-assert.match(question, /No refunds are issued for missed spots unless required by law/);
+assert.match(question, /type="checkbox" data-inspection-acknowledge .*required disabled/);
+assert.match(question, /I understand/);
 assert.match(client, /inspectionAvailable: value\("inspectionAvailable"\)/);
+assert.match(client, /inspectionAcknowledgment: state.inspectionAcknowledgment/);
+for (const inspectionAvailable of ["yes", "no"]) {
+  const text = inspectionNotice({ agreementVersion: AGREEMENT_VERSION, inspectionAvailable });
+  const [instructions, resolution] = text.split("\n\n");
+  const branch = question.split('data-inspection-answer="' + inspectionAvailable + '" hidden>')[1].split('</p>')[0];
+  assert.equal(branch.replace(/<\/?strong>/g, ""), instructions);
+  assert.match(instructions, /within 24 hours of service completion/);
+  assert.match(instructions, /complimentary reclean of any missed or inadequately cleaned areas within the original service scope as soon as possible/);
+  assert.match(resolution, /No full or partial refunds will be issued for dissatisfaction with completed cleaning services unless required by applicable law/);
+  assert(question.includes(resolution) && agreement.includes(resolution) && agreement.includes(branch));
+}
 
-// Run the form handlers to verify changing the answer clears the note or error.
-let answer = "", change, focused = false;
+// The scheduling step must never carry consent over from a different answer.
+let answer = "", change, focused;
 const note = { hidden: true };
 const error = { hidden: true, dataset: {} };
+const radio = { focus() { focused = this; } };
+const checkbox = { checked: false, focus() { focused = this; } };
+const branches = ["yes", "no"].map(inspectionAnswer => ({ dataset: { inspectionAnswer }, hidden: true }));
 const fieldset = {
   querySelector: selector => ({ "#inspection-note": note, "[data-inspection-error]": error,
-    input: { focus() { focused = true; } } })[selector],
+    "[data-inspection-acknowledge]": checkbox, input: radio })[selector],
+  querySelectorAll: () => branches,
   addEventListener(type, fn) { assert.equal(type, "change"); change = fn; }
 };
 const state = { step: 3 };
 const validate = vm.runInNewContext(
   client.slice(client.indexOf("  const inspectionQuestion ="), client.indexOf("  const accountMode =")) +
     "\nrequireInspectionAnswer", {
-      form: { querySelector: () => fieldset }, value: () => answer, state, goToStep(step) { state.step = step; }
+      AGREEMENT_VERSION, form: { querySelector: () => fieldset }, value: () => answer, state,
+      goToStep(step) { state.step = step; }
     });
 assert.equal(validate(), false);
-assert(focused && !error.hidden);
-answer = "no";
-change();
-assert(validate() && error.hidden && !note.hidden);
-answer = "yes";
-change();
-assert(validate() && error.hidden && note.hidden);
+assert(focused === radio && !error.hidden);
+for (answer of ["no", "yes", "no"]) {
+  change({ target: radio });
+  assert(!note.hidden && !checkbox.checked && !checkbox.disabled);
+  assert.deepEqual(branches.filter(p => !p.hidden).map(p => p.dataset.inspectionAnswer), [answer]);
+  assert.equal(validate(), false);
+  assert.equal(focused, checkbox);
+  assert.match(error.textContent, /I understand/);
+  checkbox.checked = true;
+  change({ target: checkbox });
+  assert(validate() && error.hidden);
+  assert.equal(state.inspectionAcknowledgment.answer, answer);
+  assert.equal(state.inspectionAcknowledgment.version, AGREEMENT_VERSION);
+}
 state.step = 4;
-answer = "";
+state.inspectionAcknowledgment.version = PREVIOUS_VERSION;
 assert.equal(validate(), false);
 assert.equal(state.step, 3);
+checkbox.checked = false;
+change({ target: checkbox });
+assert.equal(state.inspectionAcknowledgment, null);
+assert.equal(validate(), false);
 
 function documents(estimate, version) {
   const booking = { id: "BK-TEST", client_name: "Test Customer", email: "test@example.test",
@@ -73,13 +98,21 @@ for (const inspectionAvailable of ["yes", "no"]) {
   assert.match(rescheduling, /included in the Service Agreement/);
   for (const message of [...copy, rows[1][1]]) {
     if (inspectionAvailable === "yes") {
-      assert.match(message, /inspect the work with our team/);
-      assert.doesNotMatch(message, /report any missed spots/);
+      assert.match(message, /Please ensure that you or your designated representative/);
+      assert.match(message, /Any additional concerns discovered afterward/);
+      assert.doesNotMatch(message, /will not be available/);
     } else {
-      assert.match(message, /within 24 hours of service completion/);
-      assert.match(message, /free re-clean.*as soon as possible/);
-      assert.match(message, /No refunds are issued for missed spots unless required by law/);
+      assert.match(message, /will not be available for a final walkthrough/);
+      assert.doesNotMatch(message, /Any additional concerns discovered afterward/);
     }
+    assert.match(message, /within 24 hours of service completion/);
+    assert.match(message, /No full or partial refunds will be issued/);
+  }
+  const original = documents({ agreementVersion: PREVIOUS_VERSION, inspectionAvailable });
+  assert.match(original.rescheduling, /included in the Service Agreement/);
+  for (const text of [...original.copy, original.rows[1][1]]) {
+    assert.match(text, inspectionAvailable === "yes" ? /inspect the work with our team/ : /No refunds are issued for missed spots/);
+    assert.doesNotMatch(text, /No full or partial refunds/);
   }
 }
 for (const legacy of [documents({}), documents({ agreementVersion: previous }, AGREEMENT_VERSION),
@@ -89,5 +122,6 @@ for (const legacy of [documents({}), documents({ agreementVersion: previous }, A
 }
 const custom = documents({}, AGREEMENT_VERSION);
 assert.equal(custom.rows.length, 1, "Custom agreements must not invent a Yes or No response");
-assert.match(custom.rows[0][1], /If no one is there/);
+assert.match(custom.rows[0][1], /will not be available for a final walkthrough/);
+assert.equal(custom.rows[0][1].split("Complimentary recleaning").length, 2);
 console.log("Final inspection question, reporting instructions, emails, PDF rows and earlier agreement versions passed.");

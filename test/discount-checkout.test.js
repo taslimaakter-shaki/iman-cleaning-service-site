@@ -79,9 +79,18 @@ function load(file, dependencies, extras = {}) {
     assert(!booking && !stripe);
   }
   body.inspectionAvailable = "no";
+  for (const invalid of [undefined, true, { answer: "yes", version: terms.AGREEMENT_VERSION }, { answer: "no", version: "old" }]) {
+    body.inspectionAcknowledgment = invalid;
+    await handler(request, {});
+    assert.equal(result.status, 400);
+    assert.match(result.error, /I understand/);
+    assert(!booking && !stripe);
+  }
+  body.inspectionAcknowledgment = { answer: "no", version: terms.AGREEMENT_VERSION };
   await handler(request, {});
   assert.equal(result.status, 201, result.error);
   assert.equal(booking.estimate.inspectionAvailable, "no");
+  assert.deepEqual(booking.estimate.agreementAcceptance.inspectionAcknowledgment, body.inspectionAcknowledgment);
   assert.match(booking.notes, /Final inspection: no one will be on site/);
   assert.equal(stripe.get('line_items[0][price_data][unit_amount]'), '6750');
   assert.equal(stripe.has('line_items[1][price_data][unit_amount]'), false, 'Do not charge tax twice');

@@ -125,7 +125,8 @@ const post = (handler, body) => handler({method:"POST",headers:{},body},{});
     const timestamp = new Date(now).toISOString();
     return {...request, schedule:slot.value, ...(pair ? {secondSchedule} : {}), arrivalPreference:key,
       customer:{firstName:"Case",lastName:"Example",email:"case@example.test",phone:"+12125550123",address:"1 Example Ave",city:"Brooklyn",state:"NY",zip:"11218"},
-      inspectionAvailable:"yes", agreements:{laborHours:true,completion:true,condition:true,terms:true},
+      inspectionAvailable:"yes", inspectionAcknowledgment:{answer:"yes",version:AGREEMENT_VERSION},
+      agreements:{laborHours:true,completion:true,condition:true,terms:true},
       agreementReview:{version:AGREEMENT_VERSION,acceptanceText:AGREEMENT_ACCEPTANCE_TEXT,signedName:"Case Example",accepted:true,
         openedAt:timestamp,scrolledToEndAt:timestamp,acceptedAt:timestamp,contextFingerprint:JSON.stringify(context)}};
   }

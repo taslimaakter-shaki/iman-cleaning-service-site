@@ -9,7 +9,7 @@
   const BOOKING_DRAFT_KEY = "imanBookingDraftV3";
   const BOOKING_DRAFT_VERSION = 3;
   const BOOKING_DRAFT_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
-  const AGREEMENT_VERSION = "2026-12-18-inspection-reclean-v1";
+  const AGREEMENT_VERSION = "2026-12-19-inspection-reclean-v2";
   const AGREEMENT_ACCEPTANCE_TEXT = "I have reviewed and agree to the Service Agreement and payment terms. I authorize the 25% deposit, the remaining-balance authorization described above, any customer-caused access charge, and disclosed booking fees to the same payment method used for my deposit, as described in the agreement.";
   let persistBookingDraft = () => {};
   let saveBookingDraft = () => {};
@@ -284,6 +284,7 @@
     currentDetailQuestionIndex: 0,
     conditionStep: 0,
     greaseConsent: null,
+    inspectionAcknowledgment: null,
     pricingMode: "",
     availableSlots: [],
     offeredVisitSlots: [],
@@ -741,6 +742,7 @@
           currentDetailQuestionIndex: state.currentDetailQuestionIndex,
           conditionStep: state.conditionStep,
           greaseConsent: state.greaseConsent,
+          inspectionAcknowledgment: state.inspectionAcknowledgment,
           pricingMode: state.pricingMode,
           savedQuoteUrl: state.savedQuoteUrl,
           quoteRevision: state.quoteRevision,
@@ -800,16 +802,32 @@
     (!question.hasAttribute("data-mold-cleaning-question") || value("hazards") === "mold")
   ));
   const inspectionQuestion = form.querySelector("[data-inspection-question]");
+  const inspectionCheckbox = inspectionQuestion.querySelector("[data-inspection-acknowledge]");
+  const inspectionConfirmed = () => state.inspectionAcknowledgment?.version === AGREEMENT_VERSION &&
+    state.inspectionAcknowledgment.answer === value("inspectionAvailable") && Boolean(value("inspectionAvailable"));
   const syncInspection = () => {
-    inspectionQuestion.querySelector("#inspection-note").hidden = value("inspectionAvailable") !== "no";
+    const answer = value("inspectionAvailable");
+    inspectionQuestion.querySelector("#inspection-note").hidden = !answer;
+    inspectionQuestion.querySelectorAll("[data-inspection-answer]").forEach(paragraph => {
+      paragraph.hidden = paragraph.dataset.inspectionAnswer !== answer;
+    });
+    inspectionCheckbox.disabled = !answer;
+    inspectionCheckbox.checked = inspectionConfirmed();
     setStatus(inspectionQuestion.querySelector("[data-inspection-error]"), "");
   };
-  inspectionQuestion.addEventListener("change", syncInspection);
+  inspectionQuestion.addEventListener("change", event => {
+    state.inspectionAcknowledgment = event.target === inspectionCheckbox && inspectionCheckbox.checked
+      ? { answer: value("inspectionAvailable"), version: AGREEMENT_VERSION } : null;
+    syncInspection();
+  });
   const requireInspectionAnswer = () => {
-    if (value("inspectionAvailable")) return true;
+    if (inspectionConfirmed()) return true;
     if (state.step !== 3) goToStep(3);
-    setStatus(inspectionQuestion.querySelector("[data-inspection-error]"), "Please choose Yes or No so our team knows whether someone will be there to inspect the work.");
-    inspectionQuestion.querySelector("input").focus();
+    const answered = value("inspectionAvailable");
+    setStatus(inspectionQuestion.querySelector("[data-inspection-error]"), answered
+      ? "Please check “I understand” to acknowledge the final walkthrough and recleaning policy."
+      : "Please choose Yes or No so our team knows whether someone will be there to inspect the work.");
+    (answered ? inspectionCheckbox : inspectionQuestion.querySelector("input")).focus();
     return false;
   };
   const setStatus = (element, message, type = "error") => {
@@ -4864,6 +4882,7 @@
       arrivalPreference: state.arrivalPreference || "exact",
       priorities,
       inspectionAvailable: value("inspectionAvailable"),
+      inspectionAcknowledgment: state.inspectionAcknowledgment,
       notes: value("notes"),
       promoCode: state.promo?.code || "",
       recurringOrderNumber: value("recurringOrderNumber"),
@@ -5155,6 +5174,7 @@
         "currentDetailQuestionIndex",
         "conditionStep",
         "greaseConsent",
+        "inspectionAcknowledgment",
         "pricingMode",
         "savedQuoteUrl",
         "quoteRevision",
@@ -5261,7 +5281,7 @@
 
       let restoredStep = state.package ? Math.min(4, Math.max(1, Number(state.step) || 1)) : 1;
       if (restoredStep >= 3 && !state.availableSlots.length) restoredStep = 2;
-      if (restoredStep === 4 && (!state.arrivalPreference || !value("schedule") || !value("inspectionAvailable"))) restoredStep = 3;
+      if (restoredStep === 4 && (!state.arrivalPreference || !value("schedule") || !inspectionConfirmed())) restoredStep = 3;
       if (state.package && restoredStep < Number(savedState.step)) state.highestStageReached = restoredStep === 2 ? 5 : 6;
       if (restoredStep === 4) syncCheckoutReview();
       goToStep(restoredStep);

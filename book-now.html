@@ -25,7 +25,7 @@
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-6MEJH73E0H');</script>
   <link rel="stylesheet" href="./design-system.css">
   <link rel="stylesheet" href="./site.css?v=20260929-restored-menu-size">
-  <link rel="stylesheet" href="./booking.css?v=20261218-inspection">
+  <link rel="stylesheet" href="./booking.css?v=20261219-walkthrough">
   <link rel="stylesheet" href="./booking-holiday-offer.css?v=20261204-snow">
   <script type="application/ld+json">
   {
@@ -516,13 +516,21 @@
             <fieldset class="booking-field-wide" data-inspection-question>
               <legend>Will someone be at the property to inspect the work before our team leaves?</legend>
               <div class="booking-priorities booking-inspection-options">
-                <label><input type="radio" name="inspectionAvailable" value="yes" required> Yes</label>
-                <label><input type="radio" name="inspectionAvailable" value="no" required aria-describedby="inspection-note"> No</label>
+                <label><input type="radio" name="inspectionAvailable" value="yes" required aria-controls="inspection-note"> Yes</label>
+                <label><input type="radio" name="inspectionAvailable" value="no" required aria-controls="inspection-note"> No</label>
               </div>
-              <div aria-live="polite">
-                <p class="booking-inspection-note" id="inspection-note" hidden>Please inspect the work and report any missed spots <strong>within 24 hours of service completion</strong>. We’ll arrange a free re-clean of missed areas covered by your booking as soon as possible. <strong>No refunds are issued for missed spots unless required by law.</strong></p>
-                <p class="booking-status" data-inspection-error hidden></p>
+              <div class="booking-inspection-note" id="inspection-note" hidden>
+                <div id="inspection-terms" aria-live="polite" aria-atomic="true">
+                  <p data-inspection-answer="yes" hidden>Please ensure that you or your designated representative is available for a final walkthrough before our team leaves. We encourage you to raise any cleaning concerns during the walkthrough so our team can address them immediately. Any additional concerns discovered afterward should be reported <strong>within 24 hours of service completion</strong> so we can arrange a complimentary reclean of any missed or inadequately cleaned areas within the original service scope as soon as possible.</p>
+                  <p data-inspection-answer="no" hidden>If you or your designated representative will not be available for a final walkthrough, please inspect the property and report any cleaning concerns <strong>within 24 hours of service completion</strong> so we can arrange a complimentary reclean of any missed or inadequately cleaned areas within the original service scope as soon as possible.</p>
+                  <p>Complimentary recleaning is our primary resolution for service quality concerns. No full or partial refunds will be issued for dissatisfaction with completed cleaning services unless required by applicable law.</p>
+                </div>
+                <label class="booking-inspection-ack">
+                  <input type="checkbox" data-inspection-acknowledge aria-describedby="inspection-terms" required disabled>
+                  I understand
+                </label>
               </div>
+              <p class="booking-status" data-inspection-error role="alert" hidden></p>
             </fieldset>
             <fieldset class="booking-field-wide" data-cleaning-schedule-details>
               <legend>What should we prioritize if time is limited?</legend>
@@ -983,7 +991,7 @@
   <script src="./booking-condition-picker.js?v=20261218-recaulking"></script>
   <script src="./booking-moving-kitchens.js?v=20261218-appliances"></script>
   <script src="./booking-holiday-offer.js?v=20261218-before-quote"></script>
-  <script src="./book-now.js?v=20261218-inspection"></script>
+  <script src="./book-now.js?v=20261219-walkthrough"></script>
 <script defer src="./site-reviews.js?v=20260911-trusted-title"></script>
 </body>
 </html>
