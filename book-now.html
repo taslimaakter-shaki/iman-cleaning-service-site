@@ -954,12 +954,27 @@
   <script src="./booking-service-area.js?v=20261006-pause-bronx-staten-island"></script>
   <script src="./booking-discount-names.js?v=20261204-holiday"></script>
   <script src="./booking-day.js?v=20261105"></script>
+  <dialog class="booking-room-picker" data-grease-notice aria-labelledby="grease-title" aria-describedby="grease-risk grease-methods">
+    <form method="dialog">
+      <div class="booking-room-picker-header">
+        <h2 id="grease-title">Important Notice: Grease Removal</h2>
+        <button type="submit" class="booking-secondary" value="back" formnovalidate>Back</button>
+      </div>
+      <p id="grease-risk">Removing accumulated grease from kitchen cabinets, walls, appliances, and other surfaces may reveal existing discoloration or cause changes in color, sheen, or finish, particularly on aged, painted, or delicate surfaces.</p>
+      <p id="grease-methods">Our team uses appropriate cleaning methods and products to minimize these risks. However, we cannot guarantee complete grease removal without affecting sensitive or deteriorated finishes.</p>
+      <label class="booking-room-picker-row">
+        <input type="checkbox" required autofocus>
+        <span>I understand and acknowledge the potential risks associated with grease removal.</span>
+      </label>
+      <button type="submit" class="booking-primary booking-room-picker-done" value="accept" disabled>Continue</button>
+    </form>
+  </dialog>
   <dialog class="booking-room-picker" data-condition-room-picker aria-labelledby="condition-room-picker-title"></dialog>
   <script src="./booking-conditions.js?v=20261218-all-rooms"></script>
   <script src="./booking-condition-picker.js?v=20261218-recaulking"></script>
   <script src="./booking-moving-kitchens.js?v=20261115-moving-kitchen-copy"></script>
   <script src="./booking-holiday-offer.js?v=20261204-snow"></script>
-  <script src="./book-now.js?v=20261218-pet-safety"></script>
+  <script src="./book-now.js?v=20261218-grease-notice"></script>
 <script defer src="./site-reviews.js?v=20260911-trusted-title"></script>
 </body>
 </html>

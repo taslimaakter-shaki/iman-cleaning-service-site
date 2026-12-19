@@ -235,7 +235,7 @@
   });
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || bookingWizard.hidden || !zipGate.hidden) return;
-    if (document.querySelector("[data-condition-room-picker][open]")) return;
+    if (document.querySelector("[data-condition-room-picker][open], [data-grease-notice][open]")) return;
     if (servicePreviewOverlay && !servicePreviewOverlay.hidden) {
       closeServicePreview();
       return;
@@ -283,6 +283,7 @@
     currentUnitIndex: 0,
     currentDetailQuestionIndex: 0,
     conditionStep: 0,
+    greaseConsent: null,
     pricingMode: "",
     availableSlots: [],
     offeredVisitSlots: [],
@@ -739,6 +740,7 @@
           currentUnitIndex: state.currentUnitIndex,
           currentDetailQuestionIndex: state.currentDetailQuestionIndex,
           conditionStep: state.conditionStep,
+          greaseConsent: state.greaseConsent,
           pricingMode: state.pricingMode,
           savedQuoteUrl: state.savedQuoteUrl,
           quoteRevision: state.quoteRevision,
@@ -975,6 +977,33 @@
     row.append(button, preview);
     return row;
   };
+  const greaseNotice = document.querySelector("[data-grease-notice]");
+  const greaseCheckbox = greaseNotice.querySelector("input");
+  const greaseAccept = greaseNotice.querySelector('[value="accept"]');
+  const roomPicker = document.querySelector("[data-condition-room-picker]");
+  const greaseSelection = () => {
+    const kitchens = conditionPicker.inventory("grease");
+    const answers = kitchens.map(room => state.unitDetails[room.unitIndex].roomConditions?.[room.id]?.grease);
+    if (answers.some(answer => !answer) || !answers.some(answer => ["some", "heavy"].includes(answer))) return "";
+    return JSON.stringify(kitchens.map((room, i) => [room.unitIndex, room.id, answers[i]]));
+  };
+  const requestGreaseConsent = () => {
+    if (crmQuoteMode || !conditionMode || conditionForm.dataset.conditionKind !== "grease" || roomPicker.open) return;
+    const selection = greaseSelection();
+    if (!selection || state.greaseConsent?.selection === selection || greaseNotice.open) return;
+    greaseNotice.returnValue = "";
+    greaseCheckbox.checked = false;
+    greaseAccept.disabled = true;
+    greaseNotice.showModal();
+  };
+  roomPicker.addEventListener("close", requestGreaseConsent);
+  greaseCheckbox.addEventListener("change", () => { greaseAccept.disabled = !greaseCheckbox.checked; });
+  greaseNotice.addEventListener("close", () => {
+    if (greaseNotice.returnValue !== "accept" || !greaseCheckbox.checked) return;
+    state.greaseConsent = { selection: greaseSelection(), acknowledgedAt: new Date().toISOString() };
+    persistBookingDraft();
+    eligibilityContinue.click();
+  });
   const conditionPicker = window.ImanConditionPicker.create({
     container: conditionForm,
     getUnits: () => state.unitDetails.slice(0, selectedUnitCount()),
@@ -982,6 +1011,11 @@
     unitLabel: index => quoteUnitLabel(index),
     photoChoice: createConditionPhotoChoice,
     onChange: () => {
+      if (conditionForm.dataset.conditionKind === "grease") {
+        state.greaseConsent = null;
+        // Wait for the selected option to re-render before opening the dialog.
+        queueMicrotask(requestGreaseConsent);
+      }
       invalidateDownstreamAfterEdit();
       persistBookingDraft();
       setStatus(document.querySelector("[data-eligibility-status]"), "");
@@ -1024,7 +1058,21 @@
       return false;
     }
     const missingKind = kinds.find(kind => conditionPicker.missing(kind).length);
-    if (!missingKind) return true;
+    if (!missingKind) {
+      if (kinds.includes("grease") && !crmQuoteMode) {
+        const selection = greaseSelection();
+        if (selection && state.greaseConsent?.selection !== selection) {
+          if (!conditionMode || conditionForm.dataset.conditionKind !== "grease") {
+            closeQuoteContact();
+            goToStep(1);
+            enterRoomConditions(conditionPicker.kinds().indexOf("grease"));
+          }
+          requestGreaseConsent();
+          return false;
+        }
+      }
+      return true;
+    }
     const room = conditionPicker.missing(missingKind)[0];
     closeQuoteContact();
     goToStep(1);
@@ -4276,6 +4324,8 @@
     state.eligibility = {
       ...eligibilityFromForm(),
       roomConditionVersion: window.ImanBookingConditions.VERSION,
+      ...(state.greaseConsent && state.greaseConsent.selection === greaseSelection()
+        ? { greaseRemovalAcknowledgedAt: state.greaseConsent.acknowledgedAt } : {}),
       ...(value("requestedService") === "move" ? { movingKitchenPricingVersion: window.ImanMovingKitchens.VERSION } : {}),
       propertyHasPets: wholePropertyDetails.propertyHasPets || "no",
       propertyPetCount: wholePropertyDetails.propertyPetCount || "",
@@ -5074,6 +5124,7 @@
         "currentUnitIndex",
         "currentDetailQuestionIndex",
         "conditionStep",
+        "greaseConsent",
         "pricingMode",
         "savedQuoteUrl",
         "quoteRevision",
