@@ -82,6 +82,72 @@
       }
       .standard-service-columns details summary:hover { background: #e1f1db; }
       .standard-service-columns details .standard-check-list { margin-top: 12px; }
+      .deep-intro {
+        margin-top: 72px;
+        position: relative;
+        isolation: isolate;
+        background: #f4faf9;
+        color: #304f53;
+      }
+      .deep-intro img {
+        position: absolute;
+        inset: 0 0 0 auto;
+        z-index: -1;
+        width: 72%;
+        height: 100%;
+        object-fit: cover;
+        object-position: 62% center;
+        mask-image: linear-gradient(to right, transparent 0%, transparent 23%, black 48%);
+      }
+      .deep-copy {
+        width: 48%;
+        padding-block: clamp(42px, 5vw, 78px);
+        font-size: 1.04rem;
+        line-height: 1.55;
+        text-wrap: pretty;
+      }
+      .deep-intro h1 {
+        max-width: none;
+        width: 100%;
+        margin: 0;
+        color: #073d45;
+        font-size: clamp(2.5rem, 3.65vw, 3.65rem);
+        line-height: 1.06;
+        letter-spacing: -.035em;
+        text-wrap: balance;
+      }
+      .deep-copy p { margin: 12px 0 0; }
+      .deep-copy .deep-tagline {
+        margin-top: 20px;
+        color: var(--forest);
+        font-weight: 700;
+        font-size: clamp(1.15rem, 1.6vw, 1.45rem);
+        line-height: 1.3;
+      }
+      .deep-intro .deep-quote {
+        display: inline-flex;
+        align-items: center;
+        gap: 18px;
+        margin-top: 24px;
+        padding: 14px 24px;
+        border-radius: 10px;
+        background: #056674;
+        color: white;
+        text-decoration: none;
+        font-weight: 700;
+      }
+      .deep-intro .deep-quote:hover { background: #034952; }
+      .deep-quote span { font-size: 1.35em; line-height: 1; }
+      .deep-copy .deep-trust { font-size: .88rem; font-weight: 600; color: #17565b; }
+      .deep-copy .deep-fit { border-top: 1px solid #c4deda; padding-top: 16px; margin-top: 22px; font-size: .95rem; }
+      @media (min-width: 801px) and (max-width: 1140px) {
+        .deep-intro img { object-position: 43% center; }
+      }
+      @media (max-width: 800px) {
+        .deep-copy { width: 100%; max-width: 580px; margin: auto; text-align: center; padding: 36px 0 10px; font-size: 1rem; }
+        .deep-intro h1 { font-size: clamp(2rem, 8vw, 2.7rem); }
+        .deep-intro img { position: relative; display: block; width: 100%; height: auto; mask-image: linear-gradient(transparent, black 15%); }
+      }
     </style>
   </head>
   <body class="homepage services-page standard-cleaning-page deep-cleaning-page">
@@ -111,24 +177,22 @@
   </div>
 </header>
     <main class="standard-cleaning-main" id="main-content">
-      <section class="standard-cleaning-hero">
-        <div class="home-shell standard-cleaning-hero-grid">
-          <div class="standard-cleaning-hero-copy">
-            <h1>Deep Cleaning in Brooklyn, Queens &amp; Manhattan</h1>
-            <p class="standard-cleaning-subhead">Remove built-up dirt, grease, dust, and hidden grime with thorough deep cleaning for homes and apartments across Brooklyn, Queens, and Manhattan. From kitchens and bathrooms to baseboards and high-touch surfaces, we leave your home noticeably cleaner and healthier.</p>
-            <div class="standard-cleaning-actions">
-              <a class="home-btn home-btn-primary" href="./book-now.html?service=deep">Get an Instant Quote</a>
-            </div>
-            <div class="standard-hero-savings" aria-label="When to choose deep cleaning">
-              <span>Best for</span>
-              <ul>
-                <li><strong>Built-up</strong> dust and grime</li>
-                <li><strong>First-time</strong> professional cleaning</li>
-                <li><strong>Seasonal</strong> home resets</li>
-              </ul>
-            </div>
+      <section class="deep-intro" aria-labelledby="deep-title">
+        <div class="home-shell">
+          <div class="deep-copy">
+            <h1 id="deep-title">Professional Deep Cleaning Services in NYC</h1>
+            <p class="deep-tagline">A deeper clean for a fresher home.</p>
+            <p>From stubborn grease and soap scum to accumulated dust and hidden dirt, our detailed deep cleaning service tackles the areas routine cleaning misses.</p>
+            <p>Serving homes and apartments in Brooklyn, Queens &amp; Manhattan.</p>
+            <a class="deep-quote" href="./book-now.html?service=deep">Get an Instant Quote <span aria-hidden="true">→</span></a>
+            <p class="deep-trust">Fully Insured · Transparent Pricing · Easy Online Booking</p>
+            <p class="deep-fit"><strong>Perfect for:</strong> First-time cleanings · Heavy buildup · Seasonal cleaning · A fresh start</p>
           </div>
         </div>
+        <img src="./assets/deep-cleaning-supplies.jpg"
+             srcset="./assets/deep-cleaning-supplies-840.jpg 840w, ./assets/deep-cleaning-supplies.jpg 1672w"
+             sizes="(max-width: 800px) 100vw, 72vw" width="1672" height="941" fetchpriority="high"
+             alt="Spray bottle, folded microfiber cloths and yellow cleaning gloves on a marble countertop">
       </section>
 
       <section class="standard-cleaning-section">
