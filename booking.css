@@ -6546,6 +6546,108 @@ body.booking-agreement-open {
   .booking-zip-control button { font-size: .9375rem; min-height: 46px; padding: 12px 18px; }
 }
 
+/* Residential eligibility reads as one list within the existing quote dialog. */
+.booking-eligibility-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: eligibility;
+}
+
+.booking-wizard-dialog[data-current-step="1"] .booking-eligibility-list > .is-mobile-current {
+  animation: none;
+  gap: 12px;
+  text-align: left;
+  counter-increment: eligibility;
+}
+
+.booking-eligibility-list > li,
+.booking-eligibility-error,
+.booking-question-actions > [data-check-eligibility] {
+  scroll-margin-block: 70px 20px;
+}
+
+.booking-eligibility-list > .is-mobile-current ~ .is-mobile-current {
+  margin-top: 22px;
+  padding-top: 22px;
+  border-top: 1px solid var(--teal-100);
+}
+
+.booking-wizard-dialog[data-current-step="1"] .booking-eligibility-list [data-mobile-question] h2 {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  gap: 10px;
+  max-width: none;
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  letter-spacing: -.01em;
+  text-align: left;
+  text-wrap: pretty;
+}
+
+.booking-eligibility-list h2::before {
+  content: counter(eligibility);
+  display: grid;
+  place-items: center;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--teal-50);
+  color: var(--teal-800);
+  font-size: .85rem;
+  font-weight: 700;
+}
+
+.booking-wizard-dialog[data-current-step="1"] .booking-eligibility-list .booking-service-guide {
+  margin: -5px 0 0 36px;
+  font-size: .875rem;
+  text-align: left;
+}
+
+.booking-eligibility-list .booking-answer-options {
+  gap: 8px;
+  margin-top: 0;
+}
+
+.booking-eligibility-list .booking-answer-options:not([data-answer-options-for="hazards"]) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.booking-eligibility-list .booking-answer-choice {
+  min-height: 46px;
+  padding: 10px 12px;
+  gap: 8px;
+  grid-template-columns: 1fr 22px;
+  border-radius: 12px;
+  font-size: .9375rem;
+  line-height: 1.4;
+  box-shadow: none;
+}
+
+.booking-eligibility-list .booking-answer-choice i {
+  width: 22px;
+  height: 22px;
+}
+
+.booking-eligibility-error {
+  margin: 0;
+  color: #932e20;
+  font-size: .9rem;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.booking-eligibility-error:empty { display: none; }
+
+@media (max-width: 520px) {
+  .booking-eligibility-list .booking-answer-options[data-answer-options-for="utilitiesAvailable"] {
+    grid-template-columns: 1fr;
+  }
+  .booking-wizard-dialog[data-current-step="1"] .booking-eligibility-list [data-mobile-question] h2 {
+    font-size: 1rem;
+  }
+}
+
 .booking-zip-control button {
   width: auto;
   min-height: 42px;

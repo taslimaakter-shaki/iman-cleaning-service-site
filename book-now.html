@@ -25,7 +25,7 @@
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-6MEJH73E0H');</script>
   <link rel="stylesheet" href="./design-system.css">
   <link rel="stylesheet" href="./site.css?v=20260929-restored-menu-size">
-  <link rel="stylesheet" href="./booking.css?v=20261219-guarantee">
+  <link rel="stylesheet" href="./booking.css?v=20261219-eligibility-list">
   <link rel="stylesheet" href="/service-agreement.css?v=20261219-v3">
   <link rel="stylesheet" href="./booking-holiday-offer.css?v=20261204-snow">
   <script type="application/ld+json">
@@ -164,54 +164,54 @@
                   <option value="commercial">Commercial cleaning</option>
                 </select>
               </div>
-              <div data-mobile-question>
-                <h2>Are you looking for cleaning related to flooding, sewage backup, or significant water damage?</h2>
-                <select name="waterDamage" required>
-                  <option value="">Select option</option>
-                  <option value="yes">Yes</option>
-                  <option value="no">No</option>
-                </select>
-              </div>
               <input type="hidden" name="excessiveBelongings" value="no">
-              <div data-mobile-question>
-                <h2>Will electricity and running water be available?</h2>
-                <select name="utilitiesAvailable" required>
-                  <option value="">Select option</option>
-                  <option value="yes">Yes, both electricity and water will be available</option>
-                  <option value="no">No, one or both utilities will not be available</option>
-                </select>
-              </div>
-              <div data-mobile-question>
-                <h2>Does the property have any unsafe or hazardous conditions that could put our cleaning team at risk?</h2>
-                <small class="booking-service-guide">This includes exposed needles or sharp objects, hazardous chemicals, aggressive animals, unsafe flooring or structures, blocked or dangerous access, or other conditions that may make the property unsafe to clean.</small>
-                <select name="unsafeConditions" required>
-                  <option value="">Select option</option>
-                  <option value="yes">Yes</option>
-                  <option value="no">No</option>
-                </select>
-              </div>
               <input type="hidden" name="clutter" value="low">
               <input type="hidden" name="buildup" value="none">
-              <div data-mobile-question data-safety-question>
-                <h2>Are there any safety concerns?</h2>
-                <div class="booking-condition-question">
+              <ol class="booking-eligibility-list" aria-label="Residential cleaning eligibility" role="list" hidden>
+                <li data-mobile-question>
+                  <h2>Are you looking for cleaning related to flooding, sewage backup, or significant water damage?</h2>
+                  <select name="waterDamage" required>
+                    <option value="">Select option</option>
+                    <option value="yes">Yes</option>
+                    <option value="no">No</option>
+                  </select>
+                </li>
+                <li data-mobile-question>
+                  <h2>Will electricity and running water be available?</h2>
+                  <select name="utilitiesAvailable" required>
+                    <option value="">Select option</option>
+                    <option value="yes">Yes, both electricity and water will be available</option>
+                    <option value="no">No, one or both utilities will not be available</option>
+                  </select>
+                </li>
+                <li data-mobile-question>
+                  <h2>Does the property have any unsafe or hazardous conditions that could put our cleaning team at risk?</h2>
+                  <small class="booking-service-guide">This includes exposed needles or sharp objects, hazardous chemicals, aggressive animals, unsafe flooring or structures, blocked or dangerous access, or other conditions that may make the property unsafe to clean.</small>
+                  <select name="unsafeConditions" required>
+                    <option value="">Select option</option>
+                    <option value="yes">Yes</option>
+                    <option value="no">No</option>
+                  </select>
+                </li>
+                <li data-mobile-question data-safety-question>
+                  <h2>Are there any safety concerns?</h2>
                   <select name="hazards" required>
                     <option value="">Select option</option>
                     <option value="none">No pests or human/animal waste</option>
                     <option value="pests">Active pest infestation</option>
                     <option value="waste">Human or significant animal waste</option>
                   </select>
-                </div>
-              </div>
-              <div data-mobile-question data-mold-cleaning-question>
-                <h2>Would you like us to clean the accessible surface-level mold or mildew?</h2>
-                <small class="booking-service-guide">This does not include mold testing, remediation, concealed mold, contaminated materials, or hazardous removal.</small>
-                <select name="moldCleaningRequested" required>
-                  <option value="">Select option</option>
-                  <option value="yes">Yes</option>
-                  <option value="no">No</option>
-                </select>
-              </div>
+                </li>
+                <li data-mobile-question data-mold-cleaning-question>
+                  <h2>Would you like us to clean the accessible surface-level mold or mildew?</h2>
+                  <small class="booking-service-guide">This does not include mold testing, remediation, concealed mold, contaminated materials, or hazardous removal.</small>
+                  <select name="moldCleaningRequested" required>
+                    <option value="">Select option</option>
+                    <option value="yes">Yes</option>
+                    <option value="no">No</option>
+                  </select>
+                </li>
+              </ol>
               </div>
               <div class="booking-organization-form" data-organization-form hidden>
                 <div class="booking-fields booking-organization-safety-grid">
@@ -775,14 +775,6 @@
               </div>
             </section>
           </div>
-          <div class="booking-redirect-overlay" data-qualification-complete hidden>
-            <div class="booking-redirect-backdrop" aria-hidden="true"></div>
-            <section class="booking-redirect-dialog booking-complete-dialog" role="dialog" aria-modal="true" aria-labelledby="booking-complete-title" tabindex="-1">
-              <span class="booking-redirect-kicker">✓ STEP 1 COMPLETE</span>
-              <div class="booking-complete-icon" aria-hidden="true">✓</div>
-              <h2 id="booking-complete-title">Great!! Your home qualifies for instant pricing!</h2>
-            </section>
-          </div>
           <div class="booking-redirect-overlay" data-recurring-welcome hidden>
             <div class="booking-redirect-backdrop" aria-hidden="true"></div>
             <section class="booking-redirect-dialog booking-complete-dialog" role="status" aria-live="polite" aria-labelledby="recurring-welcome-title" tabindex="-1">
@@ -1004,7 +996,7 @@
   <script src="./booking-condition-picker.js?v=20261218-recaulking"></script>
   <script src="./booking-moving-kitchens.js?v=20261218-appliances"></script>
   <script src="./booking-holiday-offer.js?v=20261218-before-quote"></script>
-  <script src="./book-now.js?v=20261219-guarantee"></script>
+  <script src="./book-now.js?v=20261219-eligibility-list"></script>
 <script defer src="./site-reviews.js?v=20260911-trusted-title"></script>
 </body>
 </html>

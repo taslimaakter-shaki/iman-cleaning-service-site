@@ -56,7 +56,6 @@
   let afterZipConfirmation = null;
 
   let closeQualificationRedirect = () => {};
-  let closeQualificationComplete = () => {};
   let closeAdditionalCleaningNotice = () => {};
   let closeQuoteContact = () => {};
   let closeAccountDialog = () => {};
@@ -88,7 +87,6 @@
       clearBookingDraft();
     }
     closeQualificationRedirect();
-    closeQualificationComplete();
     closeAdditionalCleaningNotice();
     closeQuoteContact();
     closeAccountDialog();
@@ -312,6 +310,7 @@
   };
   const stageMenuButtons = Array.from(document.querySelectorAll("[data-stage-target]"));
   const allMobileQuestions = Array.from(form.querySelectorAll("[data-mobile-question]"));
+  const eligibilityList = form.querySelector(".booking-eligibility-list");
   const mobileQuestionNav = form.querySelector(".booking-mobile-question-nav");
   const mobileQuestionCount = form.querySelector("[data-question-count]");
   const mobileQuestionTime = form.querySelector("[data-question-time]");
@@ -331,7 +330,6 @@
   const servicePreviewOverlay = document.querySelector("[data-service-preview-overlay]");
   const servicePreviewFrame = document.querySelector("[data-service-preview-frame]");
   const servicePreviewTitle = document.querySelector("[data-service-preview-title]");
-  const qualificationCompleteOverlay = document.querySelector("[data-qualification-complete]");
   const recurringWelcomeOverlay = document.querySelector("[data-recurring-welcome]");
   const recurringWelcomeName = document.querySelector("[data-recurring-welcome-name]");
   const additionalCleaningNotice = document.querySelector("[data-additional-cleaning-notice]");
@@ -477,8 +475,8 @@
   const sameDaySubmit = document.querySelector("[data-submit-same-day]");
   const commercialCallLink = document.querySelector("[data-commercial-call]");
   let pendingQualificationUrl = "";
-  let qualificationCompleteTimer = 0;
   let recurringWelcomeTimer = 0;
+  // Keep the draft key. Page 0 is the category and page 1 is the entire residential list.
   let mobileQuestionIndex = 0;
   let organizationMode = false;
   let serviceChoiceMode = false;
@@ -1009,9 +1007,6 @@
     question?.querySelectorAll("select, input:not([type='hidden'])") || []
   );
   const questionControl = (question) => questionControls(question)[0];
-  const questionControlFocusTarget = (question, control) => (
-    question?.querySelector(`[data-answer-for="${control?.name}"]`) || control
-  );
   const questionFocusTarget = (question) => (
     question?.querySelector("[data-answer-choice].is-selected") ||
     question?.querySelector("[data-answer-choice]") ||
@@ -1207,6 +1202,11 @@
         const container = select.closest(".booking-condition-question") || question;
         const photoNote = container.querySelector(".booking-clutter-note");
         container.insertBefore(options, photoNote || null);
+        const error = document.createElement("p");
+        error.id = "eligibility-error-" + select.name;
+        error.className = "booking-eligibility-error";
+        error.setAttribute("aria-live", "polite");
+        container.append(error);
         syncAnswerChoices(question);
       });
     });
@@ -1940,14 +1940,32 @@
     if (mobileQuestionCount) mobileQuestionCount.textContent = text;
     if (mobileQuestionTime) mobileQuestionTime.textContent = time;
   };
+  // Derive the visible list from the answers, including when a draft is reopened.
+  const eligibilityPageState = (questions) => {
+    const page = mobileQuestionIndex === 0 ? questions.slice(0, 1) : questions.slice(1);
+    const visibleQuestions = [];
+    for (const question of page) {
+      visibleQuestions.push(question);
+      const control = questionControl(question);
+      if (!control.value || eligibilityRestriction(control)) {
+        return { visibleQuestions, blockedAt: question };
+      }
+    }
+    return { visibleQuestions, blockedAt: null };
+  };
   const syncMobileQuestion = () => {
     if (crmQuoteMode) crmReply({type:'crm-quote-step'});
     const activeQuestions = mobileQuestions();
-    mobileQuestionIndex = Math.min(mobileQuestionIndex, Math.max(0, activeQuestions.length - 1));
+    const onEligibility = !(conditionMode || organizationMode || recurringDetailsMode ||
+      quoteDetailsMode || unitCountMode || propertyTypeMode || serviceChoiceMode);
+    const { visibleQuestions, blockedAt } = onEligibility
+      ? eligibilityPageState(activeQuestions) : { visibleQuestions: [] };
+    eligibilityList.hidden = !onEligibility || mobileQuestionIndex === 0;
     syncStageProgress();
     if (eligibilityContinue) {
-      eligibilityContinue.hidden = false;
-      eligibilityContinue.style.display = "";
+      if (eligibilityList.hidden) eligibilityContinue.hidden = false;
+      else eligibilityContinue.hidden = Boolean(blockedAt);
+      eligibilityContinue.style.display = eligibilityContinue.hidden ? "none" : "";
     }
     if (questionBack) {
       questionBack.className = "booking-primary booking-next";
@@ -1963,11 +1981,16 @@
       });
     }
     allMobileQuestions.forEach((question) => {
-      questionControls(question).forEach((control) => { control.disabled = false; });
+      const visible = visibleQuestions.includes(question);
+      question.classList.toggle("is-mobile-current", visible);
+      questionControls(question).forEach((control) => { control.disabled = !activeQuestions.includes(question); });
+      if (visible) {
+        syncAnswerChoices(question);
+        syncEligibilityFeedback(question);
+      }
     });
     if (conditionForm) conditionForm.hidden = !conditionMode;
     if (conditionMode) {
-      allMobileQuestions.forEach(question => question.classList.remove("is-mobile-current"));
       [organizationForm, recurringDetailsForm, serviceChoiceForm, propertyTypeForm, unitCountForm, quoteDetailsForm].forEach(element => { if (element) element.hidden = true; });
       const kinds = conditionPicker.kinds();
       state.conditionStep = Math.max(0, Math.min(state.conditionStep, kinds.length));
@@ -1978,7 +2001,6 @@
       return;
     }
     if (organizationMode) {
-      allMobileQuestions.forEach((question) => question.classList.remove("is-mobile-current"));
       if (serviceChoiceForm) serviceChoiceForm.hidden = true;
       if (recurringDetailsForm) recurringDetailsForm.hidden = true;
       if (propertyTypeForm) propertyTypeForm.hidden = true;
@@ -1992,7 +2014,6 @@
     }
     if (recurringDetailsMode) {
       syncRecurringDetails();
-      allMobileQuestions.forEach((question) => question.classList.remove("is-mobile-current"));
       if (organizationForm) organizationForm.hidden = true;
       if (serviceChoiceForm) serviceChoiceForm.hidden = true;
       if (propertyTypeForm) propertyTypeForm.hidden = true;
@@ -2005,7 +2026,6 @@
       return;
     }
     if (quoteDetailsMode) {
-      allMobileQuestions.forEach((question) => question.classList.remove("is-mobile-current"));
       if (organizationForm) organizationForm.hidden = true;
       if (recurringDetailsForm) recurringDetailsForm.hidden = true;
       if (serviceChoiceForm) serviceChoiceForm.hidden = true;
@@ -2042,7 +2062,6 @@
       return;
     }
     if (unitCountMode) {
-      allMobileQuestions.forEach((question) => question.classList.remove("is-mobile-current"));
       if (organizationForm) organizationForm.hidden = true;
       if (recurringDetailsForm) recurringDetailsForm.hidden = true;
       if (serviceChoiceForm) serviceChoiceForm.hidden = true;
@@ -2056,7 +2075,6 @@
       return;
     }
     if (propertyTypeMode) {
-      allMobileQuestions.forEach((question) => question.classList.remove("is-mobile-current"));
       if (organizationForm) organizationForm.hidden = true;
       if (recurringDetailsForm) recurringDetailsForm.hidden = true;
       if (serviceChoiceForm) serviceChoiceForm.hidden = true;
@@ -2070,7 +2088,6 @@
       return;
     }
     if (serviceChoiceMode) {
-      allMobileQuestions.forEach((question) => question.classList.remove("is-mobile-current"));
       if (organizationForm) organizationForm.hidden = true;
       if (recurringDetailsForm) recurringDetailsForm.hidden = true;
       if (propertyTypeForm) propertyTypeForm.hidden = true;
@@ -2089,24 +2106,9 @@
     if (propertyTypeForm) propertyTypeForm.hidden = true;
     if (unitCountForm) unitCountForm.hidden = true;
     if (quoteDetailsForm) quoteDetailsForm.hidden = true;
-    allMobileQuestions.forEach((question) => {
-      const activeIndex = activeQuestions.indexOf(question);
-      const isActive = activeIndex !== -1;
-      question.classList.toggle("is-mobile-current", isActive && activeIndex === mobileQuestionIndex);
-      if (
-        question.hasAttribute("data-occupied-service-question") ||
-        question.hasAttribute("data-large-property-question") ||
-        question.hasAttribute("data-mold-cleaning-question")
-      ) {
-        questionControls(question).forEach((control) => {
-          control.disabled = !isActive;
-        });
-      }
-      syncAnswerChoices(question);
-    });
     if (mobileQuestionNav) mobileQuestionNav.hidden = false;
     setQuestionMeta(
-      `Question ${mobileQuestionIndex + 1} of ${activeQuestions.length} · Next: Service`,
+      mobileQuestionIndex === 0 ? "Cleaning category" : "Eligibility · Next: Service",
       "About 5 min left"
     );
     if (eligibilityButtonLabel) {
@@ -2154,6 +2156,52 @@
     if (answers.clutter === "unsafe") return "ineligible_clutter_access";
     if (["pests", "waste"].includes(answers.hazards)) return "ineligible_safety";
     return "";
+  };
+  const eligibilityRestriction = (control) => {
+    const reason = qualificationReasonFromAnswers({ [control.name]: control.value });
+    const restriction = qualificationRedirects[reason];
+    return restriction?.ineligible ? restriction.description : "";
+  };
+  const syncEligibilityFeedback = (question, submitted = false) => {
+    const control = questionControl(question);
+    const message = eligibilityRestriction(control) ||
+      (submitted && !control.value ? "Please choose an answer." : "");
+    const error = question.querySelector(".booking-eligibility-error");
+    const group = question.querySelector("[data-answer-options]");
+    if (error.textContent !== message) error.textContent = message;
+    if (message) group.setAttribute("aria-describedby", error.id);
+    else group.removeAttribute("aria-describedby");
+  };
+  const showEligibilityPage = (index) => {
+    mobileQuestionIndex = index;
+    setStatus(document.querySelector("[data-eligibility-status]"), "");
+    syncMobileQuestion();
+    wizardDialog?.scrollTo({ top: 0, behavior: "instant" });
+    questionFocusTarget(mobileQuestions()[index])?.focus({ preventScroll: true });
+    persistBookingDraft();
+  };
+  const submitEligibilityPage = () => {
+    const { blockedAt } = eligibilityPageState(mobileQuestions());
+    if (blockedAt) {
+      syncEligibilityFeedback(blockedAt, true);
+      questionFocusTarget(blockedAt)?.focus({ preventScroll: true });
+      blockedAt.scrollIntoView({ block: "center", behavior: "instant" });
+      return;
+    }
+    if (value("cleaningCategory") === "commercial") {
+      showQualificationRedirect("commercial_service");
+      return;
+    }
+    if (mobileQuestionIndex === 0) {
+      showEligibilityPage(1);
+      return;
+    }
+    const internalReason = qualificationReasonFromAnswers(eligibilityFromForm());
+    if (internalReason) {
+      showQualificationRedirect(internalReason);
+      return;
+    }
+    showQualificationComplete();
   };
   const recommend = (answers) => {
     if (crmQuoteMode) return { type: 'instant', serviceKey: answers.requestedService };
@@ -2263,16 +2311,7 @@
     if (qualificationRedirectOverlay) qualificationRedirectOverlay.hidden = false;
     window.setTimeout(() => qualificationRedirectContinue?.focus(), 40);
   };
-  const showQualificationComplete = () => {
-    if (!qualificationCompleteOverlay) return;
-    window.clearTimeout(qualificationCompleteTimer);
-    qualificationCompleteOverlay.hidden = false;
-    window.setTimeout(() => qualificationCompleteOverlay.querySelector(".booking-complete-dialog")?.focus(), 40);
-    qualificationCompleteTimer = window.setTimeout(() => {
-      qualificationCompleteTimer = 0;
-      continueWithService(value("requestedService"));
-    }, 1000);
-  };
+  const showQualificationComplete = () => continueWithService(value("requestedService"));
   const continueWithService = (selectedService) => {
     if (!selectedService) enterServiceChoice();
     else if (selectedService === "hourly") enterOrganizationDetails();
@@ -2313,7 +2352,6 @@
     propertyTypeMode = false;
     unitCountMode = false;
     quoteDetailsMode = false;
-    closeQualificationComplete();
     if (hourlyDetailsTitle) {
       hourlyDetailsTitle.textContent = crmQuoteMode ? "How many additional work-hours?" : "How many work-hours do you need to hire us for?";
     }
@@ -2334,7 +2372,6 @@
     propertyTypeMode = false;
     unitCountMode = false;
     quoteDetailsMode = false;
-    closeQualificationComplete();
     syncMobileQuestion();
     wizardDialog?.scrollTo({ top: 0, behavior: "smooth" });
     window.setTimeout(() => {
@@ -2351,7 +2388,6 @@
     propertyTypeMode = false;
     unitCountMode = false;
     quoteDetailsMode = false;
-    closeQualificationComplete();
     syncMobileQuestion();
     wizardDialog?.scrollTo({ top: 0, behavior: "smooth" });
     window.setTimeout(() => (recurringInitialAnswer === "yes" ? recurringOrderNumberInput : recurringInitialButtons[0])?.focus(), 40);
@@ -2364,7 +2400,6 @@
     propertyTypeMode = true;
     unitCountMode = false;
     quoteDetailsMode = false;
-    closeQualificationComplete();
     syncMobileQuestion();
     wizardDialog?.scrollTo({ top: 0, behavior: "smooth" });
     window.setTimeout(() => {
@@ -2439,7 +2474,6 @@
         break;
       }
     }
-    closeQualificationComplete();
     syncMobileQuestion();
     wizardDialog?.scrollTo({ top: 0, behavior: "smooth" });
     window.setTimeout(() => {
@@ -2454,7 +2488,6 @@
     if (!stageIsApplicable(stageNumber) || stageNumber > state.highestStageReached) return;
     if (stageNumber >= 6 && !requireQuoteEmail()) return;
     closeQualificationRedirect();
-    closeQualificationComplete();
     closeAdditionalCleaningNotice();
     closeQuoteContact();
     closeAccountDialog();
@@ -2468,9 +2501,7 @@
       propertyTypeMode = false;
       unitCountMode = false;
       quoteDetailsMode = false;
-      mobileQuestionIndex = 0;
-      syncMobileQuestion();
-      window.setTimeout(() => questionFocusTarget(mobileQuestions()[0])?.focus(), 40);
+      showEligibilityPage(value("cleaningCategory") === "residential" ? 1 : 0);
       return;
     }
     if (stageNumber === 2) {
@@ -2532,9 +2563,7 @@
     recurringDetailsMode = false;
     propertyTypeMode = false;
     unitCountMode = false;
-    mobileQuestionIndex = 0;
-    syncMobileQuestion();
-    window.setTimeout(() => questionFocusTarget(mobileQuestions()[mobileQuestionIndex])?.focus(), 40);
+    showEligibilityPage(value("cleaningCategory") === "residential" ? 1 : 0);
   };
   const money = (amount) => new Intl.NumberFormat("en-US", {
     style: "currency",
@@ -3861,10 +3890,7 @@
     }
     if (organizationMode) {
       if (crmQuoteMode) { enterServiceChoice(); return; }
-      organizationMode = false;
-      mobileQuestionIndex = 0;
-      syncMobileQuestion();
-      questionFocusTarget(mobileQuestions()[0])?.focus();
+      exitServiceChoice();
       return;
     }
     if (recurringDetailsMode) {
@@ -3941,9 +3967,7 @@
       openZipGate();
       return;
     }
-    mobileQuestionIndex = Math.max(0, mobileQuestionIndex - 1);
-    syncMobileQuestion();
-    questionFocusTarget(mobileQuestions()[mobileQuestionIndex])?.focus();
+    showEligibilityPage(0);
   });
   closeQualificationRedirect = () => {
     if (qualificationRedirectOverlay) qualificationRedirectOverlay.hidden = true;
@@ -3966,11 +3990,6 @@
     }
     window.location.assign(pendingQualificationUrl);
   });
-  closeQualificationComplete = () => {
-    window.clearTimeout(qualificationCompleteTimer);
-    qualificationCompleteTimer = 0;
-    if (qualificationCompleteOverlay) qualificationCompleteOverlay.hidden = true;
-  };
   closeAdditionalCleaningNotice = () => {
     if (additionalCleaningNotice) additionalCleaningNotice.hidden = true;
     standardDetailOptions
@@ -3995,21 +4014,28 @@
     standardDetailOptions?.querySelector("button")?.focus();
     if (!standardDetailOptions?.querySelector("button")) standardDetailNumberInput?.focus();
   });
-  ["cleaningCategory", "waterDamage", "utilitiesAvailable", "unsafeConditions", "clutter", "buildup", "hazards", "moldCleaningRequested"].forEach((fieldName) => {
-    form.elements[fieldName]?.addEventListener("change", () => {
-      if (fieldName === "hazards" && value("hazards") !== "mold" && form.elements.moldCleaningRequested) {
+  allMobileQuestions.forEach((question) => {
+    const control = questionControl(question);
+    control.addEventListener("change", () => {
+      if (control.name === "hazards" && control.value !== "mold" && form.elements.moldCleaningRequested) {
         form.elements.moldCleaningRequested.value = "";
       }
-      const internalReason = qualificationReasonFromAnswers(eligibilityFromForm());
-      if (internalReason) showQualificationRedirect(internalReason);
       syncMobileQuestion();
+      if (control.name === "cleaningCategory") {
+        if (control.value === "commercial") showQualificationRedirect("commercial_service");
+        return;
+      }
+      // Keep the next answer (or the reason to stop) in view on short screens.
+      const next = question.nextElementSibling;
+      const target = eligibilityRestriction(control) ? question.querySelector(".booking-eligibility-error")
+        : next?.classList.contains("is-mobile-current") ? next : eligibilityContinue;
+      if (!eligibilityList.hidden && !target.hidden) target.scrollIntoView({ block: "nearest", behavior: "instant" });
     });
   });
   syncMobileQuestion();
 
   document.querySelector("[data-check-eligibility]").addEventListener("click", async () => {
     const status = document.querySelector("[data-eligibility-status]");
-    const activeQuestions = mobileQuestions();
     if (organizationMode) {
       const selectedHours = Number(organizationHoursInput?.value);
       if (!Number.isInteger(selectedHours)) {
@@ -4221,29 +4247,7 @@
       }
     }
     if (!quoteDetailsMode && !conditionMode) {
-      const currentQuestion = activeQuestions[mobileQuestionIndex];
-      const invalidControl = questionControls(currentQuestion).find((control) => !control.checkValidity());
-      if (invalidControl) {
-        setStatus(status, invalidControl.required
-          ? "Please answer every part of this question to continue."
-          : "Enter a valid square footage above 2,000, or leave this optional field blank.");
-        invalidControl.reportValidity();
-        questionControlFocusTarget(currentQuestion, invalidControl)?.focus();
-        return;
-      }
-      const internalReason = qualificationReasonFromAnswers(eligibilityFromForm());
-      if (internalReason) {
-        showQualificationRedirect(internalReason);
-        return;
-      }
-      setStatus(status, "");
-      if (mobileQuestionIndex < activeQuestions.length - 1) {
-        mobileQuestionIndex += 1;
-        syncMobileQuestion();
-        questionFocusTarget(mobileQuestions()[mobileQuestionIndex])?.focus();
-      } else {
-        showQualificationComplete();
-      }
+      submitEligibilityPage();
       return;
     }
     if (!conditionMode) {
@@ -4803,7 +4807,7 @@
         unitCountMode = false;
         quoteDetailsMode = true;
         state.currentUnitIndex = 0;
-        mobileQuestionIndex = Math.max(0, mobileQuestions().length - 1);
+        mobileQuestionIndex = 1;
         syncMobileQuestion();
       }
       goToStep(targetStep);
@@ -5235,7 +5239,8 @@
       });
       applyServiceZip(restoredZip);
       const savedView = draft.view || {};
-      mobileQuestionIndex = Math.max(0, Number(savedView.mobileQuestionIndex) || 0);
+      // Older drafts saved the individual question number, including values above 1.
+      mobileQuestionIndex = Number(savedView.mobileQuestionIndex) > 0 && value("cleaningCategory") === "residential" ? 1 : 0;
       organizationMode = Boolean(savedView.organizationMode);
       serviceChoiceMode = Boolean(savedView.serviceChoiceMode);
       recurringDetailsMode = Boolean(savedView.recurringDetailsMode);
