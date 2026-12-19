@@ -1940,7 +1940,7 @@
       if (propertyTypeForm) propertyTypeForm.hidden = false;
       syncPropertyTypeChoice();
       if (mobileQuestionNav) mobileQuestionNav.hidden = false;
-      setQuestionMeta("Question 2 of 3 · Next: Home details", "About 4 min left");
+      setQuestionMeta("Property type · Next: Home details", "About 4 min left");
       if (eligibilityButtonLabel) eligibilityButtonLabel.textContent = "Continue";
       return;
     }
@@ -1954,7 +1954,7 @@
       if (serviceChoiceForm) serviceChoiceForm.hidden = false;
       syncServiceChoice();
       if (mobileQuestionNav) mobileQuestionNav.hidden = false;
-      setQuestionMeta("Question 1 of 3 · Next: Home details", "About 4 min left");
+      setQuestionMeta("Service · Next: Home details", "About 4 min left");
       if (eligibilityButtonLabel) eligibilityButtonLabel.textContent = "Continue";
       return;
     }
@@ -2247,7 +2247,15 @@
       (selected || propertyTypeButtons[0])?.focus();
     }, 40);
   };
+  // Preserve staff controls and previously saved multi-unit quotes.
+  const skipApartmentCount = () => !crmQuoteMode && value("propertyType") === "apartment"
+    && selectedUnitCount() === 1 && state.unitDetails.length <= 1;
   const enterUnitCountChoice = () => {
+    if (skipApartmentCount()) {
+      form.elements.unitCount.value = "1";
+      enterQuoteDetails();
+      return;
+    }
     conditionMode = false;
     organizationMode = false;
     serviceChoiceMode = false;
@@ -2380,6 +2388,7 @@
   });
   const exitQuoteDetails = () => {
     quoteDetailsMode = false;
+    if (skipApartmentCount()) return enterPropertyTypeChoice();
     enterUnitCountChoice();
   };
   const exitUnitCountChoice = () => {
