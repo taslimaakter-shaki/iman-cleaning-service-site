@@ -5410,6 +5410,15 @@ body.booking-agreement-open {
   content: "✓";
 }
 
+.booking-quote-guarantee-copy {
+  display: block;
+  margin: 3px 0 4px;
+  color: var(--text-muted);
+  font-weight: 500;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
 .booking-payment-submit {
   display: grid;
   flex: 1 1 360px;
