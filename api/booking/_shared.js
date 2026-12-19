@@ -524,16 +524,14 @@ function calculateResidentialUnitPrice(unit = {}, unitIndex = 0, serviceKey = "s
         ...movingKitchens.applianceItems(kitchen).map(item => ({ ...item, kitchenNumber: index + 1, label: prefix + item.label }))
       ];
     }),
-    refrigerator === "empty" ? { key: "refrigerator", label: "Inside refrigerator (emptied)", amount: 40 } : null,
-    refrigerator === "not-empty" ? { key: "refrigerator", label: "Inside refrigerator (not empty)", amount: 60 } : null,
-    oven === "yes" ? { key: "oven", label: "Inside oven", amount: 50 } : null,
+    refrigerator === "empty" ? { key: "refrigerator", label: "Inside refrigerator (emptied)", amount: movingKitchens.RATES.refrigerator } : null,
+    refrigerator === "not-empty" ? { key: "refrigerator", label: "Inside refrigerator (not empty)", amount: movingKitchens.RATES.refrigeratorNotEmpty } : null,
+    oven === "yes" ? { key: "oven", label: "Inside oven", amount: movingKitchens.RATES.oven } : null,
     ...movingKitchens.applianceItems(appliances),
     cabinets === "yes" ? {
       key: "cabinets",
       label: `Inside ${cabinetCount} kitchen cabinet door${cabinetCount === 1 ? "" : "s"} & ${drawerCount} drawer${drawerCount === 1 ? "" : "s"} (${cabinetsEmpty === "yes" ? "empty" : "not empty"})`,
-      amount: cabinetsEmpty === "yes"
-        ? (cabinetCount * 3) + (drawerCount * 1.5)
-        : (cabinetCount * 6) + (drawerCount * 3)
+      amount: movingKitchens.cabinetAmount(cabinetCount, drawerCount, cabinetsEmpty === "yes")
     } : null
   ];
   const pricedAddOns = addOns.filter(Boolean);

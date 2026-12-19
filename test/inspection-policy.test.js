@@ -126,6 +126,9 @@ function documents(estimate, version) {
 }
 for (const inspectionAvailable of ["yes", "no"]) {
   const { rows, copy, rescheduling } = documents({ agreementVersion: AGREEMENT_VERSION, inspectionAvailable });
+  const beforeDishwasherChange = documents({ agreementVersion: "2026-12-19-service-agreement-v3", inspectionAvailable });
+  assert.deepEqual(beforeDishwasherChange.rows, rows);
+  assert.match(beforeDishwasherChange.rescheduling, /included in the Service Agreement/);
   const earlier = documents({ agreementVersion: "2026-12-19-inspection-reclean-v2", inspectionAvailable });
   assert.deepEqual(earlier.rows, rows);
   assert.match(earlier.rescheduling, /included in the Service Agreement/);

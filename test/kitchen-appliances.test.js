@@ -13,12 +13,14 @@ const both = { dishwasher: "empty", smallAirFryer: "yes" };
 const eligibility = { roomConditionVersion: 6, requestedService: "deep" };
 const deep = options => quote([{ ...unit, ...options }], "deep", eligibility);
 const original = deep({});
-assert.match(kitchen.applianceQuestions[0].helper, /dishwasher must be empty/i);
-assert.match(kitchen.applianceQuestions[0].options[0].label, /empty.*\$50/);
+assert.match(kitchen.applianceQuestions[0].options[0].label, /empty.*\$50/i);
+assert.match(kitchen.applianceQuestions[0].options[1].label, /not empty.*\$65/i);
 assert.match(kitchen.applianceQuestions[1].options[0].label, /\$35/);
 for (const [answers, cents] of [
   [{ dishwasher: "no", smallAirFryer: "no" }, 0],
   [{ dishwasher: "empty" }, 5000],
+  [{ dishwasher: "not-empty" }, 6500],
+  [{ dishwasher: "not-empty", smallAirFryer: "yes" }, 10000],
   [{ smallAirFryer: "yes" }, 3500],
   [both, 8500]
 ]) {
@@ -28,8 +30,8 @@ for (const [answers, cents] of [
   assert.equal(pkg.subtotalCents + pkg.taxCents, pkg.priceCents);
   assert.equal(quote(pkg.units, "deep", eligibility).priceCents, pkg.priceCents, "Repeat pricing charges once");
 }
-for (const dishwasher of ["yes", "not-empty", "full", true]) {
-  assert.throws(() => deep({ dishwasher }), /dishwasher will be empty/);
+for (const dishwasher of ["yes", "pending", "full", true]) {
+  assert.throws(() => deep({ dishwasher }), /empty or not empty for the dishwasher/);
 }
 assert.throws(() => deep({ smallAirFryer: "large" }), /small air fryer/);
 const noKitchen = deep({ ...both, kitchens: 0, bedrooms: 1, roomConditions: { "bedrooms:1": { clutter: "low", dust: "none" } } });
@@ -44,7 +46,9 @@ function move(first, second) {
 }
 const moving = move({ dishwasher: "empty" }, { smallAirFryer: "yes" });
 assert.equal(moving.priceCents - move({}, {}).priceCents, 8500);
-assert.throws(() => move({}, { dishwasher: "not-empty" }), /dishwasher will be empty/);
+const loaded = move({ dishwasher: "empty" }, { dishwasher: "not-empty" });
+assert.equal(loaded.priceCents - move({}, {}).priceCents, 11500);
+assert.equal(loaded.units[0].addOns.find(item => item.key === "dishwasher" && item.kitchenNumber === 2).amount, 65);
 assert.deepEqual(moving.units[0].addOns.filter(item => item.kitchenNumber).map(item => item.label),
   ["Kitchen 1 — Inside dishwasher (empty)", "Kitchen 2 — Small air fryer"]);
 
@@ -59,4 +63,10 @@ for (const [pkg, options] of [[deep(both), eligibility], [moving, moveEligibilit
   assert.equal(rows.filter(([label]) => label.includes("Small air fryer")).length, 1);
   assert.equal(rows.reduce((total, [, amount]) => total + Math.round(Number(amount.slice(1)) * 100), 0), pkg.subtotalCents);
 }
-console.log("Appliance extras passed for empty dishwashers, small air fryers, multiple kitchens, repeat pricing and documents.");
+const occupied = deep({ dishwasher: "not-empty" });
+const booking = { service: "deep", estimate: { ...occupied, eligibility } };
+const confirmation = JSON.stringify(buildSections({ booking, record: {} }));
+assert.match(confirmation, /dishwasher will not be empty/);
+assert.doesNotMatch(confirmation, /dishwasher must be empty/);
+assert.equal(pricingRows(booking, {}).filter(([label]) => label.includes("Inside dishwasher (not empty)")).length, 1);
+console.log("Appliance extras passed for both dishwasher options, small air fryers, multiple kitchens, repeat pricing and documents.");

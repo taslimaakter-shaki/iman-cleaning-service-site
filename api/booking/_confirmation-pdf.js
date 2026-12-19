@@ -99,6 +99,7 @@ const BUILDUP_LABELS = {
 
 function friendlyValue(value, key = "") {
   if (key === "dishwasher" && value === "empty") return "Included - dishwasher must be empty before arrival";
+  if (key === "dishwasher" && value === "not-empty") return "Included - dishwasher will not be empty";
   if (key === "houseFloorSelection") {
     if (typeof value === "string") {
       try { value = JSON.parse(value); } catch { return safeText(value); }

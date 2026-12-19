@@ -9,7 +9,7 @@
   const BOOKING_DRAFT_KEY = "imanBookingDraftV3";
   const BOOKING_DRAFT_VERSION = 3;
   const BOOKING_DRAFT_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
-  const AGREEMENT_VERSION = "2026-12-19-service-agreement-v3";
+  const AGREEMENT_VERSION = "2026-12-19-service-agreement-v4";
   const AGREEMENT_ACCEPTANCE_TEXT = "I have reviewed and agree to the Service Agreement and payment terms. I authorize the 25% deposit, the remaining-balance authorization described above, any customer-caused access charge, and disclosed booking fees to the same payment method used for my deposit, as described in the agreement.";
   let persistBookingDraft = () => {};
   let saveBookingDraft = () => {};
@@ -1295,6 +1295,41 @@
     moldBedroomCount: "",
     moldLivingRoom: ""
   });
+  const kitchenExtrasFor = moving => {
+    const { applianceExtras, RATES } = window.ImanMovingKitchens;
+    if (moving) return applianceExtras;
+    return [
+      ...applianceExtras,
+      { key: "cabinets", label: "Inside cabinets & drawers", condition: "cabinetsEmpty",
+        variants: [{ value: "yes", label: "Empty" }, { value: "no", label: "Not empty" }] },
+      { key: "refrigerator", label: "Inside refrigerator", variants: [
+        { value: "empty", label: "Empty", amount: RATES.refrigerator },
+        { value: "not-empty", label: "Not empty", amount: RATES.refrigeratorNotEmpty }
+      ] },
+      { key: "oven", label: "Inside oven", variants: [{ value: "yes", amount: RATES.oven }] }
+    ];
+  };
+  const cabinetCounts = [
+    { key: "cabinetCount", label: "Cabinet doors", min: 1, max: 100 },
+    { key: "drawerCount", label: "Drawers", min: 0, max: 100 }
+  ];
+  const validCabinetCounts = target => cabinetCounts.every(({ key, min, max }) => {
+    const n = Number(target[key]);
+    return String(target[key] ?? "").trim() && Number.isInteger(n) && n >= min && n <= max;
+  });
+  const cabinetHint = "Enter 1–100 cabinet doors and 0–100 drawers.";
+  const kitchenExtrasError = (target, moving) => {
+    for (const { key, condition, label, variants } of kitchenExtrasFor(moving)) {
+      // Old drafts may lack appliance keys. Unselected items never add a charge.
+      if (!target[key]) target[key] = "no";
+      if (target[key] === "no") continue;
+      if (!variants.some(option => option.value === target[condition || key])) {
+        return `Choose an option for “${label}” or remove it.`;
+      }
+      if (key === "cabinets" && !validCabinetCounts(target)) return cabinetHint;
+    }
+    return "";
+  };
   const pricingDetailQuestions = (unit, serviceKey = value("requestedService"), unitIndex = state.currentUnitIndex) => {
     const isStandard = serviceKey === "standard" || serviceKey === "recurring";
     const isMove = serviceKey === "move";
@@ -1367,7 +1402,8 @@
         { value: "other", label: "Other room" }
       ]
     }] : [])]),
-    ...(Number(unit.kitchens) > 0 && !isMove ? [{
+    ...(Number(unit.kitchens) > 0 && !isMove && !crmQuoteMode ? [{ key: "kitchenAddOns", question: "Kitchen add-ons" }] : []),
+    ...(Number(unit.kitchens) > 0 && !isMove && crmQuoteMode ? [{
       key: "refrigerator",
       question: "Would you like the inside of the refrigerator cleaned?",
       options: [
@@ -1417,7 +1453,7 @@
         ]
       }
     ] : [])] : []),
-    ...(isMove && Number(unit.kitchens) > 0 ? window.ImanMovingKitchens.questions(unit) : []),
+    ...(isMove && Number(unit.kitchens) > 0 ? window.ImanMovingKitchens.questions(unit, !crmQuoteMode) : []),
     ...(isWholePropertyUnit ? [{
       key: "propertyHasPets",
       question: "Are there any pets or pet hair at the property?",
@@ -1466,6 +1502,7 @@
     }] : [])] : [])
     ];
     const kitchenAddonKeys = new Set([
+      "kitchenAddOns",
       "refrigerator",
       "oven",
       ...window.ImanMovingKitchens.applianceExtras.map(item => item.key),
@@ -1494,6 +1531,7 @@
     });
   };
   const HOME_DETAIL_KEYS = new Set([
+    "kitchenAddOns",
     "bedrooms",
     "fullBathrooms",
     "halfBathrooms",
@@ -1891,9 +1929,13 @@
       for (const [index, question] of questions.entries()) {
         if (!HOME_DETAIL_KEYS.has(question.key)) continue;
         const { key, type, min, max } = question;
-        const answer = window.ImanMovingKitchens.answerTarget(unit, question)[key];
+        const target = window.ImanMovingKitchens.answerTarget(unit, question);
+        const answer = target[key];
         rows.push({ unit, unitIndex, index, question, answer });
-        if (type === "number") {
+        if (key === "kitchenAddOns") {
+          // Guidance is shown beside each incomplete selection in the list.
+          if (kitchenExtrasError(target, question.kitchenIndex != null)) return { rows };
+        } else if (type === "number") {
           if (answer == null || String(answer).trim() === "") return { rows };
           const n = Number(answer);
           if (!Number.isInteger(n) || n < min || n > max) {
@@ -1978,10 +2020,11 @@
     input.addEventListener("keydown", event => {
       if (event.key !== "Enter") return;
       event.preventDefault();
-      const row = controls.closest("li");
-      const following = row.nextElementSibling;
+      const row = controls.closest("[data-addon-count], li");
+      const following = row?.nextElementSibling;
       const next = following?.querySelector("input") || following?.querySelector("button:not(:disabled)");
       if (next) next.focus();
+      else if (controls.closest("[data-repeat-extras]")) form.querySelector("[data-update-repeat-extras]")?.focus();
       else if (!eligibilityContinue.hidden) eligibilityContinue.focus();
     });
     controls.append(decrease, input, increase);
@@ -2048,7 +2091,13 @@
       invalidateDownstreamAfterEdit();
       persistBookingDraft();
     };
-    if (question.type === "number") buildHomeNumber(entry, controls, onAnswer);
+    if (question.key === "kitchenAddOns") {
+      const optional = document.createElement("span");
+      optional.className = "booking-extras-optional";
+      optional.textContent = "Optional";
+      heading.append(optional);
+      buildKitchenExtras(controls, () => window.ImanMovingKitchens.answerTarget(unit, question), question.kitchenIndex != null, onAnswer);
+    } else if (question.type === "number") buildHomeNumber(entry, controls, onAnswer);
     else {
       controls.className = question.roomTypes ? "booking-home-counters" : "booking-answer-options";
       renderDetailOptions(unit, question, controls, onAnswer);
@@ -2080,7 +2129,7 @@
     syncStageProgress();
     // A quantity often takes several taps. Keep its buttons under the pointer
     // while the next row appears, even if that row is taller than the viewport.
-    if (edited && !edited.querySelector(".booking-home-count")) {
+    if (edited && !edited.querySelector(".booking-home-count, .booking-kitchen-extras")) {
       const target = edited.nextElementSibling || (ready ? eligibilityContinue : null);
       if (target) {
         const heading = target.querySelector("h2");
@@ -2089,6 +2138,117 @@
       }
     }
     return ready;
+  };
+  const buildKitchenExtras = (container, getTarget, moving, onChange) => {
+    const { cabinetRates, cabinetAmount } = window.ImanMovingKitchens;
+    container.className = "booking-kitchen-extras";
+    const element = (tag, className, text) => {
+      const node = document.createElement(tag);
+      node.className = className;
+      if (text) node.textContent = text;
+      return node;
+    };
+    const ratesLabel = option => {
+      if (option.amount != null) return money(option.amount);
+      const rates = cabinetRates(option.value === "yes");
+      return `${money(rates.door)}/door · ${money(rates.drawer)}/drawer`;
+    };
+    for (const { key, label, variants, condition } of kitchenExtrasFor(moving)) {
+      const item = element("div", "booking-extra");
+      item.dataset.addon = key;
+      const toggle = element("button", "booking-extra-toggle");
+      toggle.type = "button";
+      const copy = element("span", "booking-extra-copy");
+      const price = element("span", "booking-extra-price");
+      price.setAttribute("aria-live", "polite");
+      const icon = element("span", "booking-extra-icon");
+      icon.setAttribute("aria-hidden", "true");
+      copy.append(element("span", "booking-extra-label", label));
+      if (variants.length > 1) {
+        const details = element("span", "booking-extra-rates");
+        for (const option of variants) {
+          details.append(element("span", "", option.label + " " + ratesLabel(option)));
+        }
+        copy.append(details);
+      }
+      toggle.append(copy, price, icon);
+      const panel = element("div", "booking-extra-options");
+      const hint = element("span", "booking-extra-hint");
+      hint.setAttribute("aria-live", "polite");
+      panel.setAttribute("role", "group");
+      panel.setAttribute("aria-label", label);
+      item.append(toggle, panel);
+      container.append(item);
+      const sync = () => {
+        const target = getTarget();
+        const added = Boolean(target[key] && target[key] !== "no");
+        const selected = variants.find(option => option.value === target[condition || key]);
+        item.classList.toggle("is-added", added);
+        const rates = variants.length === 1 ? ratesLabel(variants[0])
+          : variants.map(option => option.label + " " + ratesLabel(option)).join(", ");
+        toggle.setAttribute("aria-label", (added ? "Remove " : "Add ") + label.toLowerCase() + ", " + rates);
+        toggle.setAttribute("aria-pressed", String(added));
+        icon.textContent = added ? "−" : "+";
+        panel.hidden = !added || variants.length === 1;
+        price.textContent = "";
+        if (variants.length === 1) price.textContent = ratesLabel(variants[0]);
+        else if (added) {
+          hint.textContent = "";
+          if (!selected) hint.textContent = "Choose Empty or Not empty to continue.";
+          else if (!condition) price.textContent = ratesLabel(selected);
+          else if (!validCabinetCounts(target)) hint.textContent = cabinetHint;
+          else price.textContent = money(cabinetAmount(target.cabinetCount, target.drawerCount, selected.value === "yes"));
+        }
+        for (const button of panel.querySelectorAll("[data-extra-option]")) {
+          button.setAttribute("aria-pressed", String(button.dataset.extraOption === selected?.value));
+        }
+      };
+      const change = () => {
+        sync();
+        onChange();
+      };
+      const renderOptions = () => {
+        panel.replaceChildren();
+        const target = getTarget();
+        if (variants.length === 1 || !target[key] || target[key] === "no") return;
+        const choices = element("div", "booking-extra-choices");
+        for (const option of variants) {
+          const button = element("button", "", option.label);
+          button.type = "button";
+          button.dataset.extraOption = option.value;
+          button.addEventListener("click", () => {
+            getTarget()[condition || key] = option.value;
+            change();
+          });
+          choices.append(button);
+        }
+        panel.append(choices);
+        if (key === "cabinets") {
+          for (const question of cabinetCounts) {
+            const line = element("div", "booking-extra-count");
+            line.dataset.addonCount = question.key;
+            const controls = element("div", "");
+            buildHomeNumber({ unit: target, question, answer: target[question.key] }, controls, change);
+            line.append(element("span", "", question.label), controls);
+            panel.append(line);
+          }
+        }
+        panel.append(hint);
+      };
+      toggle.addEventListener("click", () => {
+        const target = getTarget();
+        const adding = !target[key] || target[key] === "no";
+        // Require an explicit choice before pricing an empty/not-empty interior.
+        if (!adding) target[key] = "no";
+        else if (condition) target[key] = "yes";
+        else target[key] = variants.length > 1 ? "pending" : variants[0].value;
+        if (key === "cabinets") Object.assign(target, { cabinetsEmpty: "", cabinetCount: "", drawerCount: "" });
+        renderOptions();
+        change();
+      });
+      renderOptions();
+      sync();
+    }
   };
   const loadCurrentUnitDetails = () => {
     syncUnitCount();
@@ -3661,10 +3821,12 @@
   const repeatExtrasPanel = form.querySelector("[data-repeat-extras]");
   const repeatExtrasFields = form.querySelector("[data-repeat-extras-fields]");
   const repeatExtrasStatus = form.querySelector("[data-repeat-extras-status]");
+  const repeatDrafts = new Map();
   const renderRepeatExtras = () => {
     repeatExtrasPanel.hidden = !repeatBookingMode || !state.unitDetails.some(unit => Number(unit.kitchens) > 0);
     if (repeatExtrasPanel.hidden || repeatExtrasDirty) return;
     repeatExtrasFields.replaceChildren();
+    repeatDrafts.clear();
     state.unitDetails.forEach((unit, index) => {
       if (!(Number(unit.kitchens) > 0)) return;
       const group = document.createElement("fieldset");
@@ -3673,55 +3835,31 @@
       const legend = document.createElement("legend");
       legend.textContent = state.unitDetails.length > 1 ? `${quoteUnitLabel(index)} · Kitchen extras` : "Kitchen extras";
       group.append(legend);
-      const addField = (key, title, options, min) => {
-        const label = document.createElement("label");
-        const span = document.createElement("span");
-        span.textContent = title;
-        const control = document.createElement(options ? "select" : "input");
-        control.dataset.repeatExtra = key;
-        if (options) options.forEach(([value, text]) => control.add(new Option(text, value)));
-        else { control.type = "number"; control.min = String(min); control.max = "100"; control.step = "1"; }
-        control.value = unit[key] || (options ? options[0][0] : String(min));
-        label.append(span, control);
-        group.append(label);
-        return control;
-      };
-      addField("refrigerator", "Inside refrigerator", [["no", "Not this visit"], ["empty", "Empty"], ["not-empty", "Not empty"]]);
-      addField("oven", "Inside oven", [["no", "Not this visit"], ["yes", "Add inside oven cleaning"]]);
-      for (const { key, label, options } of window.ImanMovingKitchens.applianceQuestions) {
-        addField(key, label, [["no", "Not this visit"], [options[0].value, options[0].label]]);
-      }
-      const cabinets = addField("cabinets", "Inside cabinets and drawers", [["no", "Not this visit"], ["yes", "Add inside cabinet cleaning"]]);
-      const count = addField("cabinetCount", "How many cabinet doors?", null, 1);
-      const drawers = addField("drawerCount", "Number of drawers", null, 0);
-      const empty = addField("cabinetsEmpty", "Will the cabinets and drawers be empty?", [["yes", "Empty"], ["no", "Not empty"]]);
-      const syncCabinets = () => [count, drawers, empty].forEach(control => {
-        control.disabled = cabinets.value !== "yes";
-        control.parentElement.hidden = cabinets.value !== "yes";
+      // Editing a repeat visit should not change the booked scope until Update succeeds.
+      const draft = { ...unit };
+      repeatDrafts.set(index, draft);
+      const controls = document.createElement("div");
+      buildKitchenExtras(controls, () => draft, false, () => {
+        repeatExtrasDirty = true;
+        setStatus(repeatExtrasStatus, "Update your extras before choosing an appointment or continuing to payment.", "info");
       });
-      cabinets.addEventListener("change", syncCabinets);
-      syncCabinets();
+      group.append(controls);
       repeatExtrasFields.append(group);
     });
   };
-  repeatExtrasFields?.addEventListener("input", () => {
-    repeatExtrasDirty = true;
-    setStatus(repeatExtrasStatus, "Update your extras before choosing an appointment or continuing to payment.", "info");
-  });
   form.querySelector("[data-update-repeat-extras]")?.addEventListener("click", async event => {
     const button = event.currentTarget;
     const previousUnits = state.unitDetails;
     try {
-      const updated = state.unitDetails.map(unit => ({ ...unit }));
-      repeatExtrasFields.querySelectorAll("[data-repeat-unit]").forEach(group => {
-        const unit = updated[Number(group.dataset.repeatUnit)];
-        group.querySelectorAll("[data-repeat-extra]").forEach(control => {
-          if (!control.disabled && !control.checkValidity()) throw new Error("Enter a valid number of cabinets and drawers (up to 100 each).");
-          unit[control.dataset.repeatExtra] = control.value;
-        });
-        if (unit.cabinets !== "yes") Object.assign(unit, { cabinetCount: "", drawerCount: "", cabinetsEmpty: "" });
+      const updated = state.unitDetails.map((unit, index) => {
+        const draft = repeatDrafts.get(index);
+        if (!draft) return unit;
+        const error = kitchenExtrasError(draft, false);
+        if (error) throw new Error(error);
+        return { ...draft };
       });
       button.disabled = true;
+      repeatExtrasFields.querySelectorAll("fieldset").forEach(group => { group.disabled = true; });
       syncSecureBookingButton();
       state.unitDetails = updated;
       const response = await availabilityRequest();
@@ -3749,6 +3887,7 @@
       repeatExtrasDirty = true;
       setStatus(repeatExtrasStatus, error.message, "error");
     } finally {
+      repeatExtrasFields.querySelectorAll("fieldset").forEach(group => { group.disabled = false; });
       button.disabled = false;
       syncSecureBookingButton();
     }
