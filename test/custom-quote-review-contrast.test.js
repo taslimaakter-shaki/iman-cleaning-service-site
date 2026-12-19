@@ -15,7 +15,7 @@ assert.doesNotMatch(styles, /(?:^|[{},])\s*header\b/m,
 assert.match(styles, /body \.site-reviews\s*\{\s*--reviews-muted:\s*#[a-f0-9]{6};\s*\}/i,
   "Only the muted review text is darkened on the quote page");
 assert.match(reviewsJs, /<header class="site-reviews__head">/);
-for (const text of ["Trusted by New Yorkers", "4.9 on Google", "Read All Reviews"]) {
+for (const text of ["Trusted by New Yorkers", "5-star Google reviews", "Read All Reviews"]) {
   assert(reviewsJs.includes(text), `Preserve review content: ${text}`);
 }
 assert(!reviewsJs.includes("What Our Customers Say"));
