@@ -10,8 +10,9 @@
   // Version 3 omits clutter for new Moving quotes; editing reconciles to it.
   // Version 4 uses Deep room rates for Standard dust, buildup, grease and mold extras.
   // Version 5 increases new kitchen grease extras to 80% Moderate and 100% Heavy.
-  const VERSION = 5;
-  const supportedVersion = version => [1, 2, 3, 4, VERSION].includes(version);
+  // Version 6 collects dust levels for every room, including kitchens and bathrooms.
+  const VERSION = 6;
+  const supportedVersion = version => [1, 2, 3, 4, 5, VERSION].includes(version);
   const hasMovingEligibility = answers =>
     ["move-in", "move-out"].includes(answers?.movingDirection) && answers.emptyByService === "yes";
   const definitions = {
@@ -88,7 +89,7 @@
     return rooms;
   }
   const applicable = (room, kind, version = VERSION, serviceKey = "") => kind === "clutter" ? !(version >= 3 && serviceKey === "move")
-    : kind === "dust" ? ["bedrooms", "livingRooms", "diningRooms", "combinedLivingDining", "additionalRooms"].includes(room.key)
+    : kind === "dust" ? version >= 6 || ["bedrooms", "livingRooms", "diningRooms", "combinedLivingDining", "additionalRooms"].includes(room.key)
     : kind === "buildup" ? ["fullBathrooms", "halfBathrooms"].includes(room.key) || (version === 1 && room.key === "kitchens")
     : kind === "grease" ? room.key === "kitchens"
     : kind === "mold" ? ["fullBathrooms", "halfBathrooms"].includes(room.key) : true;

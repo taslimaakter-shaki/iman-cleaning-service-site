@@ -863,6 +863,7 @@ function calculateResidentialQuoteBundle(unitDetails = [], serviceKey = "standar
       }
     }
     petsSecured = yesNo(eligibility?.petsSecured, "whether pets will be secured during the appointment");
+    require("./_service-policy").assertPetSafety({ petsSecured });
   } else if (serviceKey === "move") {
     previousPetBuildup = yesNo(eligibility?.previousPetBuildup || "no", "whether pet-related buildup is present");
   }

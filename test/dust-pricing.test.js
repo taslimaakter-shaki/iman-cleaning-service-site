@@ -9,7 +9,7 @@ function unit(overrides = {}) {
     livingDining: "combined", additionalRooms: 1, additionalRoomTypes: { office: 1 },
     refrigerator: "no", oven: "no", cabinets: "no", constructionAreas: { bedrooms: 1 }, ...overrides };
   value.roomConditions = Object.fromEntries(model.roomsForUnit(value).map(room => [room.id,
-    Object.fromEntries(Object.keys(model.definitions).filter(kind => model.applicable(room, kind))
+    Object.fromEntries(Object.keys(model.definitions).filter(kind => model.applicable(room, kind, 2))
       .map(kind => [kind, kind === "clutter" ? "low" : "none"]))]));
   return value;
 }
@@ -60,7 +60,7 @@ wet.roomConditions["kitchens:1"].grease = "some";
 const wetQuote = quote([wet], "standard", eligibility);
 assert.equal(wetQuote.dustAdjustment.amount, 0);
 assert.equal(wetQuote.buildupAdjustment.amount, 68); // Bathroom 25 + half 18 + grease 25.
-assert.equal(model.roomsForUnit(wet).filter(room => model.applicable(room, "dust")).length, 0);
+assert.equal(model.roomsForUnit(wet).filter(room => model.applicable(room, "dust", 2)).length, 0);
 const cluttered = structuredClone(heavy);
 cluttered.roomConditions["bedrooms:1"].clutter = "heavy";
 assert.equal(quote([cluttered], "standard", eligibility).dustAdjustment.amount, 72, "Dust uses the base room price without compounding clutter");
@@ -99,3 +99,30 @@ assert.equal(dustRows.length, 9, "Receipt lists each affected room without dupli
 assert.equal(dustRows.reduce((sum, [, amount]) => sum + Math.round(Number(amount.slice(1)) * 100), 0), 21600);
 assert.deepEqual(pricingRows({ estimate: { dustAdjustment: charged.dustAdjustment } }, {}), [["Heavy dust and dirt cleaning", "$72.00"]]);
 console.log("Dust pricing: Light/Moderate included, Heavy 40%, combined/separate rooms, service rates, mandatory answers, wet-room isolation, legacy draft reset, exact totals and receipt allocation passed.");
+
+const allRoomEligibility = { ...eligibility, roomConditionVersion: model.VERSION };
+const allRooms = structuredClone(base);
+for (const room of model.roomsForUnit(allRooms)) {
+  assert(model.applicable(room, "dust"));
+  allRooms.roomConditions[room.id].dust = "none";
+}
+const lightTotal = quote([allRooms], "deep", allRoomEligibility).priceCents;
+for (const id of ["kitchens:1", "fullBathrooms:1", "halfBathrooms:1"]) {
+  const answers = allRooms.roomConditions[id];
+  delete answers.dust;
+  assert.throws(() => quote([allRooms], "deep", allRoomEligibility), /Choose dust & dirt/);
+  answers.dust = "heavy";
+}
+const collected = quote([allRooms], "deep", allRoomEligibility);
+assert.equal(collected.dustAdjustment.amountCents, 8800); // 40% of $80 + $60 + $80
+assert.equal(collected.priceCents, lightTotal + collected.dustAdjustment.totalCents);
+allRooms.roomConditions["kitchens:1"].grease = "some";
+allRooms.roomConditions["fullBathrooms:1"].buildup = "heavy";
+allRooms.roomConditions["halfBathrooms:1"].buildup = "some";
+const stacked = quote([allRooms], "deep", allRoomEligibility);
+assert.equal(stacked.dustAdjustment.amountCents, 8800);
+assert.equal(stacked.buildupAdjustment.amountCents, 14200); // $64 grease + $48 full bath + $30 half bath
+assert.equal(stacked.priceCents, lightTotal + stacked.dustAdjustment.totalCents + stacked.buildupAdjustment.totalCents);
+assert.equal(stacked.units[0].subtotalCents, stacked.priceCents);
+assert.equal(collected.units[0].roomConditions["kitchens:1"].dust, "heavy");
+assert.equal(quote([base], "deep", { ...eligibility, roomConditionVersion: 5 }).priceCents, lightTotal);

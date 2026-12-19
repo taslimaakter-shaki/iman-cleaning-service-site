@@ -450,6 +450,7 @@
   const unitDetailsTitle = form.querySelector("[data-unit-details-title]");
   const unitDetailsCopy = form.querySelector("[data-unit-details-copy]");
   const standardDetailQuestion = form.querySelector("[data-standard-detail-question]");
+  const petSafetyMessage = "This home is not eligible for cleaning unless all pets can be safely secured throughout the appointment.";
   const standardDetailHelper = form.querySelector("[data-standard-detail-helper]");
   const standardDetailOptions = form.querySelector("[data-standard-detail-options]");
   const greasePhotoNote = form.querySelector("[data-grease-photo-note]");
@@ -1634,9 +1635,14 @@
       }
       if (unitDetailsTitle) unitDetailsTitle.textContent = question.question;
       if (unitDetailsCopy) unitDetailsCopy.hidden = true;
+      const unsecuredPets = question.key === "petsSecured" && detailTarget.petsSecured === "no";
+      if (eligibilityContinue) {
+        eligibilityContinue.hidden = unsecuredPets;
+        eligibilityContinue.style.display = unsecuredPets ? "none" : "";
+      }
       if (standardDetailHelper) {
-        standardDetailHelper.hidden = !question.helper;
-        standardDetailHelper.textContent = question.helper || "";
+        standardDetailHelper.hidden = !unsecuredPets && !question.helper;
+        standardDetailHelper.textContent = unsecuredPets ? petSafetyMessage : question.helper || "";
       }
       const isTypedAnswer = question.type === "number" || question.type === "text";
       const isRoomBreakdown = question.type === "room-breakdown";
@@ -4088,6 +4094,10 @@
       const detailQuestion = detailQuestions[state.currentDetailQuestionIndex];
       const detailTarget = window.ImanMovingKitchens.answerTarget(currentUnit, detailQuestion);
       let detailValue = detailTarget[detailQuestion.key];
+      if (detailQuestion.key === "petsSecured" && detailValue === "no") {
+        setStatus(status, petSafetyMessage);
+        return;
+      }
       if (["number", "text"].includes(detailQuestion.type) && standardDetailNumberInput) {
         detailValue = standardDetailNumberInput.value;
         window.ImanMovingKitchens.setAnswer(currentUnit, detailQuestion, detailValue);
@@ -4258,6 +4268,10 @@
     }
 
     const wholePropertyDetails = state.unitDetails[selectedUnitCount() - 1] || {};
+    if (wholePropertyDetails.propertyHasPets === "yes" && wholePropertyDetails.petsSecured === "no") {
+      enterQuoteDetailsAtStage(false, { unitIndex: selectedUnitCount() - 1, key: "petsSecured" });
+      return;
+    }
     if (value("propertyType") === "house") form.elements.housePetAnswers.value = JSON.stringify(Object.fromEntries(Array.from(PROPERTY_PET_KEYS, key => [key, wholePropertyDetails[key] || ""])));
     state.eligibility = {
       ...eligibilityFromForm(),

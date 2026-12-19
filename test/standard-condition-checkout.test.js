@@ -62,7 +62,7 @@ async function run() {
   const unit = { bedrooms: 1, fullBathrooms: 1, halfBathrooms: 0, kitchens: 1,
     livingRooms: 0, diningRooms: 0, additionalRooms: 0, refrigerator: 'empty', oven: 'yes', cabinets: 'no' };
   unit.roomConditions = Object.fromEntries(model.roomsForUnit(unit).map(room => [room.id,
-    Object.fromEntries(Object.keys(model.definitions).filter(kind => model.applicable(room, kind))
+    Object.fromEntries(Object.keys(model.definitions).filter(kind => model.applicable(room, kind, 4))
       .map(kind => [kind, kind === 'clutter' ? 'low' : 'none']))]));
   unit.roomConditions['bedrooms:1'].dust = 'heavy';
   unit.roomConditions['fullBathrooms:1'].buildup = 'some';

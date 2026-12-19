@@ -82,3 +82,14 @@ assert.equal(applyRecurringDiscount(recurring, { percent: 20 }).priceCents, recu
 const legacy = calculateResidentialQuoteBundle([{ ...unit(3), hasPets: "no" }], "standard", { propertyHasPets: "yes", propertyPetCount: 3, propertyPetType: "cats", petsSecured: "yes" }, true);
 assert.equal(legacy.propertyPets.fee, 90);
 assert.equal(legacy.protectedPetFeeCents, 0);
+
+const { assertBookableService } = require("../api/booking/_service-policy");
+const unsecured = { propertyHasPets: "yes", propertyPetCount: 1, propertyPetType: "dogs", petsSecured: "no" };
+const petBlocked = error => error.statusCode === 400 && /safely secured/.test(error.message);
+for (const service of ["deep", "recurring"]) {
+  assert.throws(() => calculateResidentialQuoteBundle([{ ...unit(1), hasPets: "no" }], service, unsecured), petBlocked);
+}
+assert.throws(() => assertBookableService({ eligibility: unsecured }), petBlocked);
+assert.throws(() => assertBookableService({ packageSnapshot: { propertyPets: { petsSecured: "no" } } }), petBlocked);
+assert.doesNotThrow(() => assertBookableService({ eligibility: { ...unsecured, petsSecured: "yes" } }));
+assert.doesNotThrow(() => assertBookableService({ eligibility: { propertyHasPets: "no" } }));

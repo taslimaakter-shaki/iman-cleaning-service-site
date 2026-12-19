@@ -63,7 +63,7 @@ const {buildSections} = require('../api/booking/_confirmation-pdf');
     for (const serviceKey of ['standard','deep','move','post']) {
       const unit = {bedrooms:1,fullBathrooms:1,halfBathrooms:0,kitchens:0,livingRooms:0,additionalRooms:0,constructionAreas:{bedrooms:1,fullBathrooms:1}};
       unit.roomConditions=Object.fromEntries(conditions.roomsForUnit(unit).map(room=>[room.id,
-        Object.fromEntries(Object.keys(conditions.definitions).filter(kind=>conditions.applicable(room,kind,4,serviceKey)).map(kind=>[kind,kind==='clutter'?'low':'none']))]));
+        Object.fromEntries(Object.keys(conditions.definitions).filter(kind=>conditions.applicable(room,kind,conditions.VERSION,serviceKey)).map(kind=>[kind,kind==='clutter'?'low':'none']))]));
       const eligibleBooking={...fixture,estimate:{...fixture.estimate,eligibility:{...fixture.estimate.eligibility,constructionFinished:'yes',contractorItemsRemoved:'yes'}}};
       const priced=service.price(eligibleBooking,{serviceKey,unitDetails:[unit],eligibility:{propertyHasPets:'yes',propertyPetCount:1,propertyPetType:'cats',petsSecured:'yes',previousPetBuildup:'no'}});
       const base=shared.calculateResidentialQuoteBundle([unit],serviceKey,priced.eligibility);
@@ -76,7 +76,7 @@ const {buildSections} = require('../api/booking/_confirmation-pdf');
 
     const detailedUnit = {bedrooms:1,fullBathrooms:1,kitchens:1,halfBathrooms:0,livingRooms:0,additionalRooms:0,
       oven:'yes',refrigerator:'empty',cabinets:'yes',cabinetsEmpty:'yes',cabinetCount:12,drawerCount:6,
-      roomConditions:{'bedrooms:1':{clutter:'heavy',dust:'heavy'},'fullBathrooms:1':{clutter:'low',buildup:'heavy',mold:'heavy'},'kitchens:1':{clutter:'low',grease:'some'}}};
+      roomConditions:{'bedrooms:1':{clutter:'heavy',dust:'heavy'},'fullBathrooms:1':{dust:'none',clutter:'low',buildup:'heavy',mold:'heavy'},'kitchens:1':{dust:'none',clutter:'low',grease:'some'}}};
     const houseBooking={...fixture,estimate:{...fixture.estimate,eligibility:{...fixture.estimate.eligibility,propertyType:'house'}}};
     for (const serviceKey of ['standard','deep']) {
       const detailedDraft={serviceKey,unitDetails:[detailedUnit],eligibility:{houseFloorSelection:['Basement']}};

@@ -32,7 +32,7 @@ assert.equal(unitLabel({eligibility:{propertyType:'house',houseFloorSelection:'[
 assert.equal(unitLabel({eligibility:{propertyType:'house',houseFloorSelection:'broken'}},1),'Floor 2');
 assert.equal(unitLabel({eligibility:{propertyType:'apartment'}},1),'Unit 2');
 const allRooms = {halfBathrooms:0,refrigerator:'no',oven:'no',cabinets:'no',bedrooms:1,livingRooms:1,diningRooms:1,livingDining:'combined',additionalRooms:1,additionalRoomTypes:{office:1},kitchens:0,fullBathrooms:1};
-allRooms.roomConditions=Object.fromEntries(model.roomsForUnit(allRooms).map(room=>[room.id,Object.fromEntries(Object.keys(model.definitions).filter(kind=>model.applicable(room,kind)).map(kind=>[kind,kind==='clutter'?'heavy':'heavy']))]));
+allRooms.roomConditions=Object.fromEntries(model.roomsForUnit(allRooms).map(room=>[room.id,Object.fromEntries(Object.keys(model.definitions).filter(kind=>model.applicable(room,kind,3)).map(kind=>[kind,kind==='clutter'?'heavy':'heavy']))]));
 const mixedEligibility={...eligibility,houseFloorSelection:['Basement','Attic']};
 const mixed=quote([unit,allRooms],'deep',mixedEligibility);
 const mixedBooking={...booking,estimate:{...mixed,eligibility:mixedEligibility}};

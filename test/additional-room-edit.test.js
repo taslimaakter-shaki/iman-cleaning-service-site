@@ -43,7 +43,7 @@ const wizard = vm.runInNewContext(`
   conditionPicker: { kinds: () => [] }, conditionMode: false,
   goToStep() {}, closeQuoteContact() {}, closeQualificationComplete() {}, syncMobileQuestion() {},
   unitCountValue: null, unitCountLabel: null, unitPreview: null, unitCountIncrease: null, unitCountDecrease: null,
-  unitDetailsKicker: null, unitDetailsTitle: null, unitDetailsCopy: null, standardDetailHelper: null,
+  unitDetailsKicker: null, unitDetailsTitle: null, unitDetailsCopy: null, eligibilityContinue: { style: {} }, standardDetailHelper: null,
   standardDetailQuestion: null, greasePhotoNote: null, standardDetailOptions: createElement(),
   standardDetailNumber: null, standardDetailNumberLabel: {}, wizardDialog: null
 });

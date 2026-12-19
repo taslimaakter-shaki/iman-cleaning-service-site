@@ -15,15 +15,15 @@ function unit(overrides = {}, service = 'standard') {
 }
 const adjustment = { dust: 'dustAdjustment', buildup: 'buildupAdjustment', grease: 'buildupAdjustment', mold: 'moldAdjustment' };
 const base = unit();
-assert.equal(model.VERSION, 5);
-assert.ok([1, 2, 3, 4, 5].every(model.supportedVersion));
+assert.equal(model.VERSION, 6);
+assert.ok([1, 2, 3, 4, 5, 6].every(model.supportedVersion));
 assert.deepEqual(model.choicesFor('dust').map(level => level.value), ['none', 'heavy']);
 assert.equal(model.levelFor('dust', 'some').rate, 0, 'Saved Moderate answers remain valid and free');
 assert.deepEqual(model.choicesFor('buildup').map(level => level.value), ['none', 'some', 'heavy']);
 // Every applicable room and level keeps the Standard base and uses the exact
 // extra amount Deep Cleaning would charge. Unaffected rooms stay uncharged.
 for (const room of model.roomsForUnit(base)) {
-  for (const kind of Object.keys(adjustment).filter(kind => model.applicable(room, kind))) {
+  for (const kind of Object.keys(adjustment).filter(kind => model.applicable(room, kind, 4))) {
     for (const level of model.definitions[kind].levels) {
       const selected = structuredClone(base);
       selected.roomConditions[room.id][kind] = level.value;

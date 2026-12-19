@@ -8,7 +8,7 @@ const makeUnit = (overrides = {}) => {
     diningRooms: 0, additionalRooms: 0, refrigerator: "no", oven: "no", cabinets: "no",
     constructionAreas: { fullBathrooms: 1 }, ...overrides };
   unit.roomConditions = Object.fromEntries(model.roomsForUnit(unit).map(room => [room.id, {
-    clutter: "low", ...(model.applicable(room, "dust") ? { dust: "none" } : {}), ...(model.applicable(room, "buildup") ? { buildup: "none" } : {}), ...(room.key === "kitchens" ? { grease: "none" } : {}),
+    clutter: "low", ...(model.applicable(room, "dust", 2) ? { dust: "none" } : {}), ...(model.applicable(room, "buildup") ? { buildup: "none" } : {}), ...(room.key === "kitchens" ? { grease: "none" } : {}),
     ...(model.applicable(room, "mold") ? { mold: "none" } : {})
   }]));
   return unit;

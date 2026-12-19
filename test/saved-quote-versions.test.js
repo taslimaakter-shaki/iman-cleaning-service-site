@@ -194,7 +194,7 @@ const get=url=>handler({method:'GET',headers:{host:'example.test'},query:{token:
  const roomModel = require('../booking-conditions');
  const roomBody = {...kitchenBody, eligibility:{...kitchenBody.eligibility,roomConditionVersion:2},
    unitDetails:kitchenBody.unitDetails.map(unit=>({...unit,roomConditions:Object.fromEntries(roomModel.roomsForUnit(unit).map(room=>[room.id,
-     {clutter:'low',...(roomModel.applicable(room,'dust')?{dust:'none'}:{}),...(roomModel.applicable(room,'buildup')?{buildup:'none'}:{}),...(room.key==='kitchens'?{grease:'none'}:{}),
+     {clutter:'low',...(roomModel.applicable(room,'dust',2)?{dust:'none'}:{}),...(roomModel.applicable(room,'buildup')?{buildup:'none'}:{}),...(room.key==='kitchens'?{grease:'none'}:{}),
        ...(roomModel.applicable(room,'mold')?{mold:'none'}:{})}]))}))};
  roomBody.unitDetails[0].roomConditions['fullBathrooms:1'].buildup='heavy';
  roomBody.unitDetails[0].roomConditions['fullBathrooms:1'].mold='some';

@@ -13,7 +13,15 @@ function isRetiredWindowQuote(record = {}) {
   ].some(isStandaloneWindowService);
 }
 
+function assertPetSafety(answers) {
+  if (answers?.petsSecured === "no") {
+    throw Object.assign(new Error("This home is not eligible for cleaning unless all pets can be safely secured throughout the appointment."), { statusCode: 400 });
+  }
+}
+
 function assertServiceAvailable(record) {
+  assertPetSafety(record?.eligibility);
+  assertPetSafety(record?.packageSnapshot?.propertyPets);
   if (isRetiredWindowQuote(record)) {
     throw Object.assign(new Error(unavailableMessage), { statusCode: 410 });
   }
@@ -30,4 +38,4 @@ function assertBookableService(record = {}) {
   }
 }
 
-module.exports = { isRetiredWindowQuote, assertServiceAvailable, assertBookableService };
+module.exports = { assertPetSafety, isRetiredWindowQuote, assertServiceAvailable, assertBookableService };
