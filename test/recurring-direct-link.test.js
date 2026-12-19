@@ -11,12 +11,12 @@ const section = (start, end) => {
 };
 const noop = () => {};
 const initialButtons = ['yes', 'no'].map(recurringInitial => ({
-  dataset: { recurringInitial }, classList: { toggle: noop }, setAttribute: noop, focus: noop,
+  dataset: { recurringInitial }, classList: { toggle: noop }, setAttribute: noop, focus: noop, closest: noop,
   addEventListener(name, fn) { this[name] = fn; }
 }));
 const order = { value: '', focus: noop };
 const reference = { hidden: true }, panel = { hidden: true }, overlay = { hidden: true, querySelector: noop };
-const fields = { requestedService: {}, propertyStatus: {}, recurringOrderNumber: order,
+const fields = { requestedService: {}, propertyStatus: {}, propertyType: {}, recurringOrderNumber: order,
   recurringPlan: { value: '', focus: noop } };
 const lookups = [];
 let message = '', propertyShown = false;
@@ -26,7 +26,10 @@ const browser = vm.createContext({
   document: { querySelector: () => ({}) }, wizardDialog: null,
   qualificationCompleteOverlay: overlay, qualificationCompleteTimer: 0,
   closeQualificationComplete() { overlay.hidden = true; },
-  enterPropertyTypeChoice() { propertyShown = true; },
+  recurringDetailsMode: false, recurringFirstVisit: {}, repeatVerification: {},
+  finishServiceList() { propertyShown = true; }, skipApartmentCount: () => true,
+  revealServiceAnswer() { vm.runInContext('syncRecurringDetails()', browser); },
+  resetRepeatVerification: noop, invalidateDownstreamAfterEdit: noop,
   recurringInitialButtons: initialButtons, recurringInitialAnswer: '', recurringReference: reference,
   recurringOrderNumberInput: order, recurringVerifiedOrder: '', recurringPlanPanel: panel,
   recurringPlanContext: null, recurringPlanSummary: {}, recurringManualEntry: { checked: false },
@@ -43,12 +46,12 @@ const browser = vm.createContext({
 async function run() {
   const next = vm.runInContext([
     section('  const preset =', '  const serviceAddress ='),
-    section('  const syncRecurringDetails =', '  const reviewRecurringAnswer ='),
+    section('  const recurringServiceStep =', '  recurringManualEntry.addEventListener'),
     section('  const showQualificationComplete =', '  const showQuoteContact ='),
     section('  const enterRecurringDetails =', '  const enterPropertyTypeChoice ='),
     'showQualificationComplete();',
     'async () => {',
-    section('    if (recurringDetailsMode) {\n      if (recurringInitialAnswer', '    if (propertyTypeMode)'),
+    section('    if (recurringDetailsMode) {\n      if (recurringInitialAnswer', '    if (!crmQuoteMode && (propertyTypeMode'),
     '}'
   ].join('\n'), browser);
   assert.equal(overlay.hidden, true);
@@ -66,6 +69,10 @@ async function run() {
   assert.equal(panel.hidden, false);
   assert.equal(propertyShown, false);
   fields.recurringPlan.value = 'weekly';
+  assert.equal(vm.runInContext('recurringServiceStep()', browser), 'property');
+  await next();
+  assert.equal(propertyShown, false, 'A plan alone cannot skip the property questions');
+  fields.propertyType.value = 'apartment';
   await next();
   assert.deepEqual(lookups.map(l => [l.previousOrderNumber, l.recurringPlan]),
     [['12345678', ''], ['12345678', 'weekly']]);

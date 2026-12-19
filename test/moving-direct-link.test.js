@@ -11,87 +11,39 @@ const section = (start, end) => {
   assert(from >= 0 && to > from, start);
   return source.slice(from, to);
 };
-const noop = () => {};
-const fields = { requestedService: {}, propertyStatus: {}, movingDirection: {}, emptyByService: {} };
-const dialog = { hidden: true };
-const complete = { hidden: true, querySelector: noop };
-const moving = {
-  elements: { movingDirection: { focus: noop }, movingEmpty: {} },
-  addEventListener(name, handler) { this[name] = handler; },
-  reportValidity() { return Boolean(this.elements.movingDirection.value && this.elements.movingEmpty.value); }
-};
-const back = { addEventListener(name, handler) { this[name] = handler; } };
-let propertyShown = false, redirect = '';
-const browser = vm.createContext({
-  state: {}, form: { elements: fields, dataset: {} }, URLSearchParams, crmQuoteMode: false,
-  window: { location: { search: '?service=move' }, setTimeout(fn) { fn(); }, clearTimeout: noop,
-    ImanBookingConditions: conditions },
-  document: { querySelectorAll: () => [back], querySelector: noop },
-  qualificationCompleteOverlay: complete, qualificationCompleteTimer: 0,
-  closeQualificationComplete() { complete.hidden = true; },
-  serviceChoiceButtons: [], serviceChoiceMode: false, wizardDialog: null,
-  movingEligibilityOverlay: dialog, movingEligibilityForm: moving, movingEligibilityStatus: null,
-  postConstructionScreeningOverlay: { hidden: true },
-  enterPropertyTypeChoice() { propertyShown = true; },
-  showQualificationRedirect(reason) { redirect = reason; },
-  syncMobileQuestion: noop, setStatus: noop, syncServiceChoice: noop,
-  syncStageProgress: noop, persistBookingDraft: noop, invalidateDownstreamAfterEdit: noop
-});
-vm.runInContext([
-  section('  const preset =', '  const serviceAddress ='),
-  section('  const showQualificationComplete =', '  const showQuoteContact ='),
-  section('  const enterServiceChoice =', '  const enterRecurringDetails ='),
-  section('  const openMovingEligibility =', '  const closePostConstructionScreening ='),
-  'showQualificationComplete();'
-].join('\n'), browser);
-assert.equal(complete.hidden, true);
-assert.equal(dialog.hidden, false);
-assert.equal(browser.serviceChoiceMode, true);
-assert.equal(propertyShown, false);
-assert.equal(fields.propertyStatus.value, 'occupied');
-back.click();
-assert.equal(dialog.hidden, true);
-vm.runInContext('continueWithService(value("requestedService"))', browser);
-assert.equal(dialog.hidden, false, 'Continue after Back must still require the two answers');
-
-function answer(direction, empty) {
-  moving.elements.movingDirection.value = direction;
-  moving.elements.movingEmpty.value = empty;
-  moving.submit({ preventDefault: noop });
-}
-answer('', 'yes');
-answer('move-in', '');
-assert.equal(dialog.hidden, false);
-assert.equal(propertyShown, false);
-answer('move-out', 'no');
-assert.equal(redirect, 'moving_not_empty');
-assert.equal(fields.requestedService.value, '');
-assert.equal(propertyShown, false);
-
+const { routes, update, ctx, run, answers } = require('./service-list-fixture')('move');
+assert.equal(update({ movingDirection: 'move-in' }).count, 2);
+assert.equal(update({ emptyByService: 'no' }).property, false);
+assert.match(update({}).error, /empty/);
+run('finishServiceList()');
+assert.deepEqual(routes, ['questions']);
 for (const direction of ['move-in', 'move-out']) {
-  vm.runInContext('openMovingEligibility()', browser);
-  answer(direction, 'yes');
-  assert.equal(dialog.hidden, true);
-  assert.equal(propertyShown, true);
-  const eligibility = Object.fromEntries(Object.entries(fields).map(([name, control]) => [name, control.value]));
+  const ready = update({ movingDirection: direction, emptyByService: 'yes' });
+  assert.equal(ready.property, true);
+  assert.equal(ready.canContinue, false);
+  const eligibility = answers();
+  assert.equal(eligibility.propertyStatus, 'moving');
   assert.equal(eligibility.movingDirection, direction);
-  assert.equal(eligibility.emptyByService, 'yes');
   assert.equal(recommendResidentialService(eligibility).serviceKey, 'move');
   for (const invalid of [{ movingDirection: '' }, { movingDirection: 'other' },
     { emptyByService: undefined }, { emptyByService: 'no' }]) {
     assert.equal(recommendResidentialService({ ...eligibility, ...invalid }).type, 'ineligible');
   }
-  propertyShown = false;
 }
-vm.runInContext('openMovingEligibility()', browser);
-answer('move-out', 'no');
-assert.equal(fields.emptyByService.value, '');
-assert.equal(fields.movingDirection.value, '');
-browser.crmQuoteMode = true;
-vm.runInContext('continueWithService("move")', browser);
-assert.equal(dialog.hidden, true);
-assert.equal(propertyShown, true);
-
+assert.equal(update({ propertyType: 'apartment' }).canContinue, true);
+assert.equal(update({ emptyByService: 'no' }).canContinue, false);
+run('finishServiceList()');
+assert.deepEqual(routes, ['questions']);
+update({ emptyByService: 'yes' });
+run('finishServiceList()');
+assert.deepEqual(routes, ['questions', 'home']);
+ctx.crmQuoteMode = true;
+run('continueWithService("move")');
+assert.equal(routes.at(-1), 'units');
+update({ propertyType: '' });
+run('continueWithService("move")');
+assert.equal(routes.at(-1), 'questions');
+const browser = { window: { ImanBookingConditions: conditions } };
 const normalize = vm.runInNewContext(
   section('  const restoreBookingDraft =', '    suspendDraftSaving = true;') + 'return draft; }; restoreBookingDraft',
   { serviceArea: { normalize: zip => zip }, canUseInstantQuoteZip: () => true, window: browser.window }
@@ -107,4 +59,4 @@ assert.equal(recovered.state.package, undefined);
 assert.equal(recovered.state.unitDetails[0].bedrooms, 2);
 Object.assign(draft.fields, { movingDirection: 'move-out', emptyByService: 'yes' });
 assert.equal(normalize(draft), draft);
-console.log('Moving Cleaning direct link, eligibility, Back, CRM and draft recovery passed.');
+console.log('Moving Cleaning direct link, eligibility, edits, CRM and draft recovery passed.');

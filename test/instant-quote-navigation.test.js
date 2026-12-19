@@ -40,17 +40,16 @@ assert.doesNotMatch(browserCode, /quote\.html\?category=residential&service=hour
 assert.match(browserCode, /state\.pricingMode = "hourly_formula"/);
 assert.match(html, /data-hourly-details-title/);
 assert.match(html, /min="4"/);
-assert.match(html, /data-post-construction-screening-form/);
+assert.doesNotMatch(html, /data-post-construction-screening|data-moving-eligibility|data-recurring-welcome|data-recurring-initial-dialog/);
 assert.match(html, /Will all construction work be finished before the cleaning appointment\?/);
 assert.match(html, /Will contractor tools, unused materials, and equipment be removed before cleaning\?/);
-assert.match(browserCode, /form\.elements\.requestedService\.value = "post"/);
-assert.match(browserCode, /form\.elements\.constructionFinished\.value = constructionFinished/);
-assert.match(browserCode, /form\.elements\.contractorItemsRemoved\.value = contractorItemsRemoved/);
-assert.match(
-  browserCode,
-  /closePostConstructionScreening\(\);\s*persistBookingDraft\(\);\s*enterPropertyTypeChoice\(\);/,
-  "Post-construction screening should continue to property details from the Service step."
-);
+const list = html.slice(html.indexOf('class="booking-service-list"'), html.indexOf('data-room-conditions'));
+for (const name of ['movingDirection', 'emptyByService', 'constructionFinished', 'contractorItemsRemoved']) {
+  assert.equal(html.split('name="' + name + '"').length - 1, 1, name);
+  assert.ok(list.includes('<select name="' + name + '"'));
+}
+assert.match(list, /data-recurring-details-form[\s\S]+data-property-type-form[\s\S]+data-unit-count-form/);
+assert.doesNotMatch(list, /type="submit"|data-check-eligibility/);
 assert.match(browserCode, /question: "Which rooms in this unit have construction dust or debris\?"/);
 assert.match(browserCode, /constructionAreas/);
 assert.match(browserCode, /unit\.livingDining === "combined"/);
@@ -68,4 +67,4 @@ assert.doesNotMatch(browserCode, /currentDetailQuestionIndex = firstUnitQuestion
 assert.doesNotMatch(html, /name="quotePromoCode"/);
 assert.match(promoApiCode, /body\.precheck === true/);
 
-console.log("Instant quote navigation regression passed: Continue stays visible and answers do not auto-advance.");
+console.log("Instant quote navigation regression passed: One Continue action per question list and no automatic page changes.");

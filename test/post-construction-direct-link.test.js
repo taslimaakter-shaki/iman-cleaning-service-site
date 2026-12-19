@@ -10,61 +10,28 @@ function section(start, end) {
   assert(from >= 0 && to > from, start);
   return source.slice(from, to);
 }
-const noop = () => {};
-const fields = { requestedService: {}, propertyStatus: {}, constructionFinished: {}, contractorItemsRemoved: {} };
-const dialog = { hidden: true };
-const screening = {
-  elements: { constructionFinished: { focus: noop }, contractorItemsRemoved: {} },
-  reportValidity() { return Boolean(this.elements.constructionFinished.value && this.elements.contractorItemsRemoved.value); },
-  addEventListener(name, handler) { this[name] = handler; }
-};
-const back = { addEventListener(name, handler) { this[name] = handler; } };
-let propertyShown = false, status = '';
-const browser = vm.createContext({
-  state: {}, form: { elements: fields }, URLSearchParams, crmQuoteMode: false,
-  window: { location: { search: '?service=post' }, setTimeout(fn) { fn(); }, clearTimeout: noop },
-  document: { querySelector: noop, querySelectorAll: () => [back] },
-  qualificationCompleteOverlay: { hidden: true, querySelector: noop }, qualificationCompleteTimer: 0,
-  closeQualificationComplete: noop, wizardDialog: null, serviceChoiceMode: false, serviceChoiceButtons: [],
-  movingEligibilityOverlay: { hidden: true }, postConstructionScreeningOverlay: dialog,
-  postConstructionScreeningForm: screening, enterPropertyTypeChoice() { propertyShown = true; },
-  setStatus(_, message) { status = message; }, syncServiceChoice: noop, syncStageProgress: noop,
-  syncMobileQuestion: noop, invalidateDownstreamAfterEdit: noop, persistBookingDraft: noop
-});
-vm.runInContext([
-  section('  const preset =', '  const serviceAddress ='),
-  section('  const showQualificationComplete =', '  const showQuoteContact ='),
-  section('  const enterServiceChoice =', '  const enterRecurringDetails ='),
-  section('  const openPostConstructionScreening =', '  propertyTypeButtons.forEach'),
-  'showQualificationComplete();'
-].join('\n'), browser);
-assert.equal(browser.serviceChoiceMode, true);
-assert.equal(dialog.hidden, false);
-back.click();
-assert.equal(dialog.hidden, true);
-vm.runInContext('continueWithService(value("requestedService"))', browser);
-assert.equal(dialog.hidden, false);
-function submit(finished, removed) {
-  screening.elements.constructionFinished.value = finished;
-  screening.elements.contractorItemsRemoved.value = removed;
-  screening.submit({ preventDefault: noop });
-}
+const { routes, update, answers, run } = require('./service-list-fixture')('post');
 for (const invalid of ['', 'no', 'not-sure']) {
-  for (const answers of [[invalid, 'yes'], ['yes', invalid]]) {
-    submit(...answers);
-    assert.equal(dialog.hidden, false);
-    assert.equal(propertyShown, false);
-    if (invalid) assert.match(status, /all construction work is finished/);
+  for (const [constructionFinished, contractorItemsRemoved] of [[invalid, 'yes'], ['yes', invalid]]) {
+    const state = update({ constructionFinished, contractorItemsRemoved });
+    assert.equal(state.count, constructionFinished === 'yes' ? 2 : 1);
+    assert.equal(state.property, false);
+    assert.equal(state.canContinue, false);
+    if (invalid) assert.match(state.error, /all construction is finished/);
+    run('finishServiceList()');
+    assert.deepEqual(routes, ['questions']);
   }
 }
-submit('yes', 'yes');
-assert.equal(propertyShown, true);
-assert.equal(dialog.hidden, true);
-const eligibility = Object.fromEntries(Object.entries(fields).map(([name, field]) => [name, field.value]));
+assert.equal(update({ constructionFinished: 'yes', contractorItemsRemoved: 'yes' }).property, true);
+assert.equal(update({ propertyType: 'apartment' }).canContinue, true);
+const eligibility = answers();
+assert.equal(eligibility.propertyStatus, 'renovated');
 assert.equal(recommendResidentialService(eligibility).serviceKey, 'post');
-vm.runInContext('openPostConstructionScreening()', browser);
-submit('yes', 'no');
-assert.equal(fields.contractorItemsRemoved.value, '');
+assert.equal(update({ contractorItemsRemoved: 'no' }).canContinue, false);
+assert.equal(answers().propertyStatus, 'occupied');
+update({ contractorItemsRemoved: 'yes' });
+run('finishServiceList()');
+assert.deepEqual(routes, ['questions', 'home']);
 
 const normalize = vm.runInNewContext(
   section('  const restoreBookingDraft =', '    suspendDraftSaving = true;') + 'return draft; }; restoreBookingDraft',
@@ -84,4 +51,4 @@ Object.assign(draft.fields, eligibility);
 assert.equal(normalize(draft).state.package, undefined);
 Object.assign(draft.state, { serviceKey: 'post', pricingMode: 'post_formula' });
 assert.equal(normalize(draft), draft);
-console.log('Post-Construction direct link, readiness, Back and mismatched draft recovery passed.');
+console.log('Post-Construction direct link, readiness, edits and mismatched draft recovery passed.');

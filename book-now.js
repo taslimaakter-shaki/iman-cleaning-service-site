@@ -67,8 +67,7 @@
     bookingWizard.hidden = false;
     document.body.classList.add("booking-wizard-open");
     window.setTimeout(() => {
-      if (bookingWizard.hidden || (quoteContactOverlay && !quoteContactOverlay.hidden) ||
-          document.querySelector("[data-moving-eligibility]:not([hidden]), [data-post-construction-screening]:not([hidden])")) return;
+      if (bookingWizard.hidden || (quoteContactOverlay && !quoteContactOverlay.hidden)) return;
       wizardDialog?.scrollTo({ top: 0 });
       form.querySelector(".is-mobile-current [data-answer-choice], .is-mobile-current input:not([type='hidden']), [data-step]:not([hidden]) button")?.focus();
     }, 50);
@@ -322,16 +321,11 @@
   const qualificationRedirectReason = document.querySelector("[data-redirect-reason]");
   const qualificationRedirectContinue = document.querySelector("[data-redirect-continue]");
   const qualificationRedirectBack = document.querySelector("[data-redirect-back]");
-  const movingEligibilityOverlay = document.querySelector("[data-moving-eligibility]");
-  const movingEligibilityForm = document.querySelector("[data-moving-eligibility-form]");
-  const movingEligibilityStatus = document.querySelector("[data-moving-eligibility-status]");
-  const postConstructionScreeningOverlay = document.querySelector("[data-post-construction-screening]");
-  const postConstructionScreeningForm = document.querySelector("[data-post-construction-screening-form]");
+  const serviceList = form.querySelector(".booking-service-list");
+  const serviceScreens = Array.from(serviceList.querySelectorAll("[data-service-screen]"));
   const servicePreviewOverlay = document.querySelector("[data-service-preview-overlay]");
   const servicePreviewFrame = document.querySelector("[data-service-preview-frame]");
   const servicePreviewTitle = document.querySelector("[data-service-preview-title]");
-  const recurringWelcomeOverlay = document.querySelector("[data-recurring-welcome]");
-  const recurringWelcomeName = document.querySelector("[data-recurring-welcome-name]");
   const additionalCleaningNotice = document.querySelector("[data-additional-cleaning-notice]");
   const additionalCleaningNoticeContinue = document.querySelector("[data-additional-cleaning-notice-continue]");
   const quoteContactOverlay = document.querySelector("[data-quote-contact]");
@@ -372,7 +366,6 @@
   const recurringOrderNumberInput = form.elements.recurringOrderNumber;
   const recurringInitialButtons = Array.from(form.querySelectorAll("[data-recurring-initial]"));
   const recurringReference = form.querySelector("[data-recurring-reference]");
-  const recurringInitialDialog = document.querySelector("[data-recurring-initial-dialog]");
   let recurringInitialAnswer = "";
   let recurringPlanContext = null;
   let recurringVerifiedOrder = "";
@@ -381,25 +374,20 @@
   let recurringRepeatChallenge = "";
   const repeatVerification = form.querySelector("[data-recurring-repeat-verification]");
   const recurringManualEntry = form.elements.recurringManualEntry;
-  recurringManualEntry.addEventListener("change", () => {
+  const resetRepeatVerification = () => {
     recurringRepeatChallenge = "";
     form.elements.recurringRepeatCode.value = "";
     repeatVerification.hidden = true;
-    setStatus(document.querySelector("[data-eligibility-status]"), "");
-  });
+  };
   const recurringPlanPanel = form.querySelector("[data-recurring-plan-panel]");
   const recurringPlanSummary = form.querySelector("[data-recurring-plan-summary]");
-  recurringOrderNumberInput?.addEventListener("input", () => {
-    recurringVerifiedOrder = "";
-    recurringRepeatChallenge = "";
-    repeatVerification.hidden = true;
-    recurringPlanContext = null;
-    form.elements.recurringPlan.value = "";
-    recurringPlanPanel.hidden = true;
-    recurringPlanSummary.hidden = true;
-  });
-  const showRecurringInitialDialog = () => {
-    if (recurringInitialDialog && !recurringInitialDialog.open) recurringInitialDialog.showModal();
+  const recurringFirstVisit = form.querySelector("[data-recurring-first-visit]");
+  const recurringServiceStep = () => {
+    if (recurringInitialAnswer !== "yes") return "initial";
+    if (recurringRepeatChallenge && !recurringManualEntry.checked) return "code";
+    if (!recurringVerifiedOrder || recurringVerifiedOrder !== recurringOrderNumberInput.value.trim() ||
+        (recurringPlanContext?.repeatBooking && recurringPlanContext.locked && !recurringManualEntry.checked)) return "order";
+    return value("recurringPlan") ? "property" : "plan";
   };
   const syncRecurringDetails = () => {
     recurringInitialButtons.forEach(choice => {
@@ -407,35 +395,37 @@
       choice.classList.toggle("is-selected", selected);
       choice.setAttribute("aria-pressed", String(selected));
     });
-    recurringReference.hidden = recurringInitialAnswer !== "yes";
-    recurringPlanPanel.hidden = recurringInitialAnswer !== "yes" || !recurringVerifiedOrder || Boolean(recurringPlanContext?.locked);
-    recurringPlanSummary.hidden = recurringInitialAnswer !== "yes" || !recurringPlanContext?.plan;
+    const step = recurringServiceStep();
+    recurringFirstVisit.hidden = recurringInitialAnswer !== "no";
+    recurringReference.hidden = step === "initial";
+    repeatVerification.hidden = step !== "code";
+    recurringPlanPanel.hidden = !["plan", "property"].includes(step) || Boolean(recurringPlanContext?.locked);
+    recurringPlanSummary.hidden = recurringReference.hidden || !recurringPlanContext?.plan || !recurringPlanContext.locked;
     if (!recurringPlanSummary.hidden) {
       const { plan, percent, windowStart, windowEnd } = recurringPlanContext;
       recurringPlanSummary.textContent = `Your plan: ${plan === "biweekly" ? "Every two weeks" : plan === "weekly" ? "Weekly" : "Monthly"} · ${percent}% off. Next cleaning window: ${windowStart} to ${windowEnd}. Contact us to change plans.`;
     }
   };
   recurringInitialButtons.forEach(button => button.addEventListener("click", () => {
+    if (recurringInitialAnswer !== button.dataset.recurringInitial) resetRepeatVerification();
     recurringInitialAnswer = button.dataset.recurringInitial;
-    syncRecurringDetails();
-    setStatus(document.querySelector("[data-eligibility-status]"), "");
-    if (recurringInitialAnswer === "no") showRecurringInitialDialog();
-    else recurringOrderNumberInput?.focus();
+    invalidateDownstreamAfterEdit();
+    revealServiceAnswer(button.closest('[role="listitem"]'));
   }));
-  const reviewRecurringAnswer = () => {
-    recurringInitialDialog.close();
-    recurringInitialButtons[0]?.focus();
-  };
-  recurringInitialDialog?.querySelector("[data-recurring-review]").addEventListener("click", reviewRecurringAnswer);
-  recurringInitialDialog?.addEventListener("cancel", event => {
-    event.preventDefault();
-    reviewRecurringAnswer();
+  recurringManualEntry.addEventListener("change", () => {
+    resetRepeatVerification();
+    revealServiceAnswer(recurringReference);
   });
-  recurringInitialDialog?.querySelector("[data-recurring-change-service]").addEventListener("click", () => {
-    recurringInitialDialog.close();
+  recurringOrderNumberInput.addEventListener("input", () => {
+    recurringVerifiedOrder = "";
+    resetRepeatVerification();
+    recurringPlanContext = null;
+    form.elements.recurringPlan.value = "";
     setStatus(document.querySelector("[data-eligibility-status]"), "");
-    enterServiceChoice();
+    syncServiceList();
   });
+  form.elements.recurringPlan.addEventListener("change", () => revealServiceAnswer(recurringPlanPanel));
+  form.elements.recurringRepeatCode.addEventListener("input", () => syncServiceList());
   const serviceChoiceButtons = Array.from(form.querySelectorAll("[data-booking-service]"));
   const propertyTypeForm = form.querySelector("[data-property-type-form]");
   const propertyTypeButtons = Array.from(form.querySelectorAll("[data-booking-property-type]"));
@@ -475,7 +465,6 @@
   const sameDaySubmit = document.querySelector("[data-submit-same-day]");
   const commercialCallLink = document.querySelector("[data-commercial-call]");
   let pendingQualificationUrl = "";
-  let recurringWelcomeTimer = 0;
   // Keep the draft key. Page 0 is the category and page 1 is the entire residential list.
   let mobileQuestionIndex = 0;
   let organizationMode = false;
@@ -1151,7 +1140,7 @@
     return false;
   };
   const buildAnswerChoices = () => {
-    allMobileQuestions.forEach((question, questionIndex) => {
+    [...allMobileQuestions, ...serviceScreens].forEach((question, questionIndex) => {
       question.querySelectorAll("select").forEach((select, selectIndex) => {
         if (question.querySelector(`[data-answer-options-for="${select.name}"]`)) return;
         const questionTitle = select.closest(".booking-condition-question")?.querySelector("h3") || question.querySelector("h2");
@@ -1553,6 +1542,7 @@
     if (state.step === 2) return 5;
     if (state.step === 3) return 6;
     if (state.step === 4) return 7;
+    if (serviceChoiceMode) return 2;
     if (organizationPath) return organizationMode ? 2 : 1;
     if (conditionMode) return 4;
     if (quoteDetailsMode) {
@@ -1560,7 +1550,7 @@
       const questions = pricingDetailQuestions(current, value("requestedService"));
       return HOME_DETAIL_KEYS.has(questions[state.currentDetailQuestionIndex]?.key) ? 3 : 4;
     }
-    if (serviceChoiceMode || recurringDetailsMode || propertyTypeMode || unitCountMode) return 2;
+    if (recurringDetailsMode || propertyTypeMode || unitCountMode) return 2;
     return 1;
   };
   const stageIsApplicable = (stageNumber) => (
@@ -1953,6 +1943,100 @@
     }
     return { visibleQuestions, blockedAt: null };
   };
+  // Screen only the selected service. A later answer must never override a failed prerequisite.
+  const serviceScreening = (service) => {
+    if (service === "move") {
+      const direction = value("movingDirection");
+      if (!["move-in", "move-out"].includes(direction)) return { count: 1 };
+      const empty = value("emptyByService");
+      return { count: 2, ready: empty === "yes", error: empty && empty !== "yes"
+        ? qualificationRedirects.moving_not_empty.description : "" };
+    }
+    if (service === "post") {
+      const finished = value("constructionFinished");
+      const removed = value("contractorItemsRemoved");
+      const answer = finished === "yes" ? removed : finished;
+      return { count: finished === "yes" ? 2 : 1, ready: answer === "yes",
+        error: answer && answer !== "yes"
+          ? "We can provide post-construction cleaning only once all construction is finished and the contractor’s tools, unused materials, and equipment have been removed." : "" };
+    }
+    return { count: 0, ready: true };
+  };
+  const syncServiceScreening = () => {
+    const service = value("requestedService");
+    const { count, ready, error } = serviceScreening(service);
+    const visible = serviceScreens.filter(row => row.dataset.serviceScreen === service).slice(0, count);
+    for (const row of serviceScreens) {
+      row.hidden = !visible.includes(row);
+      if (row.hidden) continue;
+      syncAnswerChoices(row);
+      const message = row.querySelector(".booking-eligibility-error");
+      const group = row.querySelector("[data-answer-options]");
+      message.textContent = row === visible.at(-1) && error ? error : "";
+      if (message.textContent) group.setAttribute("aria-describedby", message.id);
+      else group.removeAttribute("aria-describedby");
+    }
+    form.elements.propertyStatus.value = ready && service === "move" ? "moving"
+      : ready && service === "post" ? "renovated" : "occupied";
+    if (service === "move" && ready) form.dataset.movingDirection = value("movingDirection");
+    else delete form.dataset.movingDirection;
+    return ready;
+  };
+  const validServiceUnits = () => {
+    const n = Number(value("unitCount"));
+    if (!Number.isInteger(n) || n < 1 || n > 10) return false;
+    if (value("propertyType") === "house") {
+      const levels = JSON.parse(value("houseFloorSelection") || "[]");
+      return levels.length === n && (!levels.some(level => level.startsWith("Other floor")) ||
+        (form.elements.houseOtherCount.value !== "" && form.elements.houseOtherCount.checkValidity()));
+    }
+    return n >= 5 || !form.querySelector('[name="houseFloorChoice"][value="5+"]:checked');
+  };
+  const serviceNext = (visible, label = "Continue") => {
+    eligibilityContinue.hidden = !visible;
+    eligibilityContinue.style.display = visible ? "" : "none";
+    eligibilityButtonLabel.textContent = label;
+  };
+  const syncServiceList = () => {
+    const ready = syncServiceScreening();
+    if (recurringDetailsMode) syncRecurringDetails();
+    const recurringStep = recurringDetailsMode ? recurringServiceStep() : "";
+    const showProperty = ready && (!recurringStep || recurringStep === "property");
+    propertyTypeForm.hidden = !showProperty;
+    syncPropertyTypeChoice();
+    const showCount = showProperty && Boolean(value("propertyType")) && !skipApartmentCount();
+    if (showCount && unitCountForm.hidden) {
+      prepareUnitCount();
+      syncUnitCount();
+    }
+    unitCountForm.hidden = !showCount;
+    if (recurringStep === "order") {
+      serviceNext(Boolean(recurringOrderNumberInput.value.trim()), "Verify order");
+    } else if (recurringStep === "code") {
+      serviceNext(Boolean(value("recurringRepeatCode").trim()));
+    } else {
+      serviceNext(showProperty && Boolean(value("propertyType")) && (!showCount || validServiceUnits()));
+    }
+  };
+  const revealServiceAnswer = (current) => {
+    if (crmQuoteMode || serviceList.hidden) return;
+    setStatus(document.querySelector("[data-eligibility-status]"), "");
+    syncServiceList();
+    const rows = Array.from(serviceList.querySelectorAll('[role="listitem"]')).filter(row => !row.closest("[hidden]"));
+    const error = current.querySelector(".booking-eligibility-error:not([hidden]):not(:empty)");
+    const next = error || rows[rows.indexOf(current) + 1] || eligibilityContinue;
+    if (!next.hidden) next.scrollIntoView({ block: "nearest", behavior: "instant" });
+    syncStageProgress();
+    persistBookingDraft();
+  };
+  const finishServiceList = () => {
+    syncServiceList();
+    if (propertyTypeForm.hidden || !value("propertyType")) return;
+    if (skipApartmentCount()) form.elements.unitCount.value = "1";
+    else if (!validServiceUnits()) return;
+    setStatus(document.querySelector("[data-eligibility-status]"), "");
+    enterQuoteDetails();
+  };
   const syncMobileQuestion = () => {
     if (crmQuoteMode) crmReply({type:'crm-quote-step'});
     const activeQuestions = mobileQuestions();
@@ -1961,6 +2045,7 @@
     const { visibleQuestions, blockedAt } = onEligibility
       ? eligibilityPageState(activeQuestions) : { visibleQuestions: [] };
     eligibilityList.hidden = !onEligibility || mobileQuestionIndex === 0;
+    serviceList.hidden = !(organizationMode || recurringDetailsMode || propertyTypeMode || unitCountMode);
     syncStageProgress();
     if (eligibilityContinue) {
       if (eligibilityList.hidden) eligibilityContinue.hidden = false;
@@ -2001,6 +2086,7 @@
       return;
     }
     if (organizationMode) {
+      serviceScreens.forEach(row => { row.hidden = true; });
       if (serviceChoiceForm) serviceChoiceForm.hidden = true;
       if (recurringDetailsForm) recurringDetailsForm.hidden = true;
       if (propertyTypeForm) propertyTypeForm.hidden = true;
@@ -2009,20 +2095,17 @@
       if (organizationForm) organizationForm.hidden = false;
       if (mobileQuestionNav) mobileQuestionNav.hidden = false;
       setQuestionMeta("Hourly Organization Service details · Next: Your quote", "About 1 min left");
-      if (eligibilityButtonLabel) eligibilityButtonLabel.textContent = crmQuoteMode ? "Continue" : "See my price";
+      if (eligibilityButtonLabel) eligibilityButtonLabel.textContent = "Continue";
       return;
     }
-    if (recurringDetailsMode) {
-      syncRecurringDetails();
-      if (organizationForm) organizationForm.hidden = true;
-      if (serviceChoiceForm) serviceChoiceForm.hidden = true;
-      if (propertyTypeForm) propertyTypeForm.hidden = true;
-      if (unitCountForm) unitCountForm.hidden = true;
-      if (quoteDetailsForm) quoteDetailsForm.hidden = true;
-      if (recurringDetailsForm) recurringDetailsForm.hidden = false;
+    if (!crmQuoteMode && !serviceList.hidden) {
+      organizationForm.hidden = true;
+      serviceChoiceForm.hidden = true;
+      recurringDetailsForm.hidden = !recurringDetailsMode;
+      quoteDetailsForm.hidden = true;
       if (mobileQuestionNav) mobileQuestionNav.hidden = false;
-      setQuestionMeta("Recurring cleaning verification · Next: Home details", "About 4 min left");
-      if (eligibilityButtonLabel) eligibilityButtonLabel.textContent = "Continue";
+      setQuestionMeta("Service · Next: Home details", "About 4 min left");
+      syncServiceList();
       return;
     }
     if (quoteDetailsMode) {
@@ -2316,8 +2399,6 @@
     if (!selectedService) enterServiceChoice();
     else if (selectedService === "hourly") enterOrganizationDetails();
     else if (selectedService === "recurring") enterRecurringDetails();
-    else if (selectedService === "move" && !crmQuoteMode) openMovingEligibility();
-    else if (selectedService === "post" && !crmQuoteMode) openPostConstructionScreening();
     else if (crmQuoteMode && value("propertyType")) enterUnitCountChoice();
     else enterPropertyTypeChoice();
   };
@@ -2361,8 +2442,8 @@
         : "<strong>Choose 4–23 work-hours.</strong>";
     }
     syncMobileQuestion();
-    wizardDialog?.scrollTo({ top: 0, behavior: "smooth" });
-    window.setTimeout(() => organizationHoursInput?.focus(), 40);
+    wizardDialog?.scrollTo({ top: 0, behavior: "instant" });
+    organizationHoursInput?.focus({ preventScroll: true });
   };
   const enterServiceChoice = () => {
     conditionMode = false;
@@ -2375,7 +2456,7 @@
     syncMobileQuestion();
     wizardDialog?.scrollTo({ top: 0, behavior: "smooth" });
     window.setTimeout(() => {
-      if (!movingEligibilityOverlay.hidden || !postConstructionScreeningOverlay.hidden) return;
+      if (!serviceChoiceMode) return;
       const selected = serviceChoiceButtons.find((button) => button.classList.contains("is-selected"));
       (selected || serviceChoiceButtons[0])?.focus();
     }, 40);
@@ -2389,8 +2470,8 @@
     unitCountMode = false;
     quoteDetailsMode = false;
     syncMobileQuestion();
-    wizardDialog?.scrollTo({ top: 0, behavior: "smooth" });
-    window.setTimeout(() => (recurringInitialAnswer === "yes" ? recurringOrderNumberInput : recurringInitialButtons[0])?.focus(), 40);
+    wizardDialog?.scrollTo({ top: 0, behavior: "instant" });
+    recurringInitialButtons[0]?.focus({ preventScroll: true });
   };
   const enterPropertyTypeChoice = () => {
     conditionMode = false;
@@ -2401,26 +2482,16 @@
     unitCountMode = false;
     quoteDetailsMode = false;
     syncMobileQuestion();
-    wizardDialog?.scrollTo({ top: 0, behavior: "smooth" });
-    window.setTimeout(() => {
-      const selected = propertyTypeButtons.find((button) => button.classList.contains("is-selected"));
-      (selected || propertyTypeButtons[0])?.focus();
-    }, 40);
+    wizardDialog?.scrollTo({ top: 0, behavior: "instant" });
+    const first = serviceList.querySelector("[data-service-screen]:not([hidden])");
+    const target = first ? questionFocusTarget(first) :
+      propertyTypeButtons.find(button => button.classList.contains("is-selected")) || propertyTypeButtons[0];
+    target?.focus({ preventScroll: true });
   };
   // Preserve staff controls and previously saved multi-unit quotes.
   const skipApartmentCount = () => !crmQuoteMode && value("propertyType") === "apartment"
     && selectedUnitCount() === 1 && state.unitDetails.length <= 1;
-  const enterUnitCountChoice = () => {
-    if (skipApartmentCount()) {
-      form.elements.unitCount.value = "1";
-      enterQuoteDetails();
-      return;
-    }
-    conditionMode = false;
-    organizationMode = false;
-    serviceChoiceMode = false;
-    propertyTypeMode = false;
-    unitCountMode = true;
+  const prepareUnitCount = () => {
     const house = value("propertyType") === "house";
     const apartment = value("propertyType") === "apartment";
     const choiceMode = apartment;
@@ -2450,12 +2521,27 @@
     paragraphs[2].hidden = !house;
     unitCountValue.min = choiceMode && Number(value("unitCount")) >= 5 ? "5" : "1";
     unitCountForm.querySelector(".booking-unit-counter").hidden = house || (choiceMode && Number(value("unitCount")) < 5);
+  };
+  const enterUnitCountChoice = () => {
+
+    if (skipApartmentCount()) {
+      form.elements.unitCount.value = "1";
+      enterQuoteDetails();
+      return;
+    }
+    conditionMode = false;
+    organizationMode = false;
+    serviceChoiceMode = false;
+    propertyTypeMode = false;
+    unitCountMode = true;
+    prepareUnitCount();
     quoteDetailsMode = false;
     syncMobileQuestion();
     wizardDialog?.scrollTo({ top: 0, behavior: "smooth" });
     window.setTimeout(() => unitCountIncrease?.focus(), 40);
   };
   const enterQuoteDetailsAtStage = (homeDetails = true, target = null) => {
+    recurringDetailsMode = false;
     conditionMode = false;
     organizationMode = false;
     serviceChoiceMode = false;
@@ -2545,17 +2631,8 @@
   });
   const exitQuoteDetails = () => {
     quoteDetailsMode = false;
-    if (skipApartmentCount()) return enterPropertyTypeChoice();
-    enterUnitCountChoice();
-  };
-  const exitUnitCountChoice = () => {
-    unitCountMode = false;
-    enterPropertyTypeChoice();
-  };
-  const exitPropertyTypeChoice = () => {
-    propertyTypeMode = false;
-    if (value("requestedService") === "recurring") enterRecurringDetails();
-    else enterServiceChoice();
+    if (crmQuoteMode) enterUnitCountChoice();
+    else continueWithService(value("requestedService"));
   };
   const exitServiceChoice = () => {
     organizationMode = false;
@@ -3622,16 +3699,14 @@
   serviceChoiceButtons.forEach((button) => {
     button.addEventListener("click", () => {
       const selectedService = button.dataset.bookingService;
-      if (selectedService === "move" && !crmQuoteMode) {
-        openMovingEligibility();
-        return;
-      }
-      if (selectedService === "post" && !crmQuoteMode) {
-        openPostConstructionScreening();
-        return;
+      if (value("requestedService") !== selectedService && !crmQuoteMode) {
+        for (const row of serviceScreens) questionControl(row).value = "";
+        delete form.dataset.movingDirection;
+        resetRepeatVerification();
+        state.serviceKey = "";
       }
       form.elements.requestedService.value = selectedService;
-      form.elements.propertyStatus.value = selectedService === "move" ? "moving" : "occupied";
+      form.elements.propertyStatus.value = crmQuoteMode && selectedService === "move" ? "moving" : "occupied";
       invalidateDownstreamAfterEdit();
       syncServiceChoice();
       syncStageProgress();
@@ -3676,104 +3751,15 @@
   document.querySelectorAll("[data-close-service-preview]").forEach((control) => {
     control.addEventListener("click", closeServicePreview);
   });
-  const openMovingEligibility = () => {
-    // Back and "Choose another service" must lead to the menu even on a direct link.
-    if (!serviceChoiceMode) enterServiceChoice();
-    if (movingEligibilityStatus) setStatus(movingEligibilityStatus, "");
-    movingEligibilityForm.elements.movingDirection.value = value("movingDirection");
-    movingEligibilityForm.elements.movingEmpty.value = value("emptyByService");
-    movingEligibilityOverlay.hidden = false;
-    window.setTimeout(() => {
-      if (!movingEligibilityOverlay.hidden) movingEligibilityForm.elements.movingDirection.focus();
-    }, 40);
-  };
-  const closeMovingEligibility = () => {
-    if (movingEligibilityOverlay) movingEligibilityOverlay.hidden = true;
-    serviceChoiceButtons.find((button) => button.dataset.bookingService === "move")?.focus();
-  };
-  document.querySelectorAll("[data-moving-eligibility-back]").forEach((control) => {
-    control.addEventListener("click", closeMovingEligibility);
-  });
-  movingEligibilityForm?.addEventListener("submit", (event) => {
-    event.preventDefault();
-    if (!movingEligibilityForm.reportValidity()) return;
-    const direction = movingEligibilityForm.elements.movingDirection.value;
-    const isEmpty = movingEligibilityForm.elements.movingEmpty.value;
-    if (isEmpty !== "yes") {
-      form.elements.requestedService.value = "";
-      form.elements.propertyStatus.value = "occupied";
-      form.elements.movingDirection.value = "";
-      form.elements.emptyByService.value = "";
-      delete form.dataset.movingDirection;
-      invalidateDownstreamAfterEdit();
-      syncServiceChoice();
-      closeMovingEligibility();
-      showQualificationRedirect("moving_not_empty");
-      return;
-    }
-    form.elements.requestedService.value = "move";
-    form.elements.propertyStatus.value = "moving";
-    form.elements.movingDirection.value = direction;
-    form.elements.emptyByService.value = isEmpty;
-    form.dataset.movingDirection = direction;
-    invalidateDownstreamAfterEdit();
-    syncServiceChoice();
-    syncStageProgress();
-    setStatus(document.querySelector("[data-eligibility-status]"), "");
-    closeMovingEligibility();
-    persistBookingDraft();
-    enterPropertyTypeChoice();
-  });
-  const openPostConstructionScreening = () => {
-    if (!serviceChoiceMode) enterServiceChoice();
-    setStatus(document.querySelector("[data-post-construction-screening-status]"), "");
-    postConstructionScreeningForm.elements.constructionFinished.value = value("constructionFinished");
-    postConstructionScreeningForm.elements.contractorItemsRemoved.value = value("contractorItemsRemoved");
-    postConstructionScreeningOverlay.hidden = false;
-    window.setTimeout(() => {
-      if (!postConstructionScreeningOverlay.hidden) postConstructionScreeningForm.elements.constructionFinished.focus();
-    }, 40);
-  };
-  const closePostConstructionScreening = () => {
-    if (postConstructionScreeningOverlay) postConstructionScreeningOverlay.hidden = true;
-    serviceChoiceButtons.find((button) => button.dataset.bookingService === "post")?.focus();
-  };
-  document.querySelectorAll("[data-post-construction-screening-back]").forEach((control) => {
-    control.addEventListener("click", closePostConstructionScreening);
-  });
-  postConstructionScreeningForm?.addEventListener("submit", (event) => {
-    event.preventDefault();
-    if (!postConstructionScreeningForm.reportValidity()) return;
-    const constructionFinished = postConstructionScreeningForm.elements.constructionFinished.value;
-    const contractorItemsRemoved = postConstructionScreeningForm.elements.contractorItemsRemoved.value;
-    if (constructionFinished !== "yes" || contractorItemsRemoved !== "yes") {
-      if (value("requestedService") === "post") {
-        form.elements.propertyStatus.value = "occupied";
-        form.elements.constructionFinished.value = "";
-        form.elements.contractorItemsRemoved.value = "";
-        invalidateDownstreamAfterEdit();
-      }
-      const status = document.querySelector("[data-post-construction-screening-status]");
-      setStatus(status, "We cannot provide post-construction cleaning unless all construction work is finished and all contractor tools, unused materials, and equipment will be removed before the appointment.");
-      return;
-    }
-    form.elements.requestedService.value = "post";
-    form.elements.propertyStatus.value = "renovated";
-    form.elements.constructionFinished.value = constructionFinished;
-    form.elements.contractorItemsRemoved.value = contractorItemsRemoved;
-    invalidateDownstreamAfterEdit();
-    syncServiceChoice();
-    syncStageProgress();
-    setStatus(document.querySelector("[data-eligibility-status]"), "");
-    closePostConstructionScreening();
-    persistBookingDraft();
-    enterPropertyTypeChoice();
+  serviceScreens.forEach(row => {
+    questionControl(row).addEventListener("change", () => revealServiceAnswer(row));
   });
   syncServiceChoice();
   propertyTypeButtons.forEach((button) => {
     button.addEventListener("click", () => {
       const selectedPropertyType = button.dataset.bookingPropertyType;
       if (value("propertyType") !== selectedPropertyType) {
+        unitCountForm.hidden = true;
         form.elements.unitCount.value = "";
         form.elements.houseFloorSelection.value = "[]";
         form.elements.housePetAnswers.value = "{}";
@@ -3786,6 +3772,7 @@
       }
       form.elements.propertyType.value = selectedPropertyType;
       invalidateDownstreamAfterEdit();
+      if (!crmQuoteMode) return revealServiceAnswer(propertyTypeForm);
       syncPropertyTypeChoice();
       syncStageProgress();
       setStatus(document.querySelector("[data-eligibility-status]"), "");
@@ -3808,6 +3795,7 @@
     const byFloor = new Map(previous.map((floor, index) => [floor, state.unitDetails[index]]));
     const petSource = state.unitDetails[state.unitDetails.length - 1] || {};
     const pets = { ...JSON.parse(form.elements.housePetAnswers.value || "{}"), ...Object.fromEntries(Array.from(PROPERTY_PET_KEYS).filter(key => petSource[key] !== undefined && petSource[key] !== "").map(key => [key, petSource[key]])) };
+    setStatus(document.querySelector("[data-eligibility-status]"), "");
     form.elements.housePetAnswers.value = JSON.stringify(pets);
     const selected = Array.from(form.querySelectorAll('[data-house-level]:checked'), item => item.value);
     const other = selected.includes("Other floor");
@@ -3871,6 +3859,11 @@
     syncUnitCount();
     syncStageProgress();
   });
+  const syncServiceUnits = () => {
+    if (!crmQuoteMode && !unitCountForm.hidden) serviceNext(validServiceUnits());
+  };
+  unitCountForm.addEventListener("change", syncServiceUnits);
+  unitCountForm.addEventListener("input", syncServiceUnits);
   syncPropertyTypeChoice();
   syncUnitCount();
   form.querySelector("[data-question-back]")?.addEventListener("click", () => {
@@ -3888,13 +3881,8 @@
       persistBookingDraft();
       return;
     }
-    if (organizationMode) {
-      if (crmQuoteMode) { enterServiceChoice(); return; }
-      exitServiceChoice();
-      return;
-    }
-    if (recurringDetailsMode) {
-      recurringDetailsMode = false;
+    if (organizationMode || recurringDetailsMode || unitCountMode || propertyTypeMode) {
+      setStatus(document.querySelector("[data-eligibility-status]"), "");
       enterServiceChoice();
       return;
     }
@@ -3946,15 +3934,6 @@
         return;
       }
       exitQuoteDetails();
-      return;
-    }
-    if (unitCountMode) {
-      if (crmQuoteMode) { enterServiceChoice(); return; }
-      exitUnitCountChoice();
-      return;
-    }
-    if (propertyTypeMode) {
-      exitPropertyTypeChoice();
       return;
     }
     if (serviceChoiceMode) {
@@ -4087,8 +4066,7 @@
     }
     if (recurringDetailsMode) {
       if (recurringInitialAnswer !== "yes") {
-        if (recurringInitialAnswer === "no") showRecurringInitialDialog();
-        else {
+        if (!recurringInitialAnswer) {
           setStatus(status, "Please tell us whether you’ve already had an initial cleaning with us.");
           recurringInitialButtons[0]?.focus();
         }
@@ -4100,7 +4078,16 @@
         recurringOrderNumberInput?.focus();
         return;
       }
-      if (recurringRepeatChallenge && !recurringManualEntry.checked) {
+      const step = recurringServiceStep();
+      if (step === "property") {
+        if (!value("propertyType") || (!skipApartmentCount() && !validServiceUnits())) return;
+        if (recurringPlanContext?.plan === value("recurringPlan")) {
+          finishServiceList();
+          return;
+        }
+      }
+      if (step === "code") {
+        if (!value("recurringRepeatCode").trim()) return;
         const button = document.querySelector("[data-check-eligibility]");
         button.disabled = true;
         recurringManualEntry.disabled = true;
@@ -4142,8 +4129,8 @@
           goToStep(3);
           setStatus(status, "");
         } catch (error) {
-          recurringRepeatChallenge = "";
-          repeatVerification.hidden = true;
+          resetRepeatVerification();
+          syncServiceList();
           setStatus(status, error.message || "Please try again.", "error");
         } finally {
           button.disabled = false;
@@ -4151,7 +4138,7 @@
         }
         return;
       }
-      if (recurringVerifiedOrder === previousOrderNumber && !form.elements.recurringPlan.value) {
+      if (step === "plan") {
         setStatus(status, "Choose weekly, biweekly, or monthly cleaning to continue.");
         form.elements.recurringPlan.focus();
         return;
@@ -4167,13 +4154,14 @@
           body: JSON.stringify({ previousOrderNumber, lookupOnly: true, recurringPlan: recurringVerifiedOrder === previousOrderNumber ? value("recurringPlan") : "" })
         });
         const data = await response.json().catch(() => ({}));
+        if (!recurringDetailsMode || recurringInitialAnswer !== "yes" || previousOrderNumber !== recurringOrderNumberInput.value.trim()) return;
         if (!response.ok) throw new Error(data.error || "We could not verify that completed cleaning.");
         setStatus(status, "");
         recurringVerifiedOrder = previousOrderNumber;
         recurringPlanContext = data;
-        syncRecurringDetails();
         if (!data.plan) {
-          form.elements.recurringPlan.focus();
+          revealServiceAnswer(recurringReference);
+          form.elements.recurringPlan.focus({ preventScroll: true });
           return;
         }
         form.elements.recurringPlan.value = data.plan;
@@ -4181,25 +4169,15 @@
           const sent = await fetch("/api/booking/recurring-discount", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "request-repeat-code", previousOrderNumber }) });
           const challenge = await sent.json();
           if (!sent.ok) throw new Error(challenge.error || "We could not send your verification code.");
+          if (!recurringDetailsMode || recurringInitialAnswer !== "yes" || previousOrderNumber !== recurringOrderNumberInput.value.trim()) return;
           recurringRepeatChallenge = challenge.challenge;
-          repeatVerification.hidden = false;
+          revealServiceAnswer(recurringReference);
           setStatus(status, `A verification code was sent to ${challenge.destination}.`, "info");
           form.elements.recurringRepeatCode.focus();
           return;
         }
-        if (recurringWelcomeName) recurringWelcomeName.textContent = data.firstName || "customer";
-        if (recurringWelcomeOverlay) {
-          window.clearTimeout(recurringWelcomeTimer);
-          recurringWelcomeOverlay.hidden = false;
-          window.setTimeout(() => recurringWelcomeOverlay.querySelector(".booking-complete-dialog")?.focus(), 40);
-          recurringWelcomeTimer = window.setTimeout(() => {
-            recurringWelcomeTimer = 0;
-            recurringWelcomeOverlay.hidden = true;
-            enterPropertyTypeChoice();
-          }, 3000);
-        } else {
-          enterPropertyTypeChoice();
-        }
+        if (step === "property") finishServiceList();
+        else revealServiceAnswer(recurringReference);
       } catch (error) {
         setStatus(status, error.message || "We could not verify that completed cleaning.", "error");
         recurringOrderNumberInput?.focus();
@@ -4207,6 +4185,10 @@
         continueButton.disabled = false;
         recurringManualEntry.disabled = false;
       }
+      return;
+    }
+    if (!crmQuoteMode && (propertyTypeMode || unitCountMode)) {
+      finishServiceList();
       return;
     }
     if (propertyTypeMode) {
@@ -5077,7 +5059,7 @@
         openWizard();
         goToStep(1);
         if (needsMovingCheck) {
-          openMovingEligibility();
+          enterPropertyTypeChoice();
           return;
         }
         enterOrganizationDetails();
@@ -5284,7 +5266,12 @@
       openWizard();
       syncServiceChoice();
       syncPropertyTypeChoice();
-      if (unitCountMode) enterUnitCountChoice();
+      if (unitCountMode && crmQuoteMode) enterUnitCountChoice();
+      else if (unitCountMode || propertyTypeMode) {
+        unitCountMode = false;
+        recurringDetailsMode = value("requestedService") === "recurring";
+        propertyTypeMode = !recurringDetailsMode;
+      }
       syncUnitCount();
       allMobileQuestions.forEach(syncAnswerChoices);
       syncMobileQuestion();
@@ -5334,8 +5321,7 @@
       if (restoredStep === 4) syncCheckoutReview();
       goToStep(restoredStep);
       closeZipGate();
-      if (needsMovingCheck) openMovingEligibility();
-      if (needsConstructionCheck) openPostConstructionScreening();
+      if (needsMovingCheck || needsConstructionCheck) enterPropertyTypeChoice();
       const saveCopy = document.querySelector("[data-booking-save-copy]");
       if (saveCopy) saveCopy.textContent = "Saved progress restored";
       suspendDraftSaving = false;

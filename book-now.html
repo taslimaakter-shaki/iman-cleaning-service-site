@@ -25,7 +25,7 @@
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-6MEJH73E0H');</script>
   <link rel="stylesheet" href="./design-system.css">
   <link rel="stylesheet" href="./site.css?v=20260929-restored-menu-size">
-  <link rel="stylesheet" href="./booking.css?v=20261219-eligibility-list">
+  <link rel="stylesheet" href="./booking.css?v=20261219-service-list">
   <link rel="stylesheet" href="/service-agreement.css?v=20261219-v3">
   <link rel="stylesheet" href="./booking-holiday-offer.css?v=20261204-snow">
   <script type="application/ld+json">
@@ -145,10 +145,6 @@
               <div class="booking-fields" data-mobile-questions>
               <input type="hidden" name="propertyStatus" value="occupied">
               <input type="hidden" name="requestedService" value="">
-              <input type="hidden" name="movingDirection" value="">
-              <input type="hidden" name="emptyByService" value="">
-              <input type="hidden" name="constructionFinished" value="">
-              <input type="hidden" name="contractorItemsRemoved" value="">
               <input type="hidden" name="propertyType" value="">
               <input type="hidden" name="unitCount" value="">
               <input type="hidden" name="firstName" value="">
@@ -213,15 +209,6 @@
                 </li>
               </ol>
               </div>
-              <div class="booking-organization-form" data-organization-form hidden>
-                <div class="booking-fields booking-organization-safety-grid">
-                  <label class="booking-field-wide">
-                    <span data-hourly-details-title>How many total labor-hours do you need?</span>
-                    <input name="organizationHours" type="number" min="4" max="23" step="1" value="4" aria-label="Total labor-hours">
-                    <small class="booking-service-guide" data-hourly-details-help><strong>Choose 4–23 work-hours.</strong></small>
-                  </label>
-                </div>
-              </div>
               <div class="booking-service-choice-form" data-service-choice-form hidden>
                 <h2>What kind of service are you looking for?</h2>
                 <div class="booking-service-choice-options" role="group" aria-label="Cleaning service">
@@ -261,89 +248,138 @@
                   </div>
                 </div>
               </div>
-              <div class="booking-organization-form" data-recurring-details-form hidden>
-                <h2>Have you already had an initial cleaning with us?</h2>
-                <div class="booking-service-choice-options" role="group" aria-label="Previous cleaning with IMAN">
-                  <button type="button" class="booking-answer-choice" data-recurring-initial="yes" aria-pressed="false"><span><strong>Yes</strong><small>I’ve had an initial cleaning with IMAN.</small></span><i aria-hidden="true">✓</i></button>
-                  <button type="button" class="booking-answer-choice" data-recurring-initial="no" aria-pressed="false"><span><strong>No</strong><small>This will be my first cleaning with IMAN.</small></span><i aria-hidden="true">✓</i></button>
+              <div class="booking-service-list" role="list" aria-label="Service details" hidden>
+                <div class="booking-organization-form" role="listitem" data-organization-form hidden>
+                  <h2 id="service-hours" data-hourly-details-title>How many total labor-hours do you need?</h2>
+                  <div class="booking-fields booking-organization-safety-grid">
+                    <label class="booking-field-wide">
+                      <input name="organizationHours" type="number" min="4" max="23" step="1" value="4" aria-labelledby="service-hours">
+                      <small class="booking-service-guide" data-hourly-details-help><strong>Choose 4–23 work-hours.</strong></small>
+                    </label>
+                  </div>
                 </div>
-                <div data-recurring-reference hidden>
-                <h3>What is your previous order number or booking reference?</h3>
-                <p class="booking-service-guide">Enter the order number or booking reference from your booking confirmation. It must belong to a completed, paid cleaning—not an unbooked quote. We’ll apply the eligible recurring discount after you choose your new appointment date.</p>
-                <div class="booking-fields">
-                  <label class="booking-field-wide">
-                    <span>Previous order number or booking reference</span>
-                    <input name="recurringOrderNumber" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="100" placeholder="Order number or BK-… booking reference">
-                  </label>
+                <div role="listitem" data-service-screen="move" hidden>
+                  <h2>Is this a move-in or move-out cleaning?</h2>
+                  <select name="movingDirection">
+                    <option value="" selected disabled>Select one</option>
+                    <option value="move-in">Move-in cleaning</option>
+                    <option value="move-out">Move-out cleaning</option>
+                  </select>
                 </div>
-                <label class="booking-quote-sms-consent">
-                  <input type="checkbox" name="recurringManualEntry">
-                  <span>My email and phone have changed. I’ll enter my cleaning details and verify my service address.</span>
-                </label>
-              </div>
-                <div data-recurring-plan-panel hidden>
-                  <h3>Choose your recurring cleaning plan</h3>
-                  <p>Your plan is saved when your booking is confirmed. Contact us if you need to change it later.</p>
-                  <label>Cleaning frequency
-                    <select name="recurringPlan"><option value="">Choose a plan</option><option value="weekly">Weekly — 20% off · every 7–12 days</option><option value="biweekly">Every two weeks — 15% off · every 13–24 days</option><option value="monthly">Monthly — 10% off · every 25–40 days</option></select>
-                  </label>
+                <div role="listitem" data-service-screen="move" hidden>
+                  <h2>Will the property be completely empty or mostly empty at the time of cleaning?</h2>
+                  <select name="emptyByService">
+                    <option value="" selected disabled>Select one</option>
+                    <option value="yes">Yes</option>
+                    <option value="no">No</option>
+                  </select>
                 </div>
-                <p data-recurring-plan-summary hidden></p>
-                <div data-recurring-repeat-verification hidden>
-                  <p>Enter the verification code sent to the contact information on your booking. We’ll reuse your previous service details so you can choose your next appointment and pay.</p>
-                  <label>Verification code <input name="recurringRepeatCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label>
+                <div role="listitem" data-service-screen="post" hidden>
+                  <h2>Will all construction work be finished before the cleaning appointment?</h2>
+                  <select name="constructionFinished">
+                    <option value="" selected disabled>Select option</option>
+                    <option value="yes">Yes</option>
+                    <option value="no">No</option>
+                    <option value="not-sure">Not sure</option>
+                  </select>
                 </div>
-              </div>
-              <div class="booking-property-type-form" data-property-type-form hidden>
-                <h2>What type of property needs cleaning?</h2>
-                <div class="booking-service-choice-options" role="group" aria-label="Residential property type">
-                  <button type="button" class="booking-answer-choice" data-booking-property-type="apartment" aria-pressed="false">
-                    <span><strong>Apartment / Condo / Co-op</strong></span>
-                    <i aria-hidden="true">✓</i>
-                  </button>
-                  <button type="button" class="booking-answer-choice" data-booking-property-type="house" aria-pressed="false">
-                    <span><strong>House / Townhouse</strong></span>
-                    <i aria-hidden="true">✓</i>
-                  </button>
+                <div role="listitem" data-service-screen="post" hidden>
+                  <h2>Will contractor tools, unused materials, and equipment be removed before cleaning?</h2>
+                  <select name="contractorItemsRemoved">
+                    <option value="" selected disabled>Select option</option>
+                    <option value="yes">Yes</option>
+                    <option value="no">No</option>
+                    <option value="not-sure">Not sure</option>
+                  </select>
                 </div>
-              </div>
-              <div class="booking-unit-count-form" data-unit-count-form hidden>
-                <h2>How many units/floors need cleaning?</h2>
-                <p class="booking-unit-example"><strong>Example:</strong> A two-story house counts as 2 floors. A house with a basement, first floor, and second floor counts as 3 floors. A single apartment counts as 1 unit.</p>
-                <div class="booking-house-levels" data-house-levels hidden>
-                  <p>Select all that apply.</p>
-                  <input type="hidden" name="houseFloorSelection" value="[]">
-                  <input type="hidden" name="housePetAnswers" value="{}">
-                  <label><span>Basement</span><input type="checkbox" data-house-level value="Basement"></label>
-                  <label><span>First floor</span><input type="checkbox" data-house-level value="First floor"></label>
-                  <label><span>Second floor</span><input type="checkbox" data-house-level value="Second floor"></label>
-                  <label><span>Third floor</span><input type="checkbox" data-house-level value="Third floor"></label>
-                  <label><span>Attic</span><input type="checkbox" data-house-level value="Attic"></label>
-                  <label><span>Other floor</span><input type="checkbox" data-house-level value="Other floor"></label>
-                  <label data-house-other-count hidden><span>Number of other floors</span><input type="number" name="houseOtherCount" min="1" max="5" value="1" inputmode="numeric"></label>
-                  <p class="booking-floor-summary">Floors selected <strong data-house-level-count>0</strong></p>
+                <div data-recurring-details-form hidden>
+                  <div role="listitem">
+                    <h2>Have you already had an initial cleaning with us?</h2>
+                    <div class="booking-service-choice-options" role="group" aria-label="Previous cleaning with IMAN">
+                      <button type="button" class="booking-answer-choice" data-recurring-initial="yes" aria-pressed="false"><span><strong>Yes</strong><small>I’ve had an initial cleaning with IMAN.</small></span><i aria-hidden="true">✓</i></button>
+                      <button type="button" class="booking-answer-choice" data-recurring-initial="no" aria-pressed="false"><span><strong>No</strong><small>This will be my first cleaning with IMAN.</small></span><i aria-hidden="true">✓</i></button>
+                    </div>
+                    <p class="booking-eligibility-error" data-recurring-first-visit role="status" hidden>Recurring Cleaning is available after your first cleaning with us is complete and paid. Choose another service for your first visit, then use your booking reference to return.</p>
+                  </div>
+                  <div role="listitem" data-recurring-reference hidden>
+                    <h2>What is your previous order number or booking reference?</h2>
+                    <p class="booking-service-guide">Use the number from a completed, paid cleaning. We’ll apply the eligible recurring discount after you choose your appointment date.</p>
+                    <div class="booking-fields">
+                      <label class="booking-field-wide">
+                        <span class="booking-visually-hidden">Previous order number or booking reference</span>
+                        <input name="recurringOrderNumber" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="100" placeholder="Order number or BK-… booking reference">
+                      </label>
+                    </div>
+                    <label class="booking-quote-sms-consent">
+                      <input type="checkbox" name="recurringManualEntry">
+                      <span>My email and phone have changed. I’ll enter my cleaning details and verify my service address.</span>
+                    </label>
+                    <p data-recurring-plan-summary hidden></p>
+                  </div>
+                  <div role="listitem" data-recurring-plan-panel hidden>
+                    <h2>Choose your recurring cleaning plan</h2>
+                    <p>Your plan is saved when your booking is confirmed. Contact us if you need to change it later.</p>
+                    <label>Cleaning frequency
+                      <select name="recurringPlan"><option value="">Choose a plan</option><option value="weekly">Weekly — 20% off · every 7–12 days</option><option value="biweekly">Every two weeks — 15% off · every 13–24 days</option><option value="monthly">Monthly — 10% off · every 25–40 days</option></select>
+                    </label>
+                  </div>
+                  <div role="listitem" data-recurring-repeat-verification hidden>
+                    <h2>Enter your verification code</h2>
+                    <p>Use the code sent to the contact information on your booking. We’ll reuse your previous service details so you can choose your next appointment and pay.</p>
+                    <label>Verification code <input name="recurringRepeatCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label>
+                  </div>
                 </div>
-                <div class="booking-house-floors" data-house-floors hidden>
-                  <p>Count every level of the house that you want cleaned.</p>
-                  <fieldset><legend>Number of floors</legend>
-                    <label><input type="radio" name="houseFloorChoice" value="1"> 1 floor</label>
-                    <label><input type="radio" name="houseFloorChoice" value="2"> 2 floors</label>
-                    <label><input type="radio" name="houseFloorChoice" value="3"> 3 floors</label>
-                    <label><input type="radio" name="houseFloorChoice" value="4"> 4 floors</label>
-                    <label><input type="radio" name="houseFloorChoice" value="5+"> 5 or more floors</label>
-                  </fieldset>
-                  <p><strong>Example</strong><br>Cleaning only the basement, first floor, second floor, or attic? Enter 1 floor.<br><br>Cleaning the basement and first floor? Enter 2 floors.</p>
-                  <p>Only include an attic or basement if you want it cleaned.</p>
+                <div class="booking-property-type-form" role="listitem" data-property-type-form hidden>
+                  <h2>What type of property needs cleaning?</h2>
+                  <div class="booking-service-choice-options" role="group" aria-label="Residential property type">
+                    <button type="button" class="booking-answer-choice" data-booking-property-type="apartment" aria-pressed="false">
+                      <span><strong>Apartment / Condo / Co-op</strong></span>
+                      <i aria-hidden="true">✓</i>
+                    </button>
+                    <button type="button" class="booking-answer-choice" data-booking-property-type="house" aria-pressed="false">
+                      <span><strong>House / Townhouse</strong></span>
+                      <i aria-hidden="true">✓</i>
+                    </button>
+                  </div>
                 </div>
-                <div class="booking-unit-counter" aria-label="Number of units or floors">
-                  <label>
-                    <input type="number" min="1" max="10" step="1" inputmode="numeric" value="" placeholder="Enter number" data-unit-count-value aria-label="Number of units or floors">
-                    <span data-unit-count-label>units/floors</span>
-                  </label>
+                <div class="booking-unit-count-form" role="listitem" data-unit-count-form hidden>
+                  <h2>How many units/floors need cleaning?</h2>
+                  <p class="booking-unit-example"><strong>Example:</strong> A two-story house counts as 2 floors. A house with a basement, first floor, and second floor counts as 3 floors. A single apartment counts as 1 unit.</p>
+                  <div class="booking-house-levels" data-house-levels hidden>
+                    <p>Select all that apply.</p>
+                    <input type="hidden" name="houseFloorSelection" value="[]">
+                    <input type="hidden" name="housePetAnswers" value="{}">
+                    <label><span>Basement</span><input type="checkbox" data-house-level value="Basement"></label>
+                    <label><span>First floor</span><input type="checkbox" data-house-level value="First floor"></label>
+                    <label><span>Second floor</span><input type="checkbox" data-house-level value="Second floor"></label>
+                    <label><span>Third floor</span><input type="checkbox" data-house-level value="Third floor"></label>
+                    <label><span>Attic</span><input type="checkbox" data-house-level value="Attic"></label>
+                    <label><span>Other floor</span><input type="checkbox" data-house-level value="Other floor"></label>
+                    <label data-house-other-count hidden><span>Number of other floors</span><input type="number" name="houseOtherCount" min="1" max="5" value="1" inputmode="numeric"></label>
+                    <p class="booking-floor-summary">Floors selected <strong data-house-level-count>0</strong></p>
+                  </div>
+                  <div class="booking-house-floors" data-house-floors hidden>
+                    <p>Count every level of the house that you want cleaned.</p>
+                    <fieldset><legend>Number of floors</legend>
+                      <label><input type="radio" name="houseFloorChoice" value="1"> 1 floor</label>
+                      <label><input type="radio" name="houseFloorChoice" value="2"> 2 floors</label>
+                      <label><input type="radio" name="houseFloorChoice" value="3"> 3 floors</label>
+                      <label><input type="radio" name="houseFloorChoice" value="4"> 4 floors</label>
+                      <label><input type="radio" name="houseFloorChoice" value="5+"> 5 or more floors</label>
+                    </fieldset>
+                    <p><strong>Example</strong><br>Cleaning only the basement, first floor, second floor, or attic? Enter 1 floor.<br><br>Cleaning the basement and first floor? Enter 2 floors.</p>
+                    <p>Only include an attic or basement if you want it cleaned.</p>
+                  </div>
+                  <div class="booking-unit-counter" aria-label="Number of units or floors">
+                    <label>
+                      <input type="number" min="1" max="10" step="1" inputmode="numeric" value="" placeholder="Enter number" data-unit-count-value aria-label="Number of units or floors">
+                      <span data-unit-count-label>units/floors</span>
+                    </label>
+                  </div>
+                  <div class="booking-unit-preview" data-unit-preview aria-live="polite" hidden></div>
+                  <small class="booking-unit-limit">You can include up to 10 units or floors in one online booking.</small>
+                  <p class="booking-multifloor-note"><strong>Count every floor or separate unit that needs cleaning.</strong> Include a basement or attic only if you want it cleaned.</p>
                 </div>
-                <div class="booking-unit-preview" data-unit-preview aria-live="polite" hidden></div>
-                <small class="booking-unit-limit">You can include up to 10 units or floors in one online booking.</small>
-                <p class="booking-multifloor-note"><strong>Count every floor or separate unit that needs cleaning.</strong> Include a basement or attic only if you want it cleaned.</p>
               </div>
               <div class="booking-room-conditions" data-room-conditions hidden></div>
               <div class="booking-quote-details-form" data-quote-details-form hidden>
@@ -686,68 +722,6 @@
               </div>
             </section>
           </div>
-          <div class="booking-redirect-overlay" data-moving-eligibility hidden>
-            <div class="booking-redirect-backdrop" data-moving-eligibility-back aria-hidden="true"></div>
-            <section class="booking-redirect-dialog booking-moving-eligibility-dialog" role="dialog" aria-modal="true" aria-labelledby="moving-eligibility-title">
-              <span class="booking-redirect-kicker">Moving Cleaning eligibility</span>
-              <h2 id="moving-eligibility-title">Tell us about your move</h2>
-              <form data-moving-eligibility-form>
-                <label class="booking-moving-question">
-                  <span>Is this a move-in or move-out cleaning?</span>
-                  <select name="movingDirection" required>
-                    <option value="" selected disabled>Select one</option>
-                    <option value="move-in">Move-in cleaning</option>
-                    <option value="move-out">Move-out cleaning</option>
-                  </select>
-                </label>
-                <label class="booking-moving-question">
-                  <span>Will the property be completely empty or mostly empty at the time of cleaning?</span>
-                  <select name="movingEmpty" required>
-                    <option value="" selected disabled>Select one</option>
-                    <option value="yes">Yes</option>
-                    <option value="no">No</option>
-                  </select>
-                </label>
-                <p class="booking-form-status" data-moving-eligibility-status hidden></p>
-                <div class="booking-redirect-actions">
-                  <button class="booking-redirect-back" type="button" data-moving-eligibility-back>Back</button>
-                  <button class="booking-redirect-continue" type="submit">Continue</button>
-                </div>
-              </form>
-            </section>
-          </div>
-          <div class="booking-redirect-overlay" data-post-construction-screening hidden>
-            <div class="booking-redirect-backdrop" data-post-construction-screening-back aria-hidden="true"></div>
-            <section class="booking-redirect-dialog booking-moving-eligibility-dialog" role="dialog" aria-modal="true" aria-labelledby="post-construction-screening-title">
-              <span class="booking-redirect-kicker">Post-Construction Cleaning</span>
-              <h2 id="post-construction-screening-title">Tell us about the construction work</h2>
-              <form data-post-construction-screening-form>
-                <label class="booking-moving-question">
-                  <span>Will all construction work be finished before the cleaning appointment?</span>
-                  <select name="constructionFinished" required>
-                    <option value="" selected disabled>Select option</option>
-                    <option value="yes">Yes</option>
-                    <option value="no">No</option>
-                    <option value="not-sure">Not sure</option>
-                  </select>
-                </label>
-                <label class="booking-moving-question">
-                  <span>Will contractor tools, unused materials, and equipment be removed before cleaning?</span>
-                  <select name="contractorItemsRemoved" required>
-                    <option value="" selected disabled>Select option</option>
-                    <option value="yes">Yes</option>
-                    <option value="no">No</option>
-                    <option value="not-sure">Not sure</option>
-                  </select>
-                </label>
-                <p class="booking-form-status" data-post-construction-screening-status hidden></p>
-                <div class="booking-redirect-actions">
-                  <button class="booking-redirect-back" type="button" data-post-construction-screening-back>Back</button>
-                  <button class="booking-redirect-continue" type="submit">Continue</button>
-                </div>
-              </form>
-            </section>
-          </div>
           <div class="booking-service-preview-overlay" data-service-preview-overlay hidden>
             <div class="booking-service-preview-backdrop" data-close-service-preview aria-hidden="true"></div>
             <section class="booking-service-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="service-preview-title">
@@ -773,15 +747,6 @@
                 <button class="booking-redirect-back" type="button" data-discard-keep>Keep working on my quote</button>
                 <button class="booking-discard-confirm" type="button" data-discard-confirm>Yes, cancel my quote</button>
               </div>
-            </section>
-          </div>
-          <div class="booking-redirect-overlay" data-recurring-welcome hidden>
-            <div class="booking-redirect-backdrop" aria-hidden="true"></div>
-            <section class="booking-redirect-dialog booking-complete-dialog" role="status" aria-live="polite" aria-labelledby="recurring-welcome-title" tabindex="-1">
-              <span class="booking-redirect-kicker">✓ CUSTOMER VERIFIED</span>
-              <div class="booking-complete-icon" aria-hidden="true">✓</div>
-              <h2 id="recurring-welcome-title">Welcome back, <span data-recurring-welcome-name>customer</span>!</h2>
-              <p>We found your completed cleaning. Let’s continue with your new service.</p>
             </section>
           </div>
           <div class="booking-redirect-overlay" data-quote-contact hidden>
@@ -903,14 +868,6 @@
           </div>
         </div>
   </main>
-  <dialog class="booking-minimum-dialog" data-recurring-initial-dialog aria-labelledby="recurring-initial-title">
-    <h2 id="recurring-initial-title">Start with an initial cleaning</h2>
-    <p>Recurring Cleaning is available after your first cleaning with us is complete and paid. Choose another service for your first visit, then use your booking reference to return.</p>
-    <div class="booking-minimum-actions">
-      <button class="booking-secondary" type="button" data-recurring-review>Review my answer</button>
-      <button class="booking-primary" type="button" data-recurring-change-service>Choose a different service</button>
-    </div>
-  </dialog>
   <dialog class="booking-minimum-dialog" data-minimum-dialog aria-labelledby="minimum-booking-title" aria-describedby="minimum-booking-description">
     <h2 id="minimum-booking-title">A $200 minimum is required to book</h2>
     <p id="minimum-booking-description">Your total after discounts and taxes is <strong data-minimum-current-total></strong>—just <strong data-minimum-shortfall></strong> below the minimum.</p>
@@ -996,7 +953,7 @@
   <script src="./booking-condition-picker.js?v=20261218-recaulking"></script>
   <script src="./booking-moving-kitchens.js?v=20261218-appliances"></script>
   <script src="./booking-holiday-offer.js?v=20261218-before-quote"></script>
-  <script src="./book-now.js?v=20261219-eligibility-list"></script>
+  <script src="./book-now.js?v=20261219-service-list"></script>
 <script defer src="./site-reviews.js?v=20260911-trusted-title"></script>
 </body>
 </html>
