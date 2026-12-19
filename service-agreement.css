@@ -1,0 +1,126 @@
+/* Shared by the public agreement and both checkout readers. */
+.agreement-page {
+  margin: 0;
+  background: #f3f6f5;
+  -webkit-text-size-adjust: 100%;
+}
+
+.agreement-page main {
+  box-sizing: border-box;
+  width: min(900px, 100%);
+  margin: 0 auto;
+  padding: 44px clamp(34px, 7.1vw, 84px) 70px;
+  background: white;
+  border-block: 5px solid #0b6474;
+  box-shadow: 0 1px 30px #0536400d;
+}
+
+.iman-terms {
+  color: #102529;
+  font: 18px/1.47 "Times New Roman", Times, serif;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.iman-terms header {
+  text-align: center;
+  padding-bottom: 21px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid #bed5d7;
+  background: linear-gradient(#96c167, #96c167) center bottom / 80px 3px no-repeat;
+}
+
+.iman-terms header img {
+  display: block;
+  margin: 0 auto 13px;
+  height: auto;
+}
+
+.iman-terms header h1 {
+  font: bold 1.72em/1.16 "Times New Roman", Times, serif;
+  color: #053640;
+  letter-spacing: .02em;
+  margin: 0;
+}
+
+.iman-terms h1 span {
+  display: block;
+  font-size: .78em;
+  color: #0b6474;
+  letter-spacing: .042em;
+  margin-bottom: 5px;
+}
+
+.iman-terms header .revision {
+  margin-top: 12px;
+  color: #4d7a2b;
+  font: 600 12px/1.4 -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+
+.iman-terms p {
+  margin: 0;
+  font: inherit;
+  color: inherit;
+}
+
+.iman-terms p + p { margin-top: .54em; }
+.iman-terms .dates { font-weight: 700; font-size: .96em; color: #053640; }
+.iman-terms .contact span { padding: 0 .35em; color: #4d7a2b; }
+.iman-terms a { color: #0b6474; text-decoration: underline #76a5ac; text-underline-offset: 3px; }
+
+.iman-terms section h2 {
+  margin: 1.16em 0 .38em;
+  font: bold 1.275em/1.22 "Times New Roman", Times, serif;
+  letter-spacing: normal;
+  color: #07505e;
+  break-after: avoid;
+}
+
+.iman-terms #acknowledgment {
+  border-top: 1px solid #bed5d7;
+  margin-top: 1.7em;
+  padding-top: 1.38em;
+}
+
+.iman-terms #acknowledgment h2 { margin-top: 0; }
+
+.booking-agreement-scroll .iman-terms,
+.agreement-scroll .iman-terms { font-size: 16px; }
+.booking-agreement-dialog { overflow-y: auto; }
+.booking-agreement-scroll, .agreement-scroll { background: white; }
+.agreement-scroll .iman-terms section + section { padding: 0; margin: 0; border: 0; }
+.agreement-scroll .iman-terms p { font-size: inherit; line-height: inherit; }
+
+@media screen and (max-width: 620px) {
+  .agreement-page main { padding: 26px max(19px, 5.3vw) 42px; box-shadow: none; }
+  .iman-terms { font-size: 17px; line-height: 1.48; }
+  .iman-terms header { padding-bottom: 15px; margin-bottom: 18px; }
+  .iman-terms header h1 { font-size: clamp(20px, 5.9vw, 26px); }
+  .iman-terms h1 span { font-size: clamp(15px, 4.28vw, 20px); letter-spacing: .025em; }
+  .iman-terms header img { width: 68px; margin-bottom: 10px; }
+  .iman-terms header .revision { font-size: 10px; margin-top: 9px; }
+  .iman-terms .contact { font-size: 16px; }
+  .iman-terms .contact span { padding: 0 .06em; }
+  .iman-terms section h2 { font-size: 1.23em; }
+}
+
+@media screen and (max-width: 410px) {
+  .iman-terms .contact a { display: block; }
+  .iman-terms .contact span { display: none; }
+}
+
+@media screen and (max-height: 720px) {
+  .booking-agreement-scroll { min-height: 180px; }
+}
+
+@media print {
+  .agreement-page { background: #fff; }
+  .agreement-page main { width: 100%; padding: 0; box-shadow: none; border: 0; }
+  .iman-terms { font-size: 12pt; line-height: 1.32; }
+  .iman-terms header h1 { font-size: 18pt; }
+  .iman-terms h1 span { font-size: 16pt; }
+  .iman-terms section h2 { font-size: 15pt; margin: 1em 0 .35em; }
+  .iman-terms header img { width: 76px; }
+}

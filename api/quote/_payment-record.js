@@ -869,7 +869,7 @@ async function sendPaymentRecordForSessionId({ sessionId, siteUrl, source = "suc
       const estimate = {
         ...(bookingConfirmation.booking.estimate || {}),
         ...(!inspection.agreementVersion(bookingConfirmation.booking.estimate) &&
-          [inspection.AGREEMENT_VERSION, inspection.PREVIOUS_VERSION].includes(metadata.agreement_version)
+          inspection.INSPECTION_VERSIONS.includes(metadata.agreement_version)
           ? { agreementVersion: metadata.agreement_version } : {}),
         payment: {
           ...priorPayment,

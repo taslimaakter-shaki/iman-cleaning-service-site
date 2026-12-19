@@ -25,8 +25,9 @@ vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../api/quote/_approve-ch
   process:{env:testEnv},URLSearchParams,Date,console,
   fetch:async(url,options)=>{assert.equal(url,"https://api.stripe.com/v1/checkout/sessions");posts.push(options);return {ok:true,text:async()=>JSON.stringify({id:"cs_test",url:"https://checkout.stripe.test/mock"})};}
 });
+const { AGREEMENT_VERSION } = require("../api/booking/_inspection-policy");
 async function request(extra={}) {
-  const body = new URLSearchParams({code:"test00000001",revision:quote.revision,agreementAccepted:"true",agreementScrolled:"true",agreementSignature:"Test Customer",...extra});
+  const body = new URLSearchParams({code:"test00000001",revision:quote.revision,agreementVersion:AGREEMENT_VERSION,agreementAccepted:"true",agreementScrolled:"true",agreementSignature:"Test Customer",...extra});
   const req = Readable.from([body.toString()]); req.method="POST";req.headers={"content-type":"application/x-www-form-urlencoded"};
   const res = {}; await moduleStub.exports(req,res);return res;
 }
@@ -38,8 +39,10 @@ async function request(extra={}) {
   res=await request({serviceDate:"2040-01-01"});assert.equal(res.status,400);assert.match(res.body.error,/date and time are locked/);assert.equal(posts.length,0);
   res=await request({serviceTime:"23:59"});assert.equal(res.status,400);assert.match(res.body.error,/date and time are locked/);assert.equal(posts.length,0);
   calendarConflict=true;res=await request();assert.equal(res.status,409);assert.equal(posts.length,0,'A conflicting appointment never creates a Stripe session');calendarConflict=false;
-  const { AGREEMENT_VERSION } = require("../api/booking/_inspection-policy");
-  res=await request({agreementVersion:AGREEMENT_VERSION});assert.equal(res.status,201);
+  for (const agreementVersion of ["", "2026-12-19-inspection-reclean-v2"]) {
+    res=await request({agreementVersion});assert.equal(res.status,409);assert.match(res.body.error,/Service Agreement has changed/);assert.equal(posts.length,0);
+  }
+  res=await request();assert.equal(res.status,201);
   let params=new URLSearchParams(posts[0].body);
   assert.equal(params.get("metadata[agreement_version]"), AGREEMENT_VERSION);
   assert.equal(params.get("metadata[total_amount_cents]"),"65000");

@@ -13,7 +13,12 @@ const previous = "2026-10-30-arrival-rescheduling-v2";
 assert.equal(require("../api/booking/_checkout")._test.AGREEMENT_VERSION, AGREEMENT_VERSION);
 assert(client.includes(`const AGREEMENT_VERSION = "${AGREEMENT_VERSION}"`));
 assert(agreement.includes(`data-agreement-version="${AGREEMENT_VERSION}"`));
-assert.match(agreement, /17\. Final Walkthrough and Recleaning Policy/);
+assert.match(agreement, /id="final-inspection">17\. Final walkthrough and 100% Satisfaction Guarantee/);
+assert.match(agreement, /Raise concerns during the walkthrough/);
+assert.match(agreement, /If you are not available, please inspect the property promptly after completion/);
+assert.match(agreement, /Report additional concerns within 24 hours of service completion/);
+assert.match(agreement, /complimentary reclean of missed or inadequately cleaned areas within the original agreed service scope/);
+assert.match(agreement, /No full or partial refund is issued solely for such dissatisfaction unless required by applicable law/);
 assert(html.includes(QUESTION));
 const priorities = html.indexOf("What should we prioritize");
 const walkthrough = html.indexOf("data-inspection-question");
@@ -32,8 +37,8 @@ assert.match(client, /inspectionAcknowledgment: state.inspectionAcknowledgment/)
 for (const inspectionAvailable of ["yes", "no"]) {
   const text = inspectionNotice({ agreementVersion: AGREEMENT_VERSION, inspectionAvailable });
   const [instructions, resolution] = text.split("\n\n");
-  assert(agreement.includes(instructions.replace("within 24 hours of service completion", "<strong>within 24 hours of service completion</strong>")));
-  assert(agreement.includes(resolution));
+  assert.match(instructions, /within 24 hours of service completion/);
+  assert.match(resolution, /No full or partial refunds will be issued.*unless required by applicable law/);
   const branch = question.split('data-inspection-answer="' + inspectionAvailable + '" hidden>')[1].split('</div>')[0];
   if (inspectionAvailable === "yes") {
     assert.match(branch, /Final Walkthrough Available/);
@@ -128,6 +133,10 @@ function documents(estimate, version) {
 }
 for (const inspectionAvailable of ["yes", "no"]) {
   const { rows, copy, rescheduling } = documents({ agreementVersion: AGREEMENT_VERSION, inspectionAvailable });
+  const earlier = documents({ agreementVersion: "2026-12-19-inspection-reclean-v2", inspectionAvailable });
+  assert.deepEqual(earlier.rows, rows);
+  assert.match(earlier.rescheduling, /included in the Service Agreement/);
+  for (const message of earlier.copy) assert.match(message, /within 24 hours of service completion/);
   assert.deepEqual(rows[0], [QUESTION, inspectionAvailable === "yes" ? "Yes" : "No"]);
   assert.match(rescheduling, /included in the Service Agreement/);
   for (const message of [...copy, rows[1][1]]) {

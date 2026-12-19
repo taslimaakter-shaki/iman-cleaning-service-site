@@ -51,6 +51,11 @@ assert.match(evidence.recordHash, /^[a-f0-9]{64}$/);
 assert.match(evidence.ipEvidenceHash, /^[a-f0-9]{64}$/);
 
 assert.throws(() => buildAgreementAcceptance({
+  review: { ...acceptedReview(pkg, slot), version: "2026-12-19-inspection-reclean-v2" },
+  request, secretKey: "test-secret", pkg, slot
+}), /current Service Agreement/);
+
+assert.throws(() => buildAgreementAcceptance({
   review: { ...acceptedReview(pkg, slot), scrolledToEndAt: "" },
   request,
   secretKey: "test-secret",
@@ -96,18 +101,25 @@ assert.doesNotMatch(bookingScript, /document\.querySelector\("\[data-final-labor
 assert.doesNotMatch(html, /booking-important-note/);
 
 const agreementHtml = fs.readFileSync(path.join(__dirname, "..", "agreement.html"), "utf8");
-assert.match(agreementHtml, /Cleaner Break Time/);
-assert.match(agreementHtml, /Break time does not count toward the maximum labor-hours/);
-assert.match(agreementHtml, /Your estimate is based on the information and details provided before your appointment/);
-assert.doesNotMatch(agreementHtml, /Your estimate is based on the information, photos, videos, and details provided before your appointment/);
-assert.match(agreementHtml, /Your cleaning team will work within the maximum labor-hours shown in your estimate/);
-assert.match(agreementHtml, /This is a maximum estimate, not a guaranteed duration\. Your cleaning may be completed sooner\./);
+assert(agreementHtml.includes(`<article class="agreement" data-agreement-version="${AGREEMENT_VERSION}">`));
+assert.match(agreementHtml, /<img[^>]+iman-logo-icon\.png/);
+assert.doesNotMatch(agreementHtml, /Draft for review|proposed revision|<details|<aside/i);
+assert.deepStrictEqual(Array.from(agreementHtml.matchAll(/<section id="section-(\d+)">/g), m => Number(m[1])),
+  Array.from({ length: 30 }, (_, i) => i + 1));
+assert.match(agreementHtml, /30\. Discounts and promotional offers[\s\S]+Client acknowledgment/);
+assert.match(agreementHtml, /Reasonable meal and rest breaks do not count toward included labor-hours/);
+assert.match(agreementHtml, /Quotes are based on information provided before the visit/);
+assert.match(agreementHtml, /maximum included labor-hours are shown in the estimate; the team may finish sooner/);
+assert.match(agreementHtml, /maximum combined labor-hours are a cap on included labor, not a guaranteed duration/);
+assert.match(agreementHtml, /19\. Chargebacks and disputed payments/);
+assert.match(agreementHtml, /This use does not give us permission to post your photos publicly/);
+assert.match(agreementHtml, /You may contact your bank or card issuer directly/);
 assert.doesNotMatch(agreementHtml, /\$80 per cleaner, per hour|per[- ]hour rate/i,
   'Customer agreements must not disclose the internal hourly rate');
 assert.doesNotMatch(html, /This is a maximum estimate, not a guaranteed duration\. Your cleaning may be completed sooner\./);
-assert.match(agreementHtml, />5\. Payment Terms</);
+assert.match(agreementHtml, />5\. Payment terms, additional services and refunds</);
 assert.match(agreementHtml, /temporary authorization hold for the remaining 75%/);
-assert.match(agreementHtml, /for a total charge of 50% of the scheduled service price/);
+assert.match(agreementHtml, /25% of the scheduled service price to the saved payment method, for a total fee of 50% of that price/);
 assert.match(agreementHtml, /at least 48 hours before the scheduled appointment/);
 
 const sections = buildSections({

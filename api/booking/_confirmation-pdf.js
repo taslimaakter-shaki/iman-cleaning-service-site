@@ -388,7 +388,7 @@ function buildSections({ booking, record }) {
       ["Cancellation after a late reschedule", "The 25% cancellation fee still applies regardless of the new appointment date. Paid late-rescheduling fees are credited toward it. A paid 10% fee leaves 15% to retain from the deposit; the date change does not restore free cancellation."],
       ["Payment method", estimate.payment?.provider === "external" ? "External payment verified by IMAN. Any balance, booking fee or refund is handled separately; no automatic card charge is authorized." : "Approved booking fees are charged to the same saved payment method used for the 25% deposit. Amounts already paid are not charged twice. A failed or unverified fee payment does not confirm a new appointment."],
       ["If IMAN cancels", "Paid rescheduling fees are refunded."],
-      ["Policy and acceptance", [inspection.AGREEMENT_VERSION, inspection.PREVIOUS_VERSION, "2026-10-30-arrival-rescheduling-v2"].includes(agreementVersion)
+      ["Policy and acceptance", [...inspection.INSPECTION_VERSIONS, "2026-10-30-arrival-rescheduling-v2"].includes(agreementVersion)
         ? "This policy is included in the Service Agreement for this booking. The recorded acceptance details follow below."
         : "Current policy for new bookings and separately accepted appointment-change requests. This summary does not change or replace the original agreement acceptance recorded below."],
       ["Service Agreement", "https://www.imancleaningservice.com/agreement.html"]

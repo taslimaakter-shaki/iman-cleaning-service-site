@@ -99,6 +99,7 @@ function fixture(units) {
   const request = async (changes = {}) => {
     const data = new FormData();
     for (const [key, value] of Object.entries({ code: "test00000001", revision: "revision-storage", agreementScrolled: "true",
+      agreementVersion: require("../api/booking/_inspection-policy").AGREEMENT_VERSION,
       agreementAccepted: "true", agreementSignature: "Example Customer", ...changes })) data.append(key, value);
     const encoded = new Request("https://request.example.test", { method: "POST", body: data });
     const req = Readable.from([Buffer.from(await encoded.arrayBuffer())]);

@@ -1,5 +1,7 @@
-const AGREEMENT_VERSION = "2026-12-19-inspection-reclean-v2";
+const AGREEMENT_VERSION = "2026-12-19-service-agreement-v3";
+const WALKTHROUGH_VERSION = "2026-12-19-inspection-reclean-v2";
 const PREVIOUS_VERSION = "2026-12-18-inspection-reclean-v1";
+const INSPECTION_VERSIONS = [AGREEMENT_VERSION, WALKTHROUGH_VERSION, PREVIOUS_VERSION];
 const QUESTION = "Will someone be at the property to inspect the work before our team leaves?";
 const PRESENT = "Please ensure that you or your designated representative is available for a final walkthrough before our team leaves. We encourage you to raise any cleaning concerns during the walkthrough so our team can address them immediately. Any additional concerns discovered afterward should be reported within 24 hours of service completion so we can arrange a complimentary reclean of any missed or inadequately cleaned areas within the original service scope as soon as possible.";
 const ABSENT = "If you or your designated representative will not be available for a final walkthrough, please inspect the property and report any cleaning concerns within 24 hours of service completion so we can arrange a complimentary reclean of any missed or inadequately cleaned areas within the original service scope as soon as possible.";
@@ -19,9 +21,9 @@ function inspectionNotice(estimate, record) {
     if (answer === "no") return PREVIOUS_ABSENT;
     return PREVIOUS_PRESENT + " " + PREVIOUS_ABSENT;
   }
-  if (version !== AGREEMENT_VERSION) return "";
+  if (!INSPECTION_VERSIONS.includes(version)) return "";
   const instructions = answer === "yes" ? [PRESENT] : answer === "no" ? [ABSENT] : [PRESENT, ABSENT];
   return [...instructions, RESOLUTION].join("\n\n");
 }
 
-module.exports = { AGREEMENT_VERSION, PREVIOUS_VERSION, QUESTION, agreementVersion, inspectionNotice };
+module.exports = { AGREEMENT_VERSION, PREVIOUS_VERSION, INSPECTION_VERSIONS, QUESTION, agreementVersion, inspectionNotice };

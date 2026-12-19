@@ -13,7 +13,8 @@ const INSTANT_TERMS_CHECKBOX_TEXT = "I have reviewed and agree to the Service Ag
 const INSTANT_PAYMENT_TERMS = "A 25% deposit is charged now. Your saved deposit payment method is used for approved booking fees and the remaining balance. You authorize a temporary hold for the remaining 75% about 48 hours before service, captured after completion. Cancel at least 48 hours ahead for a full deposit refund unless a prior late reschedule triggered the cancellation fee. Cancellations less than 48 hours ahead cost 25%. " + "One approved reschedule at least 48 hours ahead is free. Rescheduling with less than 48 hours notice costs 10% of the booked cleaning price, including tax, separate from the cleaning payment. If that booking is later canceled, the 25% cancellation fee applies regardless of the new date, with paid late-rescheduling fees credited toward it. Second requests require direct contact and approval. Approved booking fees are charged to the payment method used for the 25% deposit.";
 const PAYMENT_BUTTON_TEXT = "A 25% deposit is charged now. You authorize saving the deposit payment method for approved booking fees. Cancellations less than 48 hours ahead cost 25%. " + "One approved reschedule at least 48 hours ahead is free. Rescheduling with less than 48 hours notice costs 10% of the booked cleaning price, including tax, separate from the cleaning payment. If that booking is later canceled, the 25% cancellation fee applies regardless of the new date, with paid late-rescheduling fees credited toward it. Second requests require direct contact and approval. Approved booking fees are charged to the payment method used for the 25% deposit.";
 
-const CHECKOUT_SUMMARY_VERSION = "6";
+// A newly signed agreement must not reuse a checkout carrying older terms.
+const CHECKOUT_SUMMARY_VERSION = "7";
 
 function depositCents(totalCents) {
   return Math.max(1, Math.round((Number(totalCents) || 0) * 0.25));
@@ -182,6 +183,9 @@ module.exports = async function handler(request, response) {
     if (fields.agreementScrolled !== "true") {
       return json(response, 400, { error: "Please scroll through the service agreement before payment." });
     }
+    if (fields.agreementVersion !== AGREEMENT_VERSION) {
+      return json(response, 409, { error: "The Service Agreement has changed. Please refresh this page and review the current agreement before paying." });
+    }
 
     const agreementSignature = cleanText(fields.agreementSignature);
     if (agreementSignature.length < 2) {
@@ -307,7 +311,7 @@ module.exports = async function handler(request, response) {
       "metadata[discount_label]": quote.pricing?.discountLabel || "",
       "metadata[discount_application]": quote.pricing?.discountApplication || "",
       "metadata[agreement_url]": quote.agreementUrl,
-      ...(fields.agreementVersion === AGREEMENT_VERSION ? { "metadata[agreement_version]": AGREEMENT_VERSION } : {}),
+      "metadata[agreement_version]": AGREEMENT_VERSION,
       "metadata[total_amount_cents]": totalAmountCents,
       "metadata[payment_amount_cents]": paymentAmountCents,
       "metadata[remaining_amount_cents]": remainingAmountCents,
@@ -335,7 +339,7 @@ module.exports = async function handler(request, response) {
       cancel_url: reservedBooking
         ? require('../booking/_hosted-cancel').cancelUrl(siteUrl, quote.bookingId, reservedBooking.estimate.calendarReservation.attempt, shortCode ? `/q/${encodeURIComponent(shortCode)}` : `/approve-quote.html?token=${encodeURIComponent(fields.token)}`)
         : `${siteUrl}/approve-quote.html?token=${encodeURIComponent(fields.token)}`
-    }, `crm-quote-${require("crypto").createHash("sha256").update(`${quote.bookingId}:${quote.revision || ''}:${reservedBooking?.estimate?.calendarReservation?.attempt || 'unscheduled'}`).digest("hex")}`);
+    }, `crm-quote-${require("crypto").createHash("sha256").update(`${AGREEMENT_VERSION}:${quote.bookingId}:${quote.revision || ''}:${reservedBooking?.estimate?.calendarReservation?.attempt || 'unscheduled'}`).digest("hex")}`);
 
     if (!guardedPayment) await adminQuotes.guardCheckout(quote, checkoutSession);
     if (reservedBooking) await calendar.attachCheckout(quote.bookingId, reservedBooking.estimate.calendarReservation.attempt, checkoutSession);
