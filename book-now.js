@@ -1321,7 +1321,7 @@
         { value: "yes", label: "Yes (+$50)" },
         { value: "no", label: "No" }
       ]
-    }, {
+    }, ...window.ImanMovingKitchens.applianceQuestions, {
       key: "cabinets",
       question: "Would you like the inside of your kitchen cabinets cleaned?",
       options: [
@@ -1407,6 +1407,7 @@
     const kitchenAddonKeys = new Set([
       "refrigerator",
       "oven",
+      ...window.ImanMovingKitchens.applianceExtras.map(item => item.key),
       "cabinets",
       "cabinetCount",
       "drawerCount",
@@ -1450,6 +1451,7 @@
     "additionalRoomTypes",
     "refrigerator",
     "oven",
+    ...window.ImanMovingKitchens.applianceExtras.map(item => item.key),
     "cabinets",
     "cabinetCount",
     "drawerCount",
@@ -1850,6 +1852,7 @@
             current.grease = "";
             current.refrigerator = "";
             current.oven = "";
+            for (const { key } of window.ImanMovingKitchens.applianceExtras) delete current[key];
             current.cabinets = "";
             current.cabinetCount = "";
             current.drawerCount = "";
@@ -3249,6 +3252,9 @@
       };
       addField("refrigerator", "Inside refrigerator", [["no", "Not this visit"], ["empty", "Empty"], ["not-empty", "Not empty"]]);
       addField("oven", "Inside oven", [["no", "Not this visit"], ["yes", "Add inside oven cleaning"]]);
+      for (const { key, label, options } of window.ImanMovingKitchens.applianceQuestions) {
+        addField(key, label, [["no", "Not this visit"], [options[0].value, options[0].label]]);
+      }
       const cabinets = addField("cabinets", "Inside cabinets and drawers", [["no", "Not this visit"], ["yes", "Add inside cabinet cleaning"]]);
       const count = addField("cabinetCount", "How many cabinet doors?", null, 1);
       const drawers = addField("drawerCount", "Number of drawers", null, 0);

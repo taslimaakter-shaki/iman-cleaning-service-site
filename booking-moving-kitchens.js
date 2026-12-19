@@ -7,6 +7,34 @@
   const VERSION = 1;
   const BASE_PRICE = 80;
   const RATES = { refrigerator: 40, oven: 50, door: 3, drawer: 1.5 };
+  // These optional appliances are separate from the included moving interiors.
+  // Both the initial quote and recurring visits use the same selections.
+  const applianceExtras = [
+    { key: "dishwasher", label: "Inside dishwasher (empty)", amount: 50, selected: "empty",
+      question: "Would you like the inside of your dishwasher cleaned?",
+      helper: "The dishwasher must be empty before we arrive.", yes: "Yes, it will be empty" },
+    { key: "smallAirFryer", label: "Small air fryer", amount: 35, selected: "yes",
+      question: "Would you like a small air fryer cleaned?", yes: "Yes" }
+  ];
+  const applianceQuestions = applianceExtras.map(({ key, label, question, helper, amount, selected, yes }) => ({
+    key, label, question, helper, options: [{ value: selected, label: `${yes} (+$${amount})` }, { value: "no", label: "No" }]
+  }));
+  function applianceSelections(raw, context) {
+    const selections = {};
+    for (const { key, selected, label } of applianceExtras) {
+      const value = raw[key];
+      if (value === undefined || value === "") continue; // Existing quotes have no appliance answers.
+      if (value !== "no" && value !== selected) {
+        const message = key === "dishwasher" ? "Confirm the dishwasher will be empty or skip this extra" : `Choose whether to add ${label.toLowerCase()} cleaning`;
+        throw Object.assign(new Error(`${message} for ${context}.`), { statusCode: 400 });
+      }
+      selections[key] = value;
+    }
+    return selections;
+  }
+  const applianceItems = answers => applianceExtras
+    .filter(({ key, selected }) => answers[key] === selected)
+    .map(({ key, label, amount }) => ({ key, label, amount }));
   const empty = () => ({ excludeKitchenItems: "", excludeOven: "", excludeRefrigerator: "", excludeCabinets: "", cabinetCount: "", drawerCount: "" });
   function reconcile(unit) {
     const previous = Array.isArray(unit.movingKitchens) ? unit.movingKitchens : [];
@@ -51,6 +79,7 @@
         { key: "drawerCount", type: "number", question: "How many kitchen drawers need cleaning inside?", label: "Number of kitchen drawers",
           min: 0, max: 100 }
       );
+      if (kitchen.excludeKitchenItems) entries.push(...applianceQuestions);
       return entries.map(question => ({ ...question, kitchenIndex, question: question.question + suffix }));
     });
   }
@@ -79,12 +108,15 @@
       const refrigeratorPrice = exclusions.excludeRefrigerator === "yes" ? 0 : RATES.refrigerator;
       const ovenPrice = exclusions.excludeOven === "yes" ? 0 : RATES.oven;
       const cabinetPrice = cabinetCount * RATES.door + drawerCount * RATES.drawer;
-      return { excludeKitchenItems, ...exclusions, cabinetCount, drawerCount,
+      const appliances = applianceSelections(raw, context);
+      const applianceTotal = applianceItems(appliances).reduce((sum, item) => sum + item.amount, 0);
+      return { excludeKitchenItems, ...exclusions, cabinetCount, drawerCount, ...appliances,
         cabinetsEmpty: exclusions.excludeCabinets === "yes" ? "" : "yes",
         basePrice: BASE_PRICE, refrigeratorPrice, ovenPrice, cabinetPrice,
         greaseBasePrice: BASE_PRICE + ovenPrice + cabinetPrice,
-        total: BASE_PRICE + refrigeratorPrice + ovenPrice + cabinetPrice };
+        total: BASE_PRICE + refrigeratorPrice + ovenPrice + cabinetPrice + applianceTotal };
     });
   }
-  return { VERSION, BASE_PRICE, RATES, reconcile, questions, answerTarget, setAnswer, price };
+  return { VERSION, BASE_PRICE, RATES, reconcile, questions, answerTarget, setAnswer, price,
+    applianceExtras, applianceQuestions, applianceSelections, applianceItems };
 });

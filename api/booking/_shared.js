@@ -385,6 +385,8 @@ function calculateResidentialUnitPrice(unit = {}, unitIndex = 0, serviceKey = "s
     : serviceKey === "move"
       ? (excludeOven === "yes" ? "excluded" : "included")
       : yesNo(unit.oven, `inside oven cleaning in Unit ${unitNumber}`);
+  const appliances = kitchens && serviceKey !== "move"
+    ? movingKitchens.applianceSelections(unit, `Unit ${unitNumber}`) : {};
   const cabinets = kitchens < 1
     ? "no"
     : itemizedMove ? "per-kitchen"
@@ -518,12 +520,14 @@ function calculateResidentialUnitPrice(unit = {}, unitIndex = 0, serviceKey = "s
         kitchen.refrigeratorPrice ? { key: "refrigerator", kitchenNumber: index + 1, label: `${prefix}Inside refrigerator (emptied)`, amount: kitchen.refrigeratorPrice } : null,
         kitchen.ovenPrice ? { key: "oven", kitchenNumber: index + 1, label: `${prefix}Inside oven`, amount: kitchen.ovenPrice } : null,
         kitchen.cabinetPrice ? { key: "cabinets", kitchenNumber: index + 1,
-          label: `${prefix}Inside ${kitchen.cabinetCount} cabinet door${kitchen.cabinetCount === 1 ? "" : "s"} & ${kitchen.drawerCount} drawer${kitchen.drawerCount === 1 ? "" : "s"} (empty)`, amount: kitchen.cabinetPrice } : null
+          label: `${prefix}Inside ${kitchen.cabinetCount} cabinet door${kitchen.cabinetCount === 1 ? "" : "s"} & ${kitchen.drawerCount} drawer${kitchen.drawerCount === 1 ? "" : "s"} (empty)`, amount: kitchen.cabinetPrice } : null,
+        ...movingKitchens.applianceItems(kitchen).map(item => ({ ...item, kitchenNumber: index + 1, label: prefix + item.label }))
       ];
     }),
     refrigerator === "empty" ? { key: "refrigerator", label: "Inside refrigerator (emptied)", amount: 40 } : null,
     refrigerator === "not-empty" ? { key: "refrigerator", label: "Inside refrigerator (not empty)", amount: 60 } : null,
     oven === "yes" ? { key: "oven", label: "Inside oven", amount: 50 } : null,
+    ...movingKitchens.applianceItems(appliances),
     cabinets === "yes" ? {
       key: "cabinets",
       label: `Inside ${cabinetCount} kitchen cabinet door${cabinetCount === 1 ? "" : "s"} & ${drawerCount} drawer${drawerCount === 1 ? "" : "s"} (${cabinetsEmpty === "yes" ? "empty" : "not empty"})`,
@@ -590,6 +594,7 @@ function calculateResidentialUnitPrice(unit = {}, unitIndex = 0, serviceKey = "s
     constructionAreas,
     refrigerator,
     oven,
+    ...appliances,
     cabinets,
     cabinetCount,
     drawerCount,
@@ -708,7 +713,8 @@ function roomConditionAdjustmentFor(units, serviceKey, kinds, version = roomCond
           baseAreaPrice = Math.max(0, (kitchenBase + extras - includedFridge) / unit.kitchens);
           if (unit.movingKitchenPricingVersion === movingKitchens.VERSION) {
             const kitchen = unit.movingKitchens[Number(room.id.split(":")[1]) - 1];
-            baseAreaPrice = kind === "grease" ? kitchen.greaseBasePrice : kitchen.total;
+            // Fixed-price appliance extras do not increase room-condition charges.
+            baseAreaPrice = kitchen.greaseBasePrice + (kind === "grease" ? 0 : kitchen.refrigeratorPrice);
           }
         }
         const amountCents = Math.round(baseAreaPrice * level.rate);

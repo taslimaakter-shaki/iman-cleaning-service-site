@@ -47,6 +47,8 @@ const LABELS = {
   otherPetType: "Other pet type",
   refrigeratorCleaning: "Inside refrigerator",
   ovenCleaning: "Inside oven",
+  dishwasher: "Inside dishwasher",
+  smallAirFryer: "Small air fryer",
   cabinetsDrawers: "Cabinets and drawers",
   additionalCleaning: "Additional cleaning requested",
   hours: "Organization labor-hours"
@@ -95,6 +97,7 @@ const BUILDUP_LABELS = {
 };
 
 function friendlyValue(value, key = "") {
+  if (key === "dishwasher" && value === "empty") return "Included - dishwasher must be empty before arrival";
   if (key === "houseFloorSelection") {
     if (typeof value === "string") {
       try { value = JSON.parse(value); } catch { return safeText(value); }
@@ -278,7 +281,7 @@ function buildSections({ booking, record }) {
     "livingDining", "livingRooms", "diningRooms", "additionalRooms", "additionalRoomTypes", "squareFootage"
   ]);
   const selectionKeys = new Set([
-    "refrigeratorCleaning", "ovenCleaning", "cabinetsDrawers", "refrigerator", "oven", "cabinets"
+    "refrigeratorCleaning", "ovenCleaning", "cabinetsDrawers", "refrigerator", "oven", "dishwasher", "smallAirFryer", "cabinets"
   ]);
 
   units.forEach((unit, index) => {
@@ -325,7 +328,10 @@ function buildSections({ booking, record }) {
       sections.push({ title: `Kitchen ${kitchenIndex + 1} interior cleaning${suffix}`, rows: [
         ["Inside oven", kitchen.excludeOven === "yes" ? "Excluded" : "Included"],
         ["Inside refrigerator", kitchen.excludeRefrigerator === "yes" ? "Excluded" : "Included - empty before arrival"],
-        ["Inside cabinets and drawers", kitchen.excludeCabinets === "yes" ? "Excluded" : `${kitchen.cabinetCount} cabinet doors and ${kitchen.drawerCount} drawers - empty before arrival`]
+        ["Inside cabinets and drawers", kitchen.excludeCabinets === "yes" ? "Excluded" : `${kitchen.cabinetCount} cabinet doors and ${kitchen.drawerCount} drawers - empty before arrival`],
+        ...["dishwasher", "smallAirFryer"].filter(key => kitchen[key]).map(key => [
+          friendlyLabel(key), kitchen[key] === "no" ? "Not selected" : key === "dishwasher" ? friendlyValue(kitchen[key], key) : "Included"
+        ])
       ] });
     });
     if (conditionRows.length) sections.push({ title: `Reported condition by area${suffix}`, rows: conditionRows });

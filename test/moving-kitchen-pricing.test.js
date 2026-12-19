@@ -62,7 +62,7 @@ assert.deepEqual(questions.map(q => q.key), ["excludeKitchenItems", "excludeKitc
 assert.match(questions[1].question, /Kitchen 2/);
 model.setAnswer(draft, questions[0], "no");
 questions = model.questions(draft);
-assert.deepEqual(questions.filter(q => q.kitchenIndex === 0).map(q => q.key), ["excludeKitchenItems", "cabinetCount", "drawerCount"]);
+assert.deepEqual(questions.filter(q => q.kitchenIndex === 0).map(q => q.key), ["excludeKitchenItems", "cabinetCount", "drawerCount", "dishwasher", "smallAirFryer"]);
 model.setAnswer(draft, questions.find(q => q.key === "cabinetCount"), "12");
 model.setAnswer(draft, questions.find(q => q.key === "drawerCount"), "6");
 model.setAnswer(draft, questions[0], "yes");
