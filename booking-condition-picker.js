@@ -85,6 +85,12 @@
         const heading = el("h2", "", singleChoice ? definition.singularTitle : definition.title);
         heading.tabIndex = -1;
         container.append(heading);
+        if (kind === "mold") {
+          const note = el("p", "booking-condition-help", "We do not provide recaulking services.");
+          note.id = "bathroom-recaulking-note";
+          heading.setAttribute("aria-describedby", note.id);
+          container.append(note);
+        }
         const cards = el("div", "booking-condition-question booking-condition-cards" + (kind === "grease" ? " booking-grease-photos" : ""));
         model.choicesFor(kind).forEach(level => {
           const assigned = rooms.filter(room => answer(room, kind) === level.value);
