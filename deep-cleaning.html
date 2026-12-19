@@ -70,8 +70,8 @@
     <script src="./meta-pixel.js?v=20261028-meta-checkout-v2"></script>
   <style>
       .standard-service-columns { align-items: start; }
-      .kitchen-tasks { min-width: 0; }
-      .kitchen-tasks summary {
+      :is(.kitchen-tasks, .bathroom-tasks) { min-width: 0; }
+      :is(.kitchen-tasks, .bathroom-tasks) summary {
         padding: 14px 16px;
         border-radius: 14px;
         background: #eff8ec;
@@ -80,8 +80,8 @@
         font-weight: 750;
         line-height: 1.4;
       }
-      .kitchen-tasks summary:hover { background: #e1f1db; }
-      .kitchen-tasks .standard-check-list { margin-top: 12px; }
+      :is(.kitchen-tasks, .bathroom-tasks) summary:hover { background: #e1f1db; }
+      :is(.kitchen-tasks, .bathroom-tasks) .standard-check-list { margin-top: 12px; }
     </style>
   </head>
   <body class="homepage services-page standard-cleaning-page deep-cleaning-page">
@@ -247,20 +247,117 @@
           </article>
           <article class="standard-cleaning-card">
             <h2>Bathroom Deep Cleaning Includes</h2>
-            <ul class="standard-check-list">
-              <li>Cleaning and sanitizing toilet</li>
-              <li>Cleaning sink and countertop</li>
-              <li>Cleaning mirrors</li>
-              <li>Cleaning bathtub or shower surface</li>
-              <li>Scrubbing shower walls</li>
-              <li>Scrubbing tub area</li>
-              <li>Wiping bathroom fixtures</li>
-              <li>Removing light to moderate soap residue</li>
-              <li>Cleaning vanity exterior</li>
-              <li>Wiping towel racks and toilet paper holder</li>
-              <li>Emptying trash</li>
-              <li>Sweeping and mopping floor</li>
-            </ul>
+            <details class="bathroom-tasks" open>
+              <summary>Toilet</summary>
+              <ul class="standard-check-list">
+                <li>Cleaning and sanitizing toilet bowl</li>
+                <li>Scrubbing underneath toilet bowl rim</li>
+                <li>Cleaning toilet seat and lid on both sides</li>
+                <li>Cleaning toilet tank exterior</li>
+                <li>Cleaning toilet flush handle</li>
+                <li>Cleaning toilet exterior and base</li>
+                <li>Cleaning around and behind toilet</li>
+                <li>Removing accessible mineral deposits and stains</li>
+              </ul>
+            </details>
+            <details class="bathroom-tasks">
+              <summary>Sink, Countertop &amp; Vanity</summary>
+              <ul class="standard-check-list">
+                <li>Cleaning and scrubbing sink</li>
+                <li>Cleaning countertops</li>
+                <li>Cleaning faucet and surrounding areas</li>
+                <li>Removing accessible mineral deposits and hard water buildup</li>
+                <li>Cleaning accessible sink drain surfaces</li>
+                <li>Cleaning vanity exterior</li>
+                <li>Cleaning vanity cabinet doors and drawer fronts</li>
+                <li>Cleaning cabinet and drawer handles</li>
+                <li>Cleaning vanity edges and corners</li>
+                <li>Cleaning vanity toe kicks</li>
+              </ul>
+            </details>
+            <details class="bathroom-tasks">
+              <summary>Bathtub &amp; Shower</summary>
+              <ul class="standard-check-list">
+                <li>Cleaning and scrubbing bathtub surface</li>
+                <li>Cleaning and scrubbing shower floor</li>
+                <li>Scrubbing shower walls</li>
+                <li>Scrubbing bathtub edges and corners</li>
+                <li>Cleaning shower glass doors</li>
+                <li>Cleaning shower door frames</li>
+                <li>Cleaning accessible shower door tracks</li>
+                <li>Cleaning shower handles and control knobs</li>
+                <li>Cleaning showerhead exterior</li>
+                <li>Cleaning bathtub faucet</li>
+                <li>Cleaning accessible drain covers</li>
+                <li>Cleaning shower shelves and niches</li>
+                <li>Cleaning soap dishes</li>
+                <li>Removing light to heavy soap scum buildup from accessible surfaces</li>
+                <li>Removing accessible hard water stains and mineral deposits</li>
+              </ul>
+            </details>
+            <details class="bathroom-tasks">
+              <summary>Mirrors, Fixtures &amp; Accessories</summary>
+              <ul class="standard-check-list">
+                <li>Cleaning mirrors</li>
+                <li>Cleaning mirror frames</li>
+                <li>Wiping bathroom fixtures</li>
+                <li>Cleaning towel racks</li>
+                <li>Cleaning toilet paper holders</li>
+                <li>Cleaning bathroom hooks</li>
+                <li>Cleaning accessible shelves</li>
+                <li>Wiping exterior surfaces of bathroom accessories</li>
+              </ul>
+            </details>
+            <details class="bathroom-tasks">
+              <summary>Walls, Ceilings &amp; Doors</summary>
+              <ul class="standard-check-list">
+                <li>Dusting bathroom walls</li>
+                <li>Removing accessible splatters and residue from walls</li>
+                <li>Removing reachable cobwebs</li>
+                <li>Dusting accessible ceiling corners</li>
+                <li>Dusting accessible light fixtures</li>
+                <li>Dusting bathroom exhaust vent exterior</li>
+                <li>Cleaning doors</li>
+                <li>Cleaning doorframes</li>
+                <li>Cleaning door handles</li>
+                <li>Cleaning light switches</li>
+                <li>Wiping electrical outlet covers</li>
+                <li>Dusting interior windows</li>
+                <li>Washing baseboards</li>
+              </ul>
+            </details>
+            <details class="bathroom-tasks">
+              <summary>Floors</summary>
+              <ul class="standard-check-list">
+                <li>Sweeping or vacuuming floors</li>
+                <li>Mopping floors</li>
+                <li>Scrubbing accessible floor stains</li>
+                <li>Cleaning floor edges and corners</li>
+                <li>Cleaning underneath safely movable light furniture and storage units</li>
+                <li>Cleaning underneath bathroom mats</li>
+                <li>Vacuuming or shaking out bathroom mats when appropriate</li>
+              </ul>
+            </details>
+            <details class="bathroom-tasks">
+              <summary>Straightening &amp; Trash</summary>
+              <ul class="standard-check-list">
+                <li>Light straightening of visible bathroom items</li>
+                <li>Wiping accessible surfaces underneath toiletries</li>
+                <li>Emptying trash bins</li>
+                <li>Cleaning trash bin interior and exterior</li>
+                <li>Replacing trash bags when provided</li>
+              </ul>
+            </details>
+            <details class="bathroom-tasks">
+              <summary>Disinfection</summary>
+              <ul class="standard-check-list">
+                <li>Disinfecting toilet surfaces after cleaning</li>
+                <li>Disinfecting appropriate sink and countertop surfaces</li>
+                <li>Disinfecting appropriate bathtub and shower surfaces</li>
+                <li>Disinfecting appropriate high-touch surfaces</li>
+                <li>Disinfecting appropriate door handles and light switches</li>
+              </ul>
+            </details>
             <p class="standard-cleaning-note">Heavy soap scum, hard-water stains, rust, mold, old grout discoloration, or permanent stains may not be fully removable. Mold remediation is not included. We clean visible and safely accessible bathroom areas.</p>
           </article>
           <article class="standard-cleaning-card">
@@ -299,7 +396,7 @@
             <li>Moving heavy furniture</li>
             <li>Cleaning behind heavy appliances that are unsafe to move</li>
             <li>Stairs and Hallways</li>
-            <li>Floor washing or scrubbing beyond the listed kitchen tasks</li>
+            <li>Floor washing or scrubbing beyond the listed kitchen and bathroom tasks</li>
             <li>Heavy grease removal outside the listed kitchen tasks</li>
             <li>High-reach cleaning requiring unsafe ladders</li>
             <li>Post-construction cleaning</li>
