@@ -1296,17 +1296,17 @@
     moldLivingRoom: ""
   });
   const kitchenExtrasFor = moving => {
-    const { applianceExtras, RATES } = window.ImanMovingKitchens;
+    const { applianceExtras } = window.ImanMovingKitchens;
     if (moving) return applianceExtras;
     return [
       ...applianceExtras,
       { key: "cabinets", label: "Inside cabinets & drawers", condition: "cabinetsEmpty",
         variants: [{ value: "yes", label: "Empty" }, { value: "no", label: "Not empty" }] },
       { key: "refrigerator", label: "Inside refrigerator", variants: [
-        { value: "empty", label: "Empty", amount: RATES.refrigerator },
-        { value: "not-empty", label: "Not empty", amount: RATES.refrigeratorNotEmpty }
+        { value: "empty", label: "Empty" },
+        { value: "not-empty", label: "Not empty" }
       ] },
-      { key: "oven", label: "Inside oven", variants: [{ value: "yes", amount: RATES.oven }] }
+      { key: "oven", label: "Inside oven", variants: [{ value: "yes" }] }
     ];
   };
   const cabinetCounts = [
@@ -2137,7 +2137,6 @@
     return ready;
   };
   const buildKitchenExtras = (container, getTarget, moving, onChange) => {
-    const { cabinetRates, cabinetAmount } = window.ImanMovingKitchens;
     container.className = "booking-kitchen-extras";
     const element = (tag, className, text) => {
       const node = document.createElement(tag);
@@ -2145,30 +2144,14 @@
       if (text) node.textContent = text;
       return node;
     };
-    const ratesLabel = option => {
-      if (option.amount != null) return money(option.amount);
-      const rates = cabinetRates(option.value === "yes");
-      return `${money(rates.door)}/door · ${money(rates.drawer)}/drawer`;
-    };
     for (const { key, label, variants, condition } of kitchenExtrasFor(moving)) {
       const item = element("div", "booking-extra");
       item.dataset.addon = key;
       const toggle = element("button", "booking-extra-toggle");
       toggle.type = "button";
-      const copy = element("span", "booking-extra-copy");
-      const price = element("span", "booking-extra-price");
-      price.setAttribute("aria-live", "polite");
       const icon = element("span", "booking-extra-icon");
       icon.setAttribute("aria-hidden", "true");
-      copy.append(element("span", "booking-extra-label", label));
-      if (variants.length > 1) {
-        const details = element("span", "booking-extra-rates");
-        for (const option of variants) {
-          details.append(element("span", "", option.label + " " + ratesLabel(option)));
-        }
-        copy.append(details);
-      }
-      toggle.append(copy, price, icon);
+      toggle.append(element("span", "booking-extra-label", label), icon);
       const panel = element("div", "booking-extra-options");
       const hint = element("span", "booking-extra-hint");
       hint.setAttribute("aria-live", "polite");
@@ -2181,20 +2164,14 @@
         const added = Boolean(target[key] && target[key] !== "no");
         const selected = variants.find(option => option.value === target[condition || key]);
         item.classList.toggle("is-added", added);
-        const rates = variants.length === 1 ? ratesLabel(variants[0])
-          : variants.map(option => option.label + " " + ratesLabel(option)).join(", ");
-        toggle.setAttribute("aria-label", (added ? "Remove " : "Add ") + label.toLowerCase() + ", " + rates);
+        toggle.setAttribute("aria-label", (added ? "Remove " : "Add ") + label.toLowerCase());
         toggle.setAttribute("aria-pressed", String(added));
         icon.textContent = added ? "−" : "+";
         panel.hidden = !added || variants.length === 1;
-        price.textContent = "";
-        if (variants.length === 1) price.textContent = ratesLabel(variants[0]);
-        else if (added) {
-          hint.textContent = "";
+        hint.textContent = "";
+        if (!panel.hidden) {
           if (!selected) hint.textContent = "Choose Empty or Not empty to continue.";
-          else if (!condition) price.textContent = ratesLabel(selected);
-          else if (!validCabinetCounts(target)) hint.textContent = cabinetHint;
-          else price.textContent = money(cabinetAmount(target.cabinetCount, target.drawerCount, selected.value === "yes"));
+          else if (condition && !validCabinetCounts(target)) hint.textContent = cabinetHint;
         }
         for (const button of panel.querySelectorAll("[data-extra-option]")) {
           button.setAttribute("aria-pressed", String(button.dataset.extraOption === selected?.value));
