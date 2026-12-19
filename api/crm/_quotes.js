@@ -80,7 +80,7 @@ function instantPrice(record) {
     const units = Array.isArray(record.unitDetails) ? record.unitDetails : [];
     if (service === "organization") throw new Error("Organization Service is no longer available.");
     if (service === "hourly") return calculateHourlyCleaningQuote(units[0]?.hours);
-    return calculateResidentialQuoteBundle(units, service, record.eligibility);
+    return calculateResidentialQuoteBundle(units, service, record.eligibility, record.packageSnapshot);
   } catch {
     return null;
   }

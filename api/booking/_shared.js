@@ -4,7 +4,6 @@ const movingKitchens = require("../../booking-moving-kitchens");
 
 const TEAM_SIZE = 2;
 const MAN_HOUR_RATE = 80;
-const FIRST_PET_CLEANING_FEE = 50;
 const ORGANIZATION_HOURLY_RATE = 60;
 const ORGANIZATION_MIN_HOURS = 4;
 const HOURLY_CLEANING_RATE = 80;
@@ -258,6 +257,19 @@ const FORMULA_SERVICES = {
   }
 };
 
+// Price once on the complete pretax cleaning subtotal. Only money amounts
+// belong in the quote, including the protected amounts used by promotions.
+function petCleaningFee(cleaningSubtotalCents, petCount) {
+  const feeCents = Math.round(cleaningSubtotalCents * (petCount > 2 ? 15 : 10) / 100);
+  const taxCents = Math.round(feeCents * NY_SALES_TAX_RATE);
+  return {
+    label: "Pet fee",
+    amount: (feeCents + taxCents) / 100,
+    preTaxAmount: feeCents / 100,
+    taxAmount: taxCents / 100
+  };
+}
+
 function calculateResidentialUnitPrice(unit = {}, unitIndex = 0, serviceKey = "standard", eligibility = {}) {
   const service = FORMULA_SERVICES[serviceKey];
   if (!service) {
@@ -499,9 +511,6 @@ function calculateResidentialUnitPrice(unit = {}, unitIndex = 0, serviceKey = "s
     additionalRooms ? { key: "additional_rooms", label: additionalRoomLabel, amount: additionalRooms * service.roomRate } : null,
     serviceKey === "move" ? { key: "interior_windows", label: "Reachable interior window cleaning", amount: 0, included: true } : null
   ].filter(Boolean);
-  const petCleaningAmount = hasPets === "yes"
-    ? FIRST_PET_CLEANING_FEE
-    : 0;
   const addOns = [
     ...(movingKitchenPrices || []).flatMap((kitchen, index) => {
       const prefix = kitchens > 1 ? `Kitchen ${index + 1} — ` : "";
@@ -512,12 +521,6 @@ function calculateResidentialUnitPrice(unit = {}, unitIndex = 0, serviceKey = "s
           label: `${prefix}Inside ${kitchen.cabinetCount} cabinet door${kitchen.cabinetCount === 1 ? "" : "s"} & ${kitchen.drawerCount} drawer${kitchen.drawerCount === 1 ? "" : "s"} (empty)`, amount: kitchen.cabinetPrice } : null
       ];
     }),
-    hasPets === "yes" ? {
-      key: "pet_fee",
-      label: "Pet fee — $50 (tax included)",
-      description: "Extra time for removing pet hair, dander, and pet-related buildup from accessible surfaces.",
-      amount: petCleaningAmount
-    } : null,
     refrigerator === "empty" ? { key: "refrigerator", label: "Inside refrigerator (emptied)", amount: 40 } : null,
     refrigerator === "not-empty" ? { key: "refrigerator", label: "Inside refrigerator (not empty)", amount: 60 } : null,
     oven === "yes" ? { key: "oven", label: "Inside oven", amount: 50 } : null,
@@ -531,8 +534,18 @@ function calculateResidentialUnitPrice(unit = {}, unitIndex = 0, serviceKey = "s
   ];
   const pricedAddOns = addOns.filter(Boolean);
   const basePrice = baseItems.reduce((total, item) => total + item.amount, 0);
-  const addOnTotal = pricedAddOns.reduce((total, item) => total + item.amount, 0);
-  const subtotal = basePrice + addOnTotal;
+  let addOnTotal = pricedAddOns.reduce((total, item) => total + item.amount, 0);
+  if (hasPets === "yes") {
+    const cleaning = inclusiveTaxBreakdown((basePrice + addOnTotal) * 100);
+    const fee = petCleaningFee(cleaning.subtotalCents, petCount);
+    pricedAddOns.push({
+      key: "pet_fee", ...fee,
+      description: "Extra time for removing pet hair, dander, and pet-related buildup from accessible surfaces."
+    });
+    addOnTotal += fee.amount;
+  }
+  const subtotalCents = Math.round((basePrice + addOnTotal) * 100);
+  const subtotal = subtotalCents / 100;
 
   return {
     unitNumber,
@@ -594,7 +607,7 @@ function calculateResidentialUnitPrice(unit = {}, unitIndex = 0, serviceKey = "s
     basePrice,
     addOnTotal,
     subtotal,
-    subtotalCents: subtotal * 100,
+    subtotalCents,
     manHours: roundUpToHalfHour(subtotal / MAN_HOUR_RATE)
   };
 }
@@ -770,7 +783,7 @@ function assertResidentialDayFits(pkg, zip, allowSplit = false) {
   if (review) throw Object.assign(new Error(review.error), review, { statusCode: 409 });
 }
 
-function calculateResidentialQuoteBundle(unitDetails = [], serviceKey = "standard", eligibility = {}, legacyPetPricing = false) {
+function calculateResidentialQuoteBundle(unitDetails = [], serviceKey = "standard", eligibility = {}, savedPackage = null) {
   const service = FORMULA_SERVICES[serviceKey];
   if (!service) {
     throw Object.assign(new Error("Choose Recurring, Deep, Move-Out, or Post-Construction Cleaning."), { statusCode: 400 });
@@ -867,26 +880,31 @@ function calculateResidentialQuoteBundle(unitDetails = [], serviceKey = "standar
   } else if (serviceKey === "move") {
     previousPetBuildup = yesNo(eligibility?.previousPetBuildup || "no", "whether pet-related buildup is present");
   }
-  const propertyPetCleaningAmount = propertyHasPets === "yes"
-    ? FIRST_PET_CLEANING_FEE + (legacyPetPricing ? (propertyPetCount - 1) * 20 : 0)
-    : previousPetBuildup === "yes" ? FIRST_PET_CLEANING_FEE : 0;
-  if (propertyPetCleaningAmount && units[0]) {
-    const propertyPetItem = {
+  // Only a stored snapshot may select the former per-pet or flat fee. Both
+  // were included in the original price before allocating inclusive tax.
+  const hasPetCleaning = propertyHasPets === "yes" || previousPetBuildup === "yes";
+  const historicalFee = hasPetCleaning && savedPackage && !savedPackage.petPricingVersion;
+  const legacyPetPricing = historicalFee && savedPackage.protectedPetFeeCents === undefined;
+  const addPropertyPetFee = (fee) => {
+    units[0].addOns.push({
       key: "property_pet_fee",
-      label: legacyPetPricing ? (propertyHasPets === "yes" ? `Additional cleaning for ${propertyPetCount} pet${propertyPetCount === 1 ? "" : "s"} at the property` : "Pet-related buildup cleaning") : "Pet fee — $50 (tax included)",
       description: propertyHasPets === "yes"
         ? "Charged once for the entire property for pet hair, dander, and pet-related buildup on accessible surfaces."
         : "Additional cleaning for visible pet hair, odor, litter, stains, or other pet-related buildup.",
-      amount: propertyPetCleaningAmount
-    };
-    units[0].addOns.push(propertyPetItem);
-    units[0].addOnTotal += propertyPetCleaningAmount;
-    units[0].subtotal += propertyPetCleaningAmount;
-    units[0].subtotalCents += propertyPetCleaningAmount * 100;
+      ...fee
+    });
+    units[0].addOnTotal += fee.amount;
+    units[0].subtotalCents += Math.round(fee.amount * 100);
+    units[0].subtotal = units[0].subtotalCents / 100;
+  };
+  if (historicalFee) {
+    addPropertyPetFee({
+      label: legacyPetPricing ? (propertyHasPets === "yes" ? `Additional cleaning for ${propertyPetCount} pet${propertyPetCount === 1 ? "" : "s"} at the property` : "Pet-related buildup cleaning") : "Pet fee — $50 (tax included)",
+      amount: 50 + (legacyPetPricing ? Math.max(0, propertyPetCount - 1) * 20 : 0)
+    });
   }
   const basePrice = units.reduce((total, unit) => total + unit.basePrice, 0);
   const originalAddOnTotal = units.reduce((total, unit) => total + unit.addOnTotal, 0);
-  const baseLaborHours = roundUpToHalfHour((basePrice + originalAddOnTotal) / MAN_HOUR_RATE);
   const dustAdjustment = usesRoomConditions
     ? roomConditionAdjustmentFor(units, serviceKey, ["dust"], eligibility.roomConditionVersion)
     : { percentage: 0, affectedAreas: [], amount: 0, amountCents: 0, addedLaborHours: 0 };
@@ -984,9 +1002,14 @@ function calculateResidentialQuoteBundle(unitDetails = [], serviceKey = "standar
     unit.subtotalCents += area.amountCents + areaTaxCents;
     if (usesRoomConditions) unit.manHours += area.amount / MAN_HOUR_RATE;
   });
+  const cleaningSubtotalCents = originalTaxBreakdown.subtotalCents + dustAdjustment.amountCents + buildupAdjustment.amountCents + clutterAdjustment.amountCents + moldAdjustment.amountCents;
+  const newPetFee = hasPetCleaning && !historicalFee ? petCleaningFee(cleaningSubtotalCents, propertyPetCount) : null;
+  if (newPetFee) addPropertyPetFee(newPetFee);
+  const petItem = units[0].addOns.find(item => item.key === "property_pet_fee");
+  const baseLaborHours = roundUpToHalfHour((basePrice + originalAddOnTotal + (newPetFee?.amount || 0)) / MAN_HOUR_RATE);
   const addOnTotal = units.reduce((total, unit) => total + unit.addOnTotal, 0);
-  const subtotalCents = originalTaxBreakdown.subtotalCents + dustAdjustment.amountCents + buildupAdjustment.amountCents + clutterAdjustment.amountCents + moldAdjustment.amountCents;
-  const taxCents = originalTaxBreakdown.taxCents + dustTaxCents + adjustmentTaxCents + clutterTaxCents + moldAdjustment.taxCents;
+  const subtotalCents = cleaningSubtotalCents + Math.round((newPetFee?.preTaxAmount || 0) * 100);
+  const taxCents = originalTaxBreakdown.taxCents + dustTaxCents + adjustmentTaxCents + clutterTaxCents + moldAdjustment.taxCents + Math.round((newPetFee?.taxAmount || 0) * 100);
   const totalCents = subtotalCents + taxCents;
   const subtotal = subtotalCents / 100;
   const tax = taxCents / 100;
@@ -1034,8 +1057,9 @@ function calculateResidentialQuoteBundle(unitDetails = [], serviceKey = "standar
     buildupAdjustment,
     clutterAdjustment,
     moldAdjustment,
-    protectedPetFeeCents: legacyPetPricing ? 0 : propertyPetCleaningAmount * 100,
-    protectedPetSubtotalCents: legacyPetPricing ? 0 : Math.round(units.flatMap(unit => unit.addOns).filter(item => item.key === "property_pet_fee").reduce((sum, item) => sum + item.preTaxAmount, 0) * 100),
+    ...(newPetFee ? { petPricingVersion: 2 } : {}),
+    protectedPetFeeCents: legacyPetPricing ? 0 : Math.round((petItem?.amount || 0) * 100),
+    protectedPetSubtotalCents: legacyPetPricing ? 0 : Math.round((petItem?.preTaxAmount || 0) * 100),
     propertyPets: {
       hasPets: propertyHasPets,
       petCount: propertyPetCount,
@@ -1043,7 +1067,7 @@ function calculateResidentialQuoteBundle(unitDetails = [], serviceKey = "standar
       otherPetType: propertyOtherPetType,
       petsSecured,
       previousPetBuildup,
-      fee: propertyPetCleaningAmount
+      fee: petItem?.amount || 0
     },
     unitCount: units.length,
     pricingMode: `${serviceKey}_formula`,

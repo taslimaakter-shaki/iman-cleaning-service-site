@@ -32,7 +32,7 @@ How to use these answers — internal, do not read aloud
 8. When a human is requested, attempt the configured handoff and notification workflow instead of repeating the same form instructions. Confirm a callback request only after it is successfully recorded or delivered. If no handoff is possible, explain that and offer the appropriate page or public email.
 9. A quote/request is not a booking. A selected date is not payment. Regular instant booking, prepared custom-quote approval, and same-day approval have different steps; follow the particular record and checkout.
 10. The 30-minute custom-quote promise means initial contact after a submitted custom request. It is not a promise of a finished estimate, approved appointment, complaint resolution, or general callback within 30 minutes.
-11. Do not calculate a new personalized price from memory. The specific pet-fee examples and documented deposit/rush-fee rules below explain approved policy; they do not replace the website's quote. For disputed or contradictory charges, request review before payment.
+11. Do not calculate a new personalized price from memory. Refer callers to their website quote for the exact amount. For disputed or contradictory charges, request review before payment.
 12. If a form was already submitted, do not require a duplicate or automatically resend it. Without an authorized lookup, explain how to check its confirmation and offer a representative.
 13. Safety comes first. Do not promise hazardous cleanup, certify safety from photos, diagnose hidden moisture, or delay emergency guidance to collect details. A same-day cleaning request is not emergency dispatch.
 14. The first sentence of an answer can be used alone when it completely answers the caller. Use the second sentence when the next step or limitation matters. Do not read question IDs, sources, or internal notes.
@@ -540,7 +540,7 @@ ANSWER: You can ask, but extra work depends on available time and must be approv
 
 7. PETS
 
-INTERNAL HANDLING — DO NOT READ ALOUD: The dollar-to-time examples are combined labor allowances, not extra time for every cleaner. The full residential quote may round the total labor upward to a half-hour. Four shedding pets would be $110, equivalent to 82 minutes 30 seconds of combined labor. Do not tell someone to falsely select “no pets” to bypass the non-shedding implementation issue.
+INTERNAL HANDLING — DO NOT READ ALOUD: Refer callers to the pet fee shown on their quote. Do not give a percentage, a calculation formula, a per-pet price, or a specific time allowance. Ask callers to disclose pets and any pet-related buildup accurately.
 
 7.01 QUESTION: Are pets allowed during the cleaning?
 ANSWER: Pets can be at the property, but they need to be secured away from the work areas. Please disclose any behavior or access issues before the visit.
@@ -549,28 +549,28 @@ ANSWER: Pets can be at the property, but they need to be secured away from the w
 ANSWER: Yes, please keep pets safely secured away from the work areas. Aggressive or disruptive pets must not put the team at risk.
 
 7.03 QUESTION: Do you charge extra for pets?
-ANSWER: Our approved pet-hair fee is $50 for the first hair-shedding pet and $20 for each additional one. The quote should reflect the pets and additional cleaning involved.
+ANSWER: Yes. If pet cleaning applies, you’ll see one pet fee for the property in your quote.
 
 7.04 QUESTION: What is the pet-hair fee?
-ANSWER: The approved pet-hair fee is $50 for the first shedding pet, plus $20 for each additional shedding pet.
+ANSWER: The amount depends on your cleaning needs. You can review the pet fee in your itemized quote before booking.
 
 7.05 QUESTION: How is the pet fee calculated?
-ANSWER: It is $50 for the first shedding pet and $20 for each additional one. The added cleaning allowance is calculated at $80 per total labor-hour.
+ANSWER: The fee depends on the cleaning you select and the number of pets at the property. Your quote shows the exact dollar amount.
 
 7.06 QUESTION: Does every pet have a fee?
-ANSWER: The approved pet-hair policy is for hair-shedding pets, such as cats and dogs, rather than every type of pet. If your quote adds a fee for a non-shedding pet, please have our team review it before you pay.
+ANSWER: Please include all pets when you request a quote. The quote shows one fee for the property, even when you have several pets.
 
 7.07 QUESTION: Does the fee apply to pets without shedding hair?
-ANSWER: The pet-hair fee is intended for pets that shed hair. The form does not currently distinguish every non-shedding situation, so please ask our team to review an incorrect pet charge before paying.
+ANSWER: Please include your pets on the form. If you have questions about the fee for a pet that doesn’t shed, our team can review your quote before you book.
 
 7.08 QUESTION: I have one dog—what will the fee be?
-ANSWER: For one hair-shedding dog, the pet fee is $50. That represents 37 minutes and 30 seconds of total additional labor, shared across the team.
+ANSWER: Enter one dog on the quote form. You’ll see the pet fee with your cleaning price before you book.
 
 7.09 QUESTION: I have two cats—what will the fee be?
-ANSWER: For two cats covered by the pet-hair policy, the fee is $70 in total. That represents 52 minutes and 30 seconds of additional labor, shared across the team.
+ANSWER: Enter both cats on the quote form. You’ll see one pet fee covering both cats.
 
 7.10 QUESTION: I have three pets—how much additional cleaning is included?
-ANSWER: For three shedding pets, the fee is $90, representing one hour, seven minutes, and 30 seconds of total additional labor. That is combined team labor, not that much time for each cleaner.
+ANSWER: Enter all three pets on the quote form. The quote includes time for pet-related cleaning in the total service time.
 
 7.11 QUESTION: What does additional pet cleaning cover?
 ANSWER: It allows extra time for pet hair, dander, and related buildup on accessible surfaces. It does not automatically include pet-waste cleanup, upholstery shampooing, or odor restoration.

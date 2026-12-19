@@ -310,7 +310,7 @@ async function saveDiscount(body) {
   if (found.state.deletedAt || found.state.updating) throw fail('Restore or refresh this quote before changing the discount.', 409);
   if (paid(await linkedBooking(found))) throw fail('Payment has already been received. Use the refund workflow instead of changing the paid quote.', 409);
   if (found.source === 'saved' && !found.state.fields) {
-    const pkg = require('../booking/_saved-quote').validateAndPrice(found.record).pkg;
+    const pkg = require('../booking/_saved-quote').validateAndPrice(found.record, found.record.packageSnapshot).pkg;
     require('../booking/_discount').applyPackageDiscount(pkg, { ...discount, packageFingerprint: packageFingerprint(pkg) });
     const original = found.state, revision = crypto.randomUUID();
     found = await persist(found, { ...original, revision, updating: true });
@@ -349,8 +349,9 @@ async function applySavedDiscount(token, pkg, revision) {
   const found = await load('saved', decodeSavedQuote(token).quoteId);
   if ((found.state.revision || '') !== (revision || '') || found.state.updating || found.state.fields || found.state.deletedAt) throw fail('Your quote changed. Reopen the saved quote link before continuing.', 409);
   // Preserve the pet pricing of previously saved quotes without changing new quotes.
-  if (found.record.packageSnapshot && found.record.packageSnapshot.protectedPetFeeCents === undefined && pkg.propertyPets?.fee) {
-    pkg = require('../booking/_shared').calculateResidentialQuoteBundle(found.record.unitDetails, pkg.serviceKey, found.record.eligibility, true);
+  const snapshot = found.record.packageSnapshot;
+  if (snapshot && !snapshot.petPricingVersion && pkg.propertyPets?.fee && snapshot.propertyPets?.fee) {
+    pkg = require('../booking/_shared').calculateResidentialQuoteBundle(found.record.unitDetails, pkg.serviceKey, found.record.eligibility, snapshot);
   }
   return require('../booking/_discount').applyPackageDiscount(pkg, found.state.manualDiscount);
 }

@@ -333,7 +333,7 @@ async function sendSms({ customer, pkg, quoteUrl }) {
   return cleanText(data.sid, 100);
 }
 
-function validateAndPrice(body) {
+function validateAndPrice(body, savedPackage = null) {
   assertBookableService(body);
   const eligibility = body.eligibility && typeof body.eligibility === "object"
     ? body.eligibility
@@ -365,7 +365,8 @@ function validateAndPrice(body) {
     error.statusCode = 400;
     throw error;
   }
-  const pkg = calculateResidentialQuoteBundle(unitDetails, serviceKey, eligibility, Boolean(body.packageSnapshot && body.packageSnapshot.protectedPetFeeCents === undefined));
+  // Never take historical pricing instructions from a public quote request.
+  const pkg = calculateResidentialQuoteBundle(unitDetails, serviceKey, eligibility, savedPackage);
   const recommendation = recommendResidentialService(eligibility);
   if (recommendation.type !== "instant" || recommendation.serviceKey !== serviceKey) {
     const error = new Error(recommendation.reason || "This cleaning request requires a custom quote.");

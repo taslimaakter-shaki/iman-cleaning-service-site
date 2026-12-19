@@ -19,21 +19,29 @@ function unit(petCount) {
   };
 }
 
-for (const petCount of [1, 2, 3, 10]) {
+function expectedFee(subtotalCents, petCount) {
+  const beforeTax = Math.round(subtotalCents * (petCount <= 2 ? 10 : 15) / 100);
+  return { beforeTax, total: beforeTax + Math.round(beforeTax * .08875) };
+}
+
+for (const petCount of [1, 2, 3, 10, 20]) {
   const quote = calculateResidentialUnitPrice(unit(petCount), 0, "standard");
   const petItem = quote.addOns.find((item) => item.key === "pet_fee");
-
-  const expectedAmount = 50;
-  assert.equal(petItem.amount, expectedAmount);
-  assert.equal(petItem.label, "Pet fee — $50 (tax included)");
-  assert.doesNotMatch(petItem.label, /minutes|hours/i);
+  const noPetUnit = { ...unit(petCount), hasPets: "no" };
+  const plain = calculateResidentialQuoteBundle([noPetUnit], "standard");
+  const fee = expectedFee(plain.subtotalCents, petCount);
+  assert.equal(petItem.amount, fee.total / 100);
+  assert.equal(petItem.preTaxAmount, fee.beforeTax / 100);
+  assert.equal(petItem.label, "Pet fee");
+  assert.doesNotMatch(JSON.stringify(petItem), /%|percent|minutes|hours/i);
   assert.match(petItem.description, /pet hair, dander/);
 
   // Hiding the item-specific duration must not change its fee or the overall labor allowance.
   const withoutPets = calculateResidentialUnitPrice({ ...unit(petCount), hasPets: "no" }, 0, "standard");
-  assert.equal(quote.subtotal, withoutPets.subtotal + expectedAmount);
+  assert.equal(quote.subtotalCents, withoutPets.subtotalCents + fee.total);
   assert.equal(quote.manHours, Math.ceil((quote.subtotal / 80) * 2) / 2);
-  const noPetUnit = { ...unit(petCount), hasPets: "no" };
+  const both = calculateResidentialQuoteBundle([noPetUnit, noPetUnit], "standard");
+  const propertyFee = expectedFee(both.subtotalCents, petCount);
   const bundle = calculateResidentialQuoteBundle([noPetUnit, noPetUnit], "standard", {
     propertyHasPets: "yes",
     propertyPetCount: petCount,
@@ -43,16 +51,23 @@ for (const petCount of [1, 2, 3, 10]) {
   const propertyPetItems = bundle.units.flatMap((pricedUnit) => pricedUnit.addOns)
     .filter((item) => item.key === "property_pet_fee");
   assert.equal(propertyPetItems.length, 1);
-  assert.equal(propertyPetItems[0].amount, expectedAmount);
+  assert.equal(propertyPetItems[0].amount, propertyFee.total / 100);
+  assert.equal(propertyPetItems[0].preTaxAmount, propertyFee.beforeTax / 100);
+  assert.doesNotMatch(JSON.stringify(propertyPetItems), /%|percent|\$50/i);
   assert.equal(bundle.propertyPets.petCount, petCount);
-  assert.equal(bundle.propertyPets.fee, expectedAmount);
+  assert.equal(bundle.propertyPets.fee, propertyFee.total / 100);
+  assert.equal(bundle.priceCents, both.priceCents + propertyFee.total);
+  assert.equal(bundle.subtotalCents, both.subtotalCents + propertyFee.beforeTax);
+  assert.equal(bundle.units.reduce((sum, u) => sum + u.subtotalCents, 0), bundle.priceCents);
 }
 
 const moveBuildup = calculateResidentialQuoteBundle([{ ...unit(0), hasPets: "no" }], "move", {
   propertyHasPets: "no",
   previousPetBuildup: "yes"
 });
-assert.equal(moveBuildup.propertyPets.fee, 50);
+const emptyMove = calculateResidentialQuoteBundle([{ ...unit(0), hasPets: "no" }], "move");
+assert.equal(moveBuildup.propertyPets.fee, expectedFee(emptyMove.subtotalCents, 0).total / 100);
+assert.equal(emptyMove.propertyPets.fee, 0);
 assert.equal(moveBuildup.units[0].addOns.filter((item) => item.key === "property_pet_fee").length, 1);
 
 console.log("Pet cleaning time pricing tests passed.");
@@ -60,26 +75,28 @@ console.log("Pet cleaning time pricing tests passed.");
 const { applyPromotion } = require("../api/booking/_promo");
 const { applyArrivalDiscount } = require("../api/booking/_arrival-preference");
 const { applyPackageDiscount, packageFingerprint } = require("../api/booking/_discount");
-for (const count of [1, 2, 10]) {
+for (const count of [1, 2, 3, 10]) {
   const pkg = calculateResidentialQuoteBundle([{ ...unit(count), hasPets: "no" }], "standard", {
     propertyHasPets: "yes", propertyPetCount: count, propertyPetType: "cats", petsSecured: "yes"
   });
   const plain = calculateResidentialQuoteBundle([{ ...unit(count), hasPets: "no" }], "standard", { propertyHasPets: "no" });
-  assert.equal(pkg.priceCents - plain.priceCents, 5000, "Pet fee includes tax exactly once");
-  assert.equal(pkg.protectedPetFeeCents, 5000);
+  const fee = expectedFee(plain.subtotalCents, count);
+  assert.equal(pkg.priceCents - plain.priceCents, fee.total, "Pet fee includes tax exactly once");
+  assert.equal(pkg.protectedPetFeeCents, fee.total);
+  assert.equal(pkg.protectedPetSubtotalCents, fee.beforeTax);
   const promo = applyPromotion(pkg, { code: "TEST", label: "Test", percent: 10, eligibleServices: ["standard"] });
   const both = applyArrivalDiscount(promo, "any_day");
   const cleaningSubtotal = pkg.subtotalCents - pkg.protectedPetSubtotalCents;
   const discountedCleaning = cleaningSubtotal - Math.round(cleaningSubtotal * .10) - Math.round(cleaningSubtotal * .05);
-  assert.equal(both.priceCents, discountedCleaning + Math.round(discountedCleaning * pkg.taxRate) + 5000);
-  assert.throws(() => applyPackageDiscount(pkg, { amountCents: pkg.priceCents - 5000, label: "Too large", packageFingerprint: packageFingerprint(pkg) }), /pet fee/);
+  assert.equal(both.priceCents, discountedCleaning + Math.round(discountedCleaning * pkg.taxRate) + fee.total);
+  assert.throws(() => applyPackageDiscount(pkg, { amountCents: pkg.priceCents - fee.total, label: "Too large", packageFingerprint: packageFingerprint(pkg) }), /pet fee/);
 }
-console.log("Flat tax-inclusive pet fee survives promo and arrival discounts; oversized manual discounts rejected.");
+console.log("Tiered pet fee survives promo and arrival discounts; oversized manual discounts rejected.");
 
 const { applyRecurringDiscount } = require("../api/booking/_recurring-discount");
 const recurring = calculateResidentialQuoteBundle([{ ...unit(3), hasPets: "no" }], "recurring", { propertyHasPets: "yes", propertyPetCount: 3, propertyPetType: "cats", petsSecured: "yes" });
-assert.equal(applyRecurringDiscount(recurring, { percent: 20 }).priceCents, recurring.priceCents - Math.round((recurring.priceCents - 5000) * .20));
-const legacy = calculateResidentialQuoteBundle([{ ...unit(3), hasPets: "no" }], "standard", { propertyHasPets: "yes", propertyPetCount: 3, propertyPetType: "cats", petsSecured: "yes" }, true);
+assert.equal(applyRecurringDiscount(recurring, { percent: 20 }).priceCents, recurring.priceCents - Math.round((recurring.priceCents - recurring.protectedPetFeeCents) * .20));
+const legacy = calculateResidentialQuoteBundle([{ ...unit(3), hasPets: "no" }], "standard", { propertyHasPets: "yes", propertyPetCount: 3, propertyPetType: "cats", petsSecured: "yes" }, {});
 assert.equal(legacy.propertyPets.fee, 90);
 assert.equal(legacy.protectedPetFeeCents, 0);
 

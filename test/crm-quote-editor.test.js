@@ -28,6 +28,7 @@ function fixture({ clock = Date } = {}) {
     }
   }};
   const store = {
+    calculateResidentialQuoteBundle: require("../api/booking/_shared").calculateResidentialQuoteBundle,
     assertScheduleAvailable: async () => {},
     availableSlotsForPackage: async () => [{value:"2030-10-20T09:00:00-04:00",date:"2030-10-20",time:"09:00",label:"Oct 20 at 9:00 AM"}],
     getBooking: async id => clone(bookings.get(id)),
