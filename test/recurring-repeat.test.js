@@ -28,12 +28,16 @@ async function checkCalendarRetry() {
     email:"changed@example.test", phone:"2125550199", state:"NY", zip:"11367"};
   const addressPanel = {hidden:false, open:false};
   let proceed, discount;
-  const button = {addEventListener(type, listener) { proceed = listener; }};
+  const button = {addEventListener(type, listener) { proceed = listener; }, setAttribute(name, value) { this[name] = value; }};
+  const inspectionCheckbox = { checked: true };
   vm.runInNewContext(
     browserCode("  const serviceAddress =", "  const addressCard =") +
+    browserCode("  let verifyingRecurringDiscount =", "  const syncInspection =") +
     browserCode('  document.querySelector("[data-continue-contact]").addEventListener', '  document.querySelectorAll("[data-back]")'),
-    { state, document:{querySelector:()=>button}, form:{elements:{address:{focus() {}}}}, value:key=>fields[key] || "",
-      requireInspectionAnswer:()=>true, repeatBookingMode:false, recurringAddress:addressPanel, addressMatchStatus:{}, setStatus() {}, setSchedulerStatus() {},
+    { state, document:{querySelector:()=>button}, form:{elements:{address:{focus() {}}},
+        querySelector:selector=>selector==="[data-continue-contact]" ? button : null}, value:key=>fields[key] || "",
+      inspectionCheckbox, inspectionConfirmed:()=>inspectionCheckbox.checked, requireInspectionAnswer:()=>inspectionCheckbox.checked,
+      repeatBookingMode:false, recurringAddress:addressPanel, addressMatchStatus:{}, setStatus() {}, setSchedulerStatus() {},
       async fetch(url, options) {
         assert.equal(url, "/api/booking/recurring-discount");
         const result = await call(JSON.parse(options.body));
@@ -50,7 +54,16 @@ async function checkCalendarRetry() {
   assert.equal(state.step,3);
   assert.equal(discount,undefined);
   fields.address2 = "Unit 2";
+  const pending = proceed();
+  assert(button.disabled && button["aria-busy"] === "true");
+  inspectionCheckbox.checked = false;
+  await pending;
+  assert(button.disabled && button["aria-busy"] === "false");
+  assert.equal(state.step,3);
+  assert.equal(discount,undefined);
+  inspectionCheckbox.checked = true;
   await proceed();
+  assert(!button.disabled);
   assert.equal(state.step,4);
   assert.equal(discount.percent,20);
 }

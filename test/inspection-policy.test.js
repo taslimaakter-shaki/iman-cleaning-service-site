@@ -15,7 +15,12 @@ assert(client.includes(`const AGREEMENT_VERSION = "${AGREEMENT_VERSION}"`));
 assert(agreement.includes(`data-agreement-version="${AGREEMENT_VERSION}"`));
 assert.match(agreement, /17\. Final Walkthrough and Recleaning Policy/);
 assert(html.includes(QUESTION));
-const question = html.slice(html.indexOf("data-inspection-question"), html.indexOf("What should we prioritize"));
+const priorities = html.indexOf("What should we prioritize");
+const walkthrough = html.indexOf("data-inspection-question");
+const notes = html.indexOf("Additional priorities or access notes");
+assert(priorities >= 0 && priorities < walkthrough && walkthrough < notes);
+const question = html.slice(walkthrough, notes);
+assert.match(html, /data-continue-contact disabled>Secure my booking/);
 assert.equal(question.match(/type="radio" name="inspectionAvailable" value="(yes|no)" required/g)?.length, 2);
 assert(!question.includes("checked"));
 assert.match(question, /id="inspection-note" hidden/);
@@ -49,6 +54,8 @@ const note = { hidden: true };
 const error = { hidden: true, dataset: {} };
 const radio = { focus() { focused = this; } };
 const checkbox = { checked: false, focus() { focused = this; } };
+const secure = { disabled: true, setAttribute(name, value) { this[name] = value; } };
+const extras = { disabled: false };
 const branches = ["yes", "no"].map(inspectionAnswer => ({ dataset: { inspectionAnswer }, hidden: true }));
 const fieldset = {
   querySelector: selector => ({ "#inspection-note": note, "[data-inspection-error]": error,
@@ -57,17 +64,21 @@ const fieldset = {
   addEventListener(type, fn) { assert.equal(type, "change"); change = fn; }
 };
 const state = { step: 3 };
-const validate = vm.runInNewContext(
+const { validate, syncInspection, syncSecureBookingButton } = vm.runInNewContext(
   client.slice(client.indexOf("  const inspectionQuestion ="), client.indexOf("  const accountMode =")) +
-    "\nrequireInspectionAnswer", {
-      AGREEMENT_VERSION, form: { querySelector: () => fieldset }, value: () => answer, state,
+    "\n({ validate: requireInspectionAnswer, syncInspection, syncSecureBookingButton })", {
+      AGREEMENT_VERSION, form: { querySelector: selector => ({ "[data-inspection-question]": fieldset,
+        "[data-continue-contact]": secure, "[data-update-repeat-extras]": extras })[selector] }, value: () => answer, state,
       goToStep(step) { state.step = step; }
     });
+syncInspection();
+assert(secure.disabled);
 assert.equal(validate(), false);
 assert(focused === radio && !error.hidden);
 for (answer of ["no", "yes", "no"]) {
   change({ target: radio });
   assert(!note.hidden && !checkbox.checked && !checkbox.disabled);
+  assert(secure.disabled);
   assert.deepEqual(branches.filter(p => !p.hidden).map(p => p.dataset.inspectionAnswer), [answer]);
   assert.equal(validate(), false);
   assert.equal(focused, checkbox);
@@ -75,11 +86,25 @@ for (answer of ["no", "yes", "no"]) {
   checkbox.checked = true;
   change({ target: checkbox });
   assert(validate() && error.hidden);
+  assert(!secure.disabled);
   assert.equal(state.inspectionAcknowledgment.answer, answer);
   assert.equal(state.inspectionAcknowledgment.version, AGREEMENT_VERSION);
+  extras.disabled = true;
+  syncSecureBookingButton();
+  assert(secure.disabled);
+  checkbox.checked = false;
+  change({ target: checkbox });
+  extras.disabled = false;
+  syncSecureBookingButton();
+  assert(secure.disabled);
+  checkbox.checked = true;
+  change({ target: checkbox });
+  assert(!secure.disabled);
 }
 state.step = 4;
 state.inspectionAcknowledgment.version = PREVIOUS_VERSION;
+syncInspection();
+assert(secure.disabled && !checkbox.checked);
 assert.equal(validate(), false);
 assert.equal(state.step, 3);
 checkbox.checked = false;

@@ -652,6 +652,14 @@ fieldset.booking-field-wide legend {
   transform: none;
 }
 
+[data-continue-contact]:disabled:not([aria-busy="true"]) {
+  cursor: not-allowed;
+  background: #546b70;
+  border-color: transparent;
+  box-shadow: none;
+  opacity: .85;
+}
+
 .booking-secondary {
   color: var(--brand);
   background: #fff;

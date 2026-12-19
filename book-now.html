@@ -25,7 +25,7 @@
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-6MEJH73E0H');</script>
   <link rel="stylesheet" href="./design-system.css">
   <link rel="stylesheet" href="./site.css?v=20260929-restored-menu-size">
-  <link rel="stylesheet" href="./booking.css?v=20261219-walkthrough-ack">
+  <link rel="stylesheet" href="./booking.css?v=20261219-walkthrough-button">
   <link rel="stylesheet" href="./booking-holiday-offer.css?v=20261204-snow">
   <script type="application/ld+json">
   {
@@ -513,6 +513,17 @@
               </select>
               <p class="booking-scheduler-status" data-scheduler-status aria-live="polite"></p>
             </div>
+            <fieldset class="booking-field-wide" data-cleaning-schedule-details>
+              <legend>What should we prioritize if time is limited?</legend>
+              <div class="booking-priorities">
+                <label><input type="checkbox" name="priorities" value="Kitchen"> Kitchen</label>
+                <label><input type="checkbox" name="priorities" value="Bathrooms"> Bathrooms</label>
+                <label><input type="checkbox" name="priorities" value="Bedrooms"> Bedrooms</label>
+                <label><input type="checkbox" name="priorities" value="Living areas"> Living areas</label>
+                <label><input type="checkbox" name="priorities" value="Floors"> Floors</label>
+                <label><input type="checkbox" name="priorities" value="Dusting"> Dusting</label>
+              </div>
+            </fieldset>
             <fieldset class="booking-field-wide" data-inspection-question>
               <legend>Will someone be at the property to inspect the work before our team leaves?</legend>
               <div class="booking-priorities booking-inspection-options">
@@ -539,17 +550,6 @@
               </div>
               <p class="booking-status" data-inspection-error role="alert" hidden></p>
             </fieldset>
-            <fieldset class="booking-field-wide" data-cleaning-schedule-details>
-              <legend>What should we prioritize if time is limited?</legend>
-              <div class="booking-priorities">
-                <label><input type="checkbox" name="priorities" value="Kitchen"> Kitchen</label>
-                <label><input type="checkbox" name="priorities" value="Bathrooms"> Bathrooms</label>
-                <label><input type="checkbox" name="priorities" value="Bedrooms"> Bedrooms</label>
-                <label><input type="checkbox" name="priorities" value="Living areas"> Living areas</label>
-                <label><input type="checkbox" name="priorities" value="Floors"> Floors</label>
-                <label><input type="checkbox" name="priorities" value="Dusting"> Dusting</label>
-              </div>
-            </fieldset>
             <label class="booking-field-wide" data-cleaning-schedule-details>
               <span>Additional priorities or access notes (optional)</span>
               <textarea name="notes" rows="4" placeholder="Tell us what matters most, parking instructions, building access, or pet information."></textarea>
@@ -561,7 +561,7 @@
             </details>
             <div class="booking-actions">
               <button class="booking-secondary" type="button" data-back="2">Back</button>
-              <button class="booking-primary" type="button" data-continue-contact>Secure my booking →</button>
+              <button class="booking-primary" type="button" data-continue-contact disabled>Secure my booking →</button>
             </div>
           </section>
 
@@ -998,7 +998,7 @@
   <script src="./booking-condition-picker.js?v=20261218-recaulking"></script>
   <script src="./booking-moving-kitchens.js?v=20261218-appliances"></script>
   <script src="./booking-holiday-offer.js?v=20261218-before-quote"></script>
-  <script src="./book-now.js?v=20261219-walkthrough-ack"></script>
+  <script src="./book-now.js?v=20261219-walkthrough-button"></script>
 <script defer src="./site-reviews.js?v=20260911-trusted-title"></script>
 </body>
 </html>

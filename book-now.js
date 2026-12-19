@@ -805,6 +805,13 @@
   const inspectionCheckbox = inspectionQuestion.querySelector("[data-inspection-acknowledge]");
   const inspectionConfirmed = () => state.inspectionAcknowledgment?.version === AGREEMENT_VERSION &&
     state.inspectionAcknowledgment.answer === value("inspectionAvailable") && Boolean(value("inspectionAvailable"));
+  let verifyingRecurringDiscount = false;
+  const syncSecureBookingButton = () => {
+    const button = form.querySelector("[data-continue-contact]");
+    const busy = verifyingRecurringDiscount || Boolean(form.querySelector("[data-update-repeat-extras]")?.disabled);
+    button.disabled = busy || !inspectionCheckbox.checked || !inspectionConfirmed();
+    button.setAttribute("aria-busy", String(busy));
+  };
   const syncInspection = () => {
     const answer = value("inspectionAvailable");
     inspectionQuestion.querySelector("#inspection-note").hidden = !answer;
@@ -813,6 +820,7 @@
     });
     inspectionCheckbox.disabled = !answer;
     inspectionCheckbox.checked = inspectionConfirmed();
+    syncSecureBookingButton();
     setStatus(inspectionQuestion.querySelector("[data-inspection-error]"), "");
   };
   inspectionQuestion.addEventListener("change", event => {
@@ -3307,7 +3315,6 @@
   });
   form.querySelector("[data-update-repeat-extras]")?.addEventListener("click", async event => {
     const button = event.currentTarget;
-    const continueButton = document.querySelector("[data-continue-contact]");
     const previousUnits = state.unitDetails;
     try {
       const updated = state.unitDetails.map(unit => ({ ...unit }));
@@ -3320,7 +3327,7 @@
         if (unit.cabinets !== "yes") Object.assign(unit, { cabinetCount: "", drawerCount: "", cabinetsEmpty: "" });
       });
       button.disabled = true;
-      continueButton.disabled = true;
+      syncSecureBookingButton();
       state.unitDetails = updated;
       const response = await availabilityRequest();
       const data = await response.json();
@@ -3346,7 +3353,10 @@
       state.unitDetails = previousUnits;
       repeatExtrasDirty = true;
       setStatus(repeatExtrasStatus, error.message, "error");
-    } finally { button.disabled = false; continueButton.disabled = false; }
+    } finally {
+      button.disabled = false;
+      syncSecureBookingButton();
+    }
   });
   calendarPrevious?.addEventListener("click", () => {
     if (state.calendarMonthIndex <= 0) return;
@@ -4697,14 +4707,14 @@
       return;
     }
     if (state.serviceKey === "recurring") {
-      const continueButton = document.querySelector("[data-continue-contact]");
       const verificationBody = () => JSON.stringify({
         previousOrderNumber: value("recurringOrderNumber"), recurringPlan: value("recurringPlan"),
         schedule: value("schedule"), customer: { email: value("email"), phone: value("phone") },
         serviceAddress: serviceAddress()
       });
       const body = verificationBody();
-      continueButton.disabled = true;
+      verifyingRecurringDiscount = true;
+      syncSecureBookingButton();
       setStatus(addressMatchStatus, "");
       setSchedulerStatus("Verifying your recurring-cleaning discount…", "info");
       try {
@@ -4715,6 +4725,10 @@
         });
         const data = await response.json().catch(() => ({}));
         if (state.step !== 3 || state.serviceKey !== "recurring") return;
+        if (!requireInspectionAnswer()) {
+          setSchedulerStatus("");
+          return;
+        }
         if (body !== verificationBody()) {
           setSchedulerStatus("Your details changed. Select Secure my booking to verify them.", "info");
           return;
@@ -4735,7 +4749,8 @@
         setSchedulerStatus(error.message || "The recurring discount could not be verified.", "error");
         return;
       } finally {
-        continueButton.disabled = false;
+        verifyingRecurringDiscount = false;
+        syncSecureBookingButton();
       }
     }
     if (belowBookingMinimum()) { showBookingMinimum(); return; }
