@@ -442,7 +442,7 @@
   const unitDetailsTitle = form.querySelector("[data-unit-details-title]");
   const unitDetailsCopy = form.querySelector("[data-unit-details-copy]");
   const standardDetailQuestion = form.querySelector("[data-standard-detail-question]");
-  const petSafetyMessage = "This home is not eligible for cleaning unless all pets can be safely secured throughout the appointment.";
+  const petSafetyMessage = "We can’t clean your property unless all pets are safely secured away from the cleaning areas or kept off-site for the entire visit.";
   const standardDetailHelper = form.querySelector("[data-standard-detail-helper]");
   const standardDetailOptions = form.querySelector("[data-standard-detail-options]");
   const greasePhotoNote = form.querySelector("[data-grease-photo-note]");
@@ -1472,6 +1472,13 @@
         { value: "no", label: "No" }
       ]
     }, ...(unit.propertyHasPets === "yes" ? [{
+      key: "petsSecured",
+      question: "Will all pets be safely secured during the cleaning?",
+      options: [
+        { value: "yes", label: "Yes, they’ll be secured or off-site" },
+        { value: "no", label: "No / Not sure" }
+      ]
+    }, {
       key: "propertyPetCount",
       type: "number",
       question: "How many pets are there in total at the entire property?",
@@ -1495,14 +1502,7 @@
       label: "Please specify the pet type",
       placeholder: "For example: bird, rabbit, or fish",
       maxLength: 80
-    }] : []), {
-      key: "petsSecured",
-      question: "Will all pets be safely secured during the appointment?",
-      options: [
-        { value: "yes", label: "Yes" },
-        { value: "no", label: "No / Not sure" }
-      ]
-    }] : isMove ? [{
+    }] : [])] : isMove ? [{
       key: "previousPetBuildup",
       question: "Did pets previously live at the property, and is there visible pet hair, odor, litter, stains, or other pet-related buildup?",
       options: [
@@ -1571,10 +1571,10 @@
   ]);
   const PROPERTY_PET_KEYS = new Set([
     "propertyHasPets",
+    "petsSecured",
     "propertyPetCount",
     "propertyPetType",
     "propertyOtherPetType",
-    "petsSecured",
     "previousPetBuildup"
   ]);
   const CLEANING_STAGES = [
@@ -4844,7 +4844,7 @@
     }
 
     const wholePropertyDetails = state.unitDetails[selectedUnitCount() - 1] || {};
-    if (wholePropertyDetails.propertyHasPets === "yes" && wholePropertyDetails.petsSecured === "no") {
+    if (wholePropertyDetails.propertyHasPets === "yes" && wholePropertyDetails.petsSecured !== "yes") {
       enterQuoteDetailsAtStage(false, { unitIndex: selectedUnitCount() - 1, key: "petsSecured" });
       return;
     }

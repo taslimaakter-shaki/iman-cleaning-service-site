@@ -13,11 +13,11 @@ const section = (start, end) => {
 const fields = { requestedService: "deep" };
 const state = { currentUnitIndex: 0, unitDetails: [] };
 const roomButtons = new Map();
-const { emptyUnitDetails, homeDetailsPage, setDetailNumber, renderDetailOptions } = vm.runInNewContext([
+const { emptyUnitDetails, homeDetailsPage, setDetailNumber, renderDetailOptions, pricingDetailQuestions } = vm.runInNewContext([
   section("const emptyUnitDetails =", "const CLEANING_STAGES ="),
   section("const selectedUnitCount =", "const syncUnitCount ="),
   section("const setDetailNumber =", "const buildHomeNumber ="),
-  "({ emptyUnitDetails, homeDetailsPage, setDetailNumber, renderDetailOptions })"
+  "({ emptyUnitDetails, homeDetailsPage, setDetailNumber, renderDetailOptions, pricingDetailQuestions })"
 ].join("\n"), {
   state, crmQuoteMode: false, window: { ImanMovingKitchens: kitchens },
   document: { querySelector() {}, createElement: tag => ({
@@ -219,4 +219,16 @@ last("halfBathrooms");
 answer("halfBathrooms", "1");
 assert.equal(homeDetailsPage().ready, true);
 assert.ok(!homeDetailsPage().rows.some(({ question }) => question.key === "propertyHasPets"));
+// The property-wide safety check must precede pet counts, even on multi-floor quotes.
+for (const service of ["deep", "move", "post", "recurring"]) {
+  const details = { ...emptyUnitDetails(), propertyHasPets: "yes" };
+  const keys = index => Array.from(pricingDetailQuestions(details, service, index), question => question.key);
+  assert.ok(!keys(0).includes("petsSecured"));
+  const questions = keys(1);
+  assert.deepEqual(questions.slice(questions.indexOf("propertyHasPets")), [
+    "propertyHasPets", "petsSecured", "propertyPetCount", "propertyPetType"
+  ]);
+  details.propertyHasPets = "no";
+  assert.ok(!keys(1).includes("petsSecured"));
+}
 console.log("Home details progression, edits, room limits, drafts and multi-floor service branches passed.");

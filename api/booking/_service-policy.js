@@ -15,7 +15,7 @@ function isRetiredWindowQuote(record = {}) {
 
 function assertPetSafety(answers) {
   if (answers?.petsSecured === "no") {
-    throw Object.assign(new Error("This home is not eligible for cleaning unless all pets can be safely secured throughout the appointment."), { statusCode: 400 });
+    throw Object.assign(new Error("We can’t clean your property unless all pets are safely secured away from the cleaning areas or kept off-site for the entire visit."), { statusCode: 400 });
   }
 }
 
