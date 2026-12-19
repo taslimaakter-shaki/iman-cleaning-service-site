@@ -71,7 +71,7 @@
   <style>
       .standard-service-columns { align-items: start; }
       .standard-service-columns details { min-width: 0; }
-      .standard-service-columns details summary {
+      :is(.standard-service-columns, .standard-exclusion-panel) details summary {
         padding: 14px 16px;
         border-radius: 14px;
         background: #eff8ec;
@@ -80,7 +80,7 @@
         font-weight: 750;
         line-height: 1.4;
       }
-      .standard-service-columns details summary:hover { background: #e1f1db; }
+      :is(.standard-service-columns, .standard-exclusion-panel) details summary:hover { background: #e1f1db; }
       .standard-service-columns details .standard-check-list { margin-top: 12px; }
       .deep-intro {
         margin-top: 72px;
@@ -148,11 +148,11 @@
         .deep-intro h1 { font-size: clamp(2rem, 8vw, 2.7rem); }
         .deep-intro img { position: relative; display: block; width: 100%; height: auto; mask-image: linear-gradient(transparent, black 15%); }
       }
-      .standard-exclusion-panel h3 {
-        margin: 32px 0 16px;
-        color: var(--forest-deep);
-        font-size: clamp(1.25rem, 2vw, 1.65rem);
-        line-height: 1.25;
+      .standard-exclusion-panel details + details,
+      .standard-exclusion-panel details ul { margin-top: 12px; }
+      .standard-exclusion-panel details summary {
+        border: 1px solid #c9e3cc;
+        font-size: 1.08rem;
       }
     </style>
   </head>
@@ -419,40 +419,47 @@
           <div class="standard-section-head">
             <h2>What's Not Included in Deep Cleaning</h2>
           </div>
-          <ul class="standard-exclusion-list">
-            <li>Interior and exterior window cleaning</li>
-            <li>Windowsill and window track cleaning</li>
-            <li>Blind, shutter, and curtain cleaning</li>
-            <li>Inside closet cleaning</li>
-            <li>Full wall washing</li>
-            <li>Laundry</li>
-            <li>Staircase and hallway deep cleaning</li>
-            <li>Carpet and upholstery shampooing</li>
-            <li>Dedicated grout whitening</li>
-            <li>Post-construction cleaning</li>
-          </ul>
-          <h3>Safety &amp; Accessibility Exclusions</h3>
-          <ul class="standard-exclusion-list">
-            <li>Cleaning high ceilings and vaulted ceilings</li>
-            <li>Cleaning high or inaccessible ceiling fans, chandeliers, and light fixtures</li>
-            <li>Cleaning elevated shelves, cabinets, and ledges beyond safe reach</li>
-            <li>Tasks requiring tall ladders, extension ladders, or scaffolding</li>
-            <li>Cleaning above stairwells or other elevated areas</li>
-            <li>Moving heavy furniture or appliances</li>
-            <li>Cleaning behind or underneath items that are unsafe to move</li>
-            <li>Tasks requiring climbing on furniture or countertops</li>
-            <li>Disassembling appliances, fixtures, or furniture</li>
-          </ul>
-          <h3>Services We Do Not Perform</h3>
-          <ul class="standard-exclusion-list">
-            <li>Mold removal or remediation</li>
-            <li>Pest-related cleaning</li>
-            <li>Hoarding cleanup</li>
-            <li>Biohazard cleanup</li>
-            <li>Human or animal waste cleanup</li>
-            <li>Caulking, regrouting, or repairs</li>
-            <li>Professional surface restoration</li>
-          </ul>
+          <details>
+            <summary>Excluded Cleaning Tasks</summary>
+            <ul class="standard-exclusion-list">
+              <li>Interior and exterior window cleaning</li>
+              <li>Windowsill and window track cleaning</li>
+              <li>Blind, shutter, and curtain cleaning</li>
+              <li>Inside closet cleaning</li>
+              <li>Full wall washing</li>
+              <li>Laundry</li>
+              <li>Staircase and hallway deep cleaning</li>
+              <li>Carpet and upholstery shampooing</li>
+              <li>Dedicated grout whitening</li>
+              <li>Post-construction cleaning</li>
+            </ul>
+          </details>
+          <details>
+            <summary>Safety &amp; Accessibility Exclusions</summary>
+            <ul class="standard-exclusion-list">
+              <li>Cleaning high ceilings and vaulted ceilings</li>
+              <li>Cleaning high or inaccessible ceiling fans, chandeliers, and light fixtures</li>
+              <li>Cleaning elevated shelves, cabinets, and ledges beyond safe reach</li>
+              <li>Tasks requiring tall ladders, extension ladders, or scaffolding</li>
+              <li>Cleaning above stairwells or other elevated areas</li>
+              <li>Moving heavy furniture or appliances</li>
+              <li>Cleaning behind or underneath items that are unsafe to move</li>
+              <li>Tasks requiring climbing on furniture or countertops</li>
+              <li>Disassembling appliances, fixtures, or furniture</li>
+            </ul>
+          </details>
+          <details>
+            <summary>Services We Do Not Perform</summary>
+            <ul class="standard-exclusion-list">
+              <li>Mold removal or remediation</li>
+              <li>Pest-related cleaning</li>
+              <li>Hoarding cleanup</li>
+              <li>Biohazard cleanup</li>
+              <li>Human or animal waste cleanup</li>
+              <li>Caulking, regrouting, or repairs</li>
+              <li>Professional surface restoration</li>
+            </ul>
+          </details>
         </div>
       </section>
 
