@@ -71,8 +71,18 @@ function load(file, dependencies, extras = {}) {
     agreementReview: { accepted: true, signedName: 'Jane Example', version: terms.AGREEMENT_VERSION, acceptanceText: terms.AGREEMENT_ACCEPTANCE_TEXT,
       openedAt: new Date(Date.now() - 10000).toISOString(), scrolledToEndAt: new Date(Date.now() - 5000).toISOString(), acceptedAt: new Date().toISOString(),
       contextFingerprint: JSON.stringify({ packageId: pkg.id, total: 270, laborHours: 4, schedule: slot.value }) } };
+  for (const missing of [undefined, "", "maybe", true]) {
+    body.inspectionAvailable = missing;
+    await handler(request, {});
+    assert.equal(result.status, 400);
+    assert.match(result.error, /final inspection/);
+    assert(!booking && !stripe);
+  }
+  body.inspectionAvailable = "no";
   await handler(request, {});
   assert.equal(result.status, 201, result.error);
+  assert.equal(booking.estimate.inspectionAvailable, "no");
+  assert.match(booking.notes, /Final inspection: no one will be on site/);
   assert.equal(stripe.get('line_items[0][price_data][unit_amount]'), '6750');
   assert.equal(stripe.has('line_items[1][price_data][unit_amount]'), false, 'Do not charge tax twice');
   assert.equal(stripe.get('metadata[total_amount_cents]'), '27000');

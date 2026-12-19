@@ -25,7 +25,7 @@
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-6MEJH73E0H');</script>
   <link rel="stylesheet" href="./design-system.css">
   <link rel="stylesheet" href="./site.css?v=20260929-restored-menu-size">
-  <link rel="stylesheet" href="./booking.css?v=20261127-crm-quote-layout">
+  <link rel="stylesheet" href="./booking.css?v=20261218-inspection">
   <link rel="stylesheet" href="./booking-holiday-offer.css?v=20261204-snow">
   <script type="application/ld+json">
   {
@@ -513,6 +513,17 @@
               </select>
               <p class="booking-scheduler-status" data-scheduler-status aria-live="polite"></p>
             </div>
+            <fieldset class="booking-field-wide" data-inspection-question>
+              <legend>Will someone be at the property to inspect the work before our team leaves?</legend>
+              <div class="booking-priorities booking-inspection-options">
+                <label><input type="radio" name="inspectionAvailable" value="yes" required> Yes</label>
+                <label><input type="radio" name="inspectionAvailable" value="no" required aria-describedby="inspection-note"> No</label>
+              </div>
+              <div aria-live="polite">
+                <p class="booking-inspection-note" id="inspection-note" hidden>Please inspect the work and report any missed spots <strong>within 24 hours of service completion</strong>. We’ll arrange a free re-clean of missed areas covered by your booking as soon as possible. <strong>No refunds are issued for missed spots unless required by law.</strong></p>
+                <p class="booking-status" data-inspection-error hidden></p>
+              </div>
+            </fieldset>
             <fieldset class="booking-field-wide" data-cleaning-schedule-details>
               <legend>What should we prioritize if time is limited?</legend>
               <div class="booking-priorities">
@@ -972,7 +983,7 @@
   <script src="./booking-condition-picker.js?v=20261218-recaulking"></script>
   <script src="./booking-moving-kitchens.js?v=20261218-appliances"></script>
   <script src="./booking-holiday-offer.js?v=20261218-before-quote"></script>
-  <script src="./book-now.js?v=20261218-appliances"></script>
+  <script src="./book-now.js?v=20261218-inspection"></script>
 <script defer src="./site-reviews.js?v=20260911-trusted-title"></script>
 </body>
 </html>

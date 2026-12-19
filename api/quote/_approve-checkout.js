@@ -6,6 +6,7 @@ const {
 } = require("./_shared");
 const { resolveShortApproval } = require("./_short-approval");
 const calendar = require('../booking/_calendar');
+const { AGREEMENT_VERSION } = require("../booking/_inspection-policy");
 
 const TERMS_CHECKBOX_TEXT = "I agree to the Service Agreement and authorize disclosed booking fees to the saved payment method used for my deposit.";
 const INSTANT_TERMS_CHECKBOX_TEXT = "I have reviewed and agree to the Service Agreement and payment terms. I authorize the 25% deposit, the remaining-balance authorization described below, customer-caused access charges, and disclosed booking fees to the same payment method used for my deposit.";
@@ -306,6 +307,7 @@ module.exports = async function handler(request, response) {
       "metadata[discount_label]": quote.pricing?.discountLabel || "",
       "metadata[discount_application]": quote.pricing?.discountApplication || "",
       "metadata[agreement_url]": quote.agreementUrl,
+      ...(fields.agreementVersion === AGREEMENT_VERSION ? { "metadata[agreement_version]": AGREEMENT_VERSION } : {}),
       "metadata[total_amount_cents]": totalAmountCents,
       "metadata[payment_amount_cents]": paymentAmountCents,
       "metadata[remaining_amount_cents]": remainingAmountCents,

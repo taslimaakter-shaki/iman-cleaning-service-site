@@ -573,6 +573,23 @@ fieldset.booking-field-wide legend {
   border-color: var(--teal-200);
 }
 
+.booking-priorities.booking-inspection-options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.booking-inspection-options label {
+  cursor: pointer;
+}
+
+.booking-inspection-note {
+  margin: 0;
+  padding: 12px 14px;
+  border-left: 3px solid var(--teal-700);
+  color: var(--teal-900);
+  line-height: 1.5;
+  background: var(--teal-50);
+}
+
 .booking-primary,
 .booking-secondary {
   min-height: 54px;

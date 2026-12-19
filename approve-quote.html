@@ -581,6 +581,7 @@
       const backToEstimate = document.querySelector("#backToEstimate");
       const acceptAgreement = document.querySelector("#acceptAgreement");
       let agreementLoaded = false;
+      let agreementVersion = "";
       let agreementLoading = null;
       let quoteReady = false;
       let checkoutPending = false;
@@ -800,6 +801,7 @@
           const doc = new DOMParser().parseFromString(html, "text/html");
           const agreement = doc.querySelector(".agreement");
           if (!agreement) throw new Error("Agreement content could not be found.");
+          agreementVersion = agreement.dataset.agreementVersion || "";
           agreementScroll.innerHTML = "";
           agreementScroll.appendChild(agreement);
           agreementScroll.scrollTop = 0;
@@ -977,6 +979,7 @@
           else formData.append("token", token);
           formData.append("revision", quoteRevision);
           formData.append("agreementScrolled", form.agreementScrolled.value);
+          formData.append("agreementVersion", agreementVersion);
           formData.append("agreementAccepted", form.agreementAccepted.checked ? "true" : "false");
           formData.append("agreementSignature", confirmedAgreement.signature);
           if (scheduleRequired) formData.append("selectedSchedule", selectedSchedule);

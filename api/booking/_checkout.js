@@ -38,7 +38,7 @@ const {
   slotMatchesArrivalPreference
 } = require('./_arrival-preference');
 
-const AGREEMENT_VERSION = "2026-10-30-arrival-rescheduling-v2";
+const { AGREEMENT_VERSION } = require("./_inspection-policy");
 const AGREEMENT_ACCEPTANCE_TEXT = "I have reviewed and agree to the Service Agreement and payment terms. I authorize the 25% deposit, the remaining-balance authorization described above, any customer-caused access charge, and disclosed booking fees to the same payment method used for my deposit, as described in the agreement.";
 const AGREEMENT_KEY_TERMS = [
   "A 25% deposit is charged today.",
@@ -405,6 +405,10 @@ module.exports = async function handler(request, response) {
       slot: secondStart ? { ...slot, secondStart } : slot
     });
 
+    const inspectionAvailable = body.inspectionAvailable;
+    if (inspectionAvailable !== "yes" && inspectionAvailable !== "no") {
+      return json(response, 400, { error: "Please choose Yes or No for the final inspection on the scheduling step." });
+    }
     bookingId = makeBookingId();
     const orderNumber = await makeUniqueOrderNumber();
     const priorities = Array.isArray(body.priorities)
@@ -470,11 +474,13 @@ module.exports = async function handler(request, response) {
         timeBasedMode
           ? `Included service: ${pkg.manHours} total work-hours; ${staffingOptions(pkg) || `2 team members for ${pkg.teamHours} hours`}.`
           : `Maximum labor: ${pkg.manHours} labor-hours; ${staffingOptions(pkg) || `two-person team for up to ${pkg.teamHours} hours`}. Service may be completed sooner.`,
+        inspectionAvailable === "yes" ? "Final inspection: someone will be on site." : "Final inspection: no one will be on site.",
         priorities.length ? `Priorities: ${priorities.join(", ")}.` : "",
         notes ? `Customer notes: ${notes}` : "",
       ].filter(Boolean).join(" "),
       estimate: {
         customerNotes: notes,
+        inspectionAvailable,
         ...(slot.sequenceSnapshot ? { arrivalSequence: slot.sequenceSnapshots || [slot.sequenceSnapshot] } : {}),
         calendarReservation: (reservation = (process.env.BOOKING_PAYMENT_FLOW === 'server' || (!slot.sequenceSnapshot && !halfHours && process.env.BOOKING_PAYMENT_FLOW === 'hosted_unreserved')) ? { ...calendar.newReservation(), state: 'draft' } : calendar.newReservation()),
         acceptPaidConflict: true,

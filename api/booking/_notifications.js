@@ -1,4 +1,5 @@
 const TIME_ZONE = "America/New_York";
+const { inspectionNotice } = require("./_inspection-policy");
 
 function base64Url(value) {
   return Buffer.from(value)
@@ -121,6 +122,7 @@ function reminderAppointment(booking, stage) {
 
 function buildReminderEmail(booking, stage) {
   if (!booking?.email) return null;
+  const inspection = inspectionNotice(booking.estimate);
   const copy = reminderCopy(stage);
   const from = process.env.QUOTE_EMAIL_FROM || "Info@imancleaningservice.com";
   const appointment = reminderAppointment(booking, stage);
@@ -143,6 +145,7 @@ function buildReminderEmail(booking, stage) {
     "Before we arrive, please make sure we can access the property.",
     "If access instructions have changed, please call 929-232-1930.",
     "",
+    ...(inspection ? [inspection, ""] : []),
     "Thank you for choosing Iman Cleaning Service LLC."
   ].join("\n");
   const rows = details.map(([label, value]) => (
@@ -159,6 +162,7 @@ function buildReminderEmail(booking, stage) {
         <table style="width:100%;margin:20px 0;border-collapse:collapse;">${rows}</table>
         <p>Before we arrive, please make sure we can access the property.</p>
         <p>If access instructions have changed, please call <a href="tel:+19292321930" style="color:#0b6474;font-weight:bold;">929-232-1930</a>.</p>
+        ${inspection ? `<p>${escapeHtml(inspection)}</p>` : ""}
         <p style="margin-bottom:0;">Thank you for choosing Iman Cleaning Service LLC.</p>
       </div>
     </div>

@@ -20,7 +20,8 @@ const testEnv={STRIPE_SECRET_KEY:"sk_test_mock",PUBLIC_SITE_URL:"https://www.ima
 const moduleStub = {exports:{}};
 vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../api/quote/_approve-checkout.js"),"utf8"),{
   module:moduleStub, exports:moduleStub.exports,
-  require:name=>name==="../booking/_hosted-cancel"?require("../api/booking/_hosted-cancel"):name==="../booking/_deposit-payment"?{prepare:async(id,params)=>{assert.equal(id,"BK-TEST");assert.equal(params["metadata[payment_amount_cents]"],7666);return{url:"/booking-payment.html#test",id:"bp_test"};}}:name.endsWith("/_minimum-total")?require("../api/booking/_minimum-total"):name==="./_shared"?shared:name==="./_short-approval"?{resolveShortApproval:async()=>({...quote})}:name==="../crm/_quote-admin"?admin:name==="../booking/_calendar"?calendar:require(name),
+  require:name=>name==="../booking/_inspection-policy"?require("../api/booking/_inspection-policy"):
+    name==="../booking/_hosted-cancel"?require("../api/booking/_hosted-cancel"):name==="../booking/_deposit-payment"?{prepare:async(id,params)=>{assert.equal(id,"BK-TEST");assert.equal(params["metadata[payment_amount_cents]"],7666);return{url:"/booking-payment.html#test",id:"bp_test"};}}:name.endsWith("/_minimum-total")?require("../api/booking/_minimum-total"):name==="./_shared"?shared:name==="./_short-approval"?{resolveShortApproval:async()=>({...quote})}:name==="../crm/_quote-admin"?admin:name==="../booking/_calendar"?calendar:require(name),
   process:{env:testEnv},URLSearchParams,Date,console,
   fetch:async(url,options)=>{assert.equal(url,"https://api.stripe.com/v1/checkout/sessions");posts.push(options);return {ok:true,text:async()=>JSON.stringify({id:"cs_test",url:"https://checkout.stripe.test/mock"})};}
 });
@@ -37,8 +38,10 @@ async function request(extra={}) {
   res=await request({serviceDate:"2040-01-01"});assert.equal(res.status,400);assert.match(res.body.error,/date and time are locked/);assert.equal(posts.length,0);
   res=await request({serviceTime:"23:59"});assert.equal(res.status,400);assert.match(res.body.error,/date and time are locked/);assert.equal(posts.length,0);
   calendarConflict=true;res=await request();assert.equal(res.status,409);assert.equal(posts.length,0,'A conflicting appointment never creates a Stripe session');calendarConflict=false;
-  res=await request();assert.equal(res.status,201);
+  const { AGREEMENT_VERSION } = require("../api/booking/_inspection-policy");
+  res=await request({agreementVersion:AGREEMENT_VERSION});assert.equal(res.status,201);
   let params=new URLSearchParams(posts[0].body);
+  assert.equal(params.get("metadata[agreement_version]"), AGREEMENT_VERSION);
   assert.equal(params.get("metadata[total_amount_cents]"),"65000");
   assert.equal(params.get("metadata[payment_amount_cents]"),"23750");
   assert.equal(params.get("metadata[remaining_amount_cents]"),"41250");

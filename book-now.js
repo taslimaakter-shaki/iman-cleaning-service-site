@@ -9,7 +9,7 @@
   const BOOKING_DRAFT_KEY = "imanBookingDraftV3";
   const BOOKING_DRAFT_VERSION = 3;
   const BOOKING_DRAFT_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
-  const AGREEMENT_VERSION = "2026-10-30-arrival-rescheduling-v2";
+  const AGREEMENT_VERSION = "2026-12-18-inspection-reclean-v1";
   const AGREEMENT_ACCEPTANCE_TEXT = "I have reviewed and agree to the Service Agreement and payment terms. I authorize the 25% deposit, the remaining-balance authorization described above, any customer-caused access charge, and disclosed booking fees to the same payment method used for my deposit, as described in the agreement.";
   let persistBookingDraft = () => {};
   let saveBookingDraft = () => {};
@@ -635,7 +635,7 @@
       const documentCopy = new DOMParser().parseFromString(await response.text(), "text/html");
       if (agreementContentLoaded) return;
       const agreement = documentCopy.querySelector("article.agreement");
-      if (!agreement) throw new Error("Agreement unavailable");
+      if (agreement?.dataset.agreementVersion !== AGREEMENT_VERSION) throw new Error("Agreement unavailable");
       agreementScroll.replaceChildren(...Array.from(agreement.childNodes).map((node) => document.importNode(node, true)));
       agreementContentLoaded = true;
     } catch {
@@ -799,6 +799,19 @@
     (!question.hasAttribute("data-occupied-service-question") || value("propertyStatus") === "occupied") &&
     (!question.hasAttribute("data-mold-cleaning-question") || value("hazards") === "mold")
   ));
+  const inspectionQuestion = form.querySelector("[data-inspection-question]");
+  const syncInspection = () => {
+    inspectionQuestion.querySelector("#inspection-note").hidden = value("inspectionAvailable") !== "no";
+    setStatus(inspectionQuestion.querySelector("[data-inspection-error]"), "");
+  };
+  inspectionQuestion.addEventListener("change", syncInspection);
+  const requireInspectionAnswer = () => {
+    if (value("inspectionAvailable")) return true;
+    if (state.step !== 3) goToStep(3);
+    setStatus(inspectionQuestion.querySelector("[data-inspection-error]"), "Please choose Yes or No so our team knows whether someone will be there to inspect the work.");
+    inspectionQuestion.querySelector("input").focus();
+    return false;
+  };
   const setStatus = (element, message, type = "error") => {
     if (!element) return;
     element.hidden = !message;
@@ -1146,6 +1159,7 @@
   };
   const goToStep = (step) => {
     state.step = step;
+    if (step === 3) syncInspection();
     const canVerifyAddress = step === 3 && state.serviceKey === "recurring" && !repeatBookingMode;
     const addressContainer = canVerifyAddress ? recurringAddress : addressCard;
     if (addressFields.parentElement !== addressContainer) addressContainer.append(addressFields);
@@ -2435,6 +2449,7 @@
       return;
     }
     if (stageNumber === 7) {
+      if (!requireInspectionAnswer()) return;
       if (value("schedule")) syncCheckoutReview();
       goToStep(4);
       window.setTimeout(() => form.elements.address?.focus(), 40);
@@ -4657,6 +4672,7 @@
       focusTarget?.focus();
       return;
     }
+    if (!requireInspectionAnswer()) return;
     if (repeatBookingMode && repeatExtrasDirty) {
       setSchedulerStatus("Please update your extras before continuing to payment.", "error");
       form.querySelector("[data-update-repeat-extras]")?.focus();
@@ -4803,6 +4819,7 @@
     event.preventDefault();
     if (startingCheckout) return;
     if (!requireQuoteEmail()) return;
+    if (!requireInspectionAnswer()) return;
     const status = document.querySelector("[data-checkout-status]");
     if (belowBookingMinimum()) { showBookingMinimum(); return; }
     if (!state.agreementReview.accepted || state.agreementReview.contextFingerprint !== agreementContextFingerprint()) {
@@ -4846,6 +4863,7 @@
       ...selectedVisitPair(),
       arrivalPreference: state.arrivalPreference || "exact",
       priorities,
+      inspectionAvailable: value("inspectionAvailable"),
       notes: value("notes"),
       promoCode: state.promo?.code || "",
       recurringOrderNumber: value("recurringOrderNumber"),
@@ -5243,7 +5261,7 @@
 
       let restoredStep = state.package ? Math.min(4, Math.max(1, Number(state.step) || 1)) : 1;
       if (restoredStep >= 3 && !state.availableSlots.length) restoredStep = 2;
-      if (restoredStep === 4 && (!state.arrivalPreference || !value("schedule"))) restoredStep = 3;
+      if (restoredStep === 4 && (!state.arrivalPreference || !value("schedule") || !value("inspectionAvailable"))) restoredStep = 3;
       if (state.package && restoredStep < Number(savedState.step)) state.highestStageReached = restoredStep === 2 ? 5 : 6;
       if (restoredStep === 4) syncCheckoutReview();
       goToStep(restoredStep);

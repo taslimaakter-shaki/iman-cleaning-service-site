@@ -30,7 +30,7 @@ function browser(original) {
     state, URL, window: { location: { origin: 'https://example.test', href: quoteUrl } },
     form: { elements }, quoteContactForm: { elements },
     // This fixture isolates pricing; contact validation has its own coverage.
-    requireQuoteEmail: () => true,
+    requireQuoteEmail: () => true, requireInspectionAnswer: () => true,
     value: name => name === 'schedule' ? schedule : elements[name]?.value || '',
     fetch: async (_url, options) => {
       if (options) payload = JSON.parse(options.body);

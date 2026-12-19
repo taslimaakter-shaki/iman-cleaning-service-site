@@ -68,7 +68,7 @@ async function run() {
   unit.roomConditions['fullBathrooms:1'].buildup = 'some';
   unit.roomConditions['fullBathrooms:1'].mold = 'some';
   unit.roomConditions['kitchens:1'].grease = 'heavy';
-  const body = { pricingMode: 'standard_formula', serviceKey: 'standard', serviceZip: '11432',
+  const body = { pricingMode: 'standard_formula', serviceKey: 'standard', serviceZip: '11432', inspectionAvailable: 'yes',
     eligibility: { requestedService: 'standard', propertyStatus: 'occupied', cleaningCategory: 'residential',
       serviceIntent: 'cleaning', serviceZip: '11432', propertyType: 'apartment', unitCount: '1',
       waterDamage: 'no', excessiveBelongings: 'no', utilitiesAvailable: 'yes', unsafeConditions: 'no',

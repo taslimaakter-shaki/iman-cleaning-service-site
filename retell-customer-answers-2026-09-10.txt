@@ -1216,7 +1216,7 @@ INTERNAL HANDLING — DO NOT READ ALOUD: Acknowledge the report without finding 
 ANSWER: I’m sorry the cleaning did not meet your expectations. Please use our service-concern form to describe the issue and provide supporting information so our team can review it.
 
 19.02 QUESTION: The cleaners missed several areas.
-ANSWER: I’m sorry some areas may have been missed. The service-concern form lets you identify those areas and upload photos for our team to compare with the agreed scope.
+ANSWER: I’m sorry we missed a spot. If the team is still there, please point it out during the final inspection so they can correct it. If no one was there to inspect, please report it within 24 hours of service completion. I can send you the service concern form.
 
 19.03 QUESTION: The service was not what I expected.
 ANSWER: I’m sorry the service was not what you expected. Please document the difference through our service-concern form so our team can review the booking and what happened.
@@ -1243,7 +1243,7 @@ ANSWER: If anyone is in immediate danger or needs urgent medical help, move to s
 ANSWER: I understand you’re requesting a refund. Please submit the concern for review; I can’t approve or guarantee a refund during this call.
 
 19.11 QUESTION: I want a complimentary recleaning.
-ANSWER: You can request a correction or return visit through the service-concern form. Our team must review the agreed scope and evidence before deciding whether a reclean is appropriate.
+ANSWER: Under our new inspection policy, we’ll arrange a free re-clean as soon as possible for missed areas covered by your booking and reported on time. No refunds are issued for missed spots unless required by law. The terms you accepted when you booked apply.
 
 19.12 QUESTION: I want reimbursement.
 ANSWER: Please include your reimbursement request and any available supporting documents in the service-concern form. Our team must review it before determining the appropriate response.
@@ -1267,7 +1267,7 @@ ANSWER: The service-concern form accepts up to 10 files total, including photos,
 ANSWER: Explain why you cannot provide photos in the evidence section. The form still allows you to submit the concern for review, although missing evidence may limit what our team can assess.
 
 19.19 QUESTION: What is the complaint-reporting period?
-ANSWER: The service-concern page asks you to report cleaning-quality issues within 24 hours of completion. Report damage, missing items, billing, health, or safety concerns as soon as discovered; late reports can still be submitted for review.
+ANSWER: You or someone you authorize must inspect the work before the team leaves. If no one is there to inspect, call us or use the service concern form to report missed spots within 24 hours of service completion. Report damage, missing items, billing, health, or safety concerns as soon as discovered. Late reports can still be submitted for review.
 
 19.20 QUESTION: I already submitted the form—what happens next?
 ANSWER: Our team will review the service record and the information you submitted, then follow up using your preferred contact method. Submission does not approve a refund, recleaning, or reimbursement.

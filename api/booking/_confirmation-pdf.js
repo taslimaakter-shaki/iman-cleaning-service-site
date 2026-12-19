@@ -1,4 +1,5 @@
 const { staffingOptions } = require("./_staffing-options");
+const inspection = require("./_inspection-policy");
 const PDFDocument = require("pdfkit");
 const { unitsFor, unitLabel, hasRoomAnswers, conditionSections } = require("./_document-details");
 const { roomsForUnit } = require("../../booking-conditions");
@@ -246,6 +247,8 @@ function buildSections({ booking, record }) {
   ).toLowerCase();
   const isMovingCleaning = selectedService === "move" || /move[ -]?(in|out)|moving cleaning/.test(selectedService);
   const agreementAcceptance = estimate.agreementAcceptance || {};
+  const agreementVersion = inspection.agreementVersion(estimate, record);
+  const inspectionNotice = inspection.inspectionNotice(estimate, record);
   const appointment = formatAppointmentParts(booking, record);
   const customerRows = [
     ["Order number", booking?.estimate?.orderNumber || record.orderNumber],
@@ -339,6 +342,13 @@ function buildSections({ booking, record }) {
   });
   if (roomAnswers) sections.push(...conditionSections(estimate));
 
+  if (inspectionNotice) {
+    const answer = { yes: "Yes", no: "No" }[estimate.inspectionAvailable];
+    sections.push({ title: "Final inspection", rows: [
+      ...(answer ? [[inspection.QUESTION, answer]] : []),
+      ["Inspection instructions", inspectionNotice]
+    ] });
+  }
   if ((booking?.addons || []).length) {
     sections.push({ title: "Selected priorities", rows: [["Priorities and extras", booking.addons.join(", ")]] });
   }
@@ -378,7 +388,7 @@ function buildSections({ booking, record }) {
       ["Cancellation after a late reschedule", "The 25% cancellation fee still applies regardless of the new appointment date. Paid late-rescheduling fees are credited toward it. A paid 10% fee leaves 15% to retain from the deposit; the date change does not restore free cancellation."],
       ["Payment method", estimate.payment?.provider === "external" ? "External payment verified by IMAN. Any balance, booking fee or refund is handled separately; no automatic card charge is authorized." : "Approved booking fees are charged to the same saved payment method used for the 25% deposit. Amounts already paid are not charged twice. A failed or unverified fee payment does not confirm a new appointment."],
       ["If IMAN cancels", "Paid rescheduling fees are refunded."],
-      ["Policy and acceptance", estimate.agreementVersion === "2026-10-30-arrival-rescheduling-v2"
+      ["Policy and acceptance", [inspection.AGREEMENT_VERSION, "2026-10-30-arrival-rescheduling-v2"].includes(agreementVersion)
         ? "This policy is included in the Service Agreement for this booking. The recorded acceptance details follow below."
         : "Current policy for new bookings and separately accepted appointment-change requests. This summary does not change or replace the original agreement acceptance recorded below."],
       ["Service Agreement", "https://www.imancleaningservice.com/agreement.html"]
@@ -397,7 +407,7 @@ function buildSections({ booking, record }) {
     title: "Agreement confirmation",
     rows: [
       ["Agreement accepted", "Yes"],
-      ["Agreement version", estimate.agreementVersion || "Current Service Agreement"],
+      ["Agreement version", agreementVersion || "Current Service Agreement"],
       ["Agreement presented at", agreementAcceptance.presentedAt],
       ["Agreement scrolled to end at", agreementAcceptance.scrolledToEndAt],
       ["Customer accepted at", agreementAcceptance.customerAcceptedAt],

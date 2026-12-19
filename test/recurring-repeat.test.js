@@ -33,7 +33,7 @@ async function checkCalendarRetry() {
     browserCode("  const serviceAddress =", "  const addressCard =") +
     browserCode('  document.querySelector("[data-continue-contact]").addEventListener', '  document.querySelectorAll("[data-back]")'),
     { state, document:{querySelector:()=>button}, form:{elements:{address:{focus() {}}}}, value:key=>fields[key] || "",
-      repeatBookingMode:false, recurringAddress:addressPanel, addressMatchStatus:{}, setStatus() {}, setSchedulerStatus() {},
+      requireInspectionAnswer:()=>true, repeatBookingMode:false, recurringAddress:addressPanel, addressMatchStatus:{}, setStatus() {}, setSchedulerStatus() {},
       async fetch(url, options) {
         assert.equal(url, "/api/booking/recurring-discount");
         const result = await call(JSON.parse(options.body));
