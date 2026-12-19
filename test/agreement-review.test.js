@@ -107,6 +107,9 @@ assert.doesNotMatch(agreementHtml, /Draft for review|proposed revision|<details|
 assert.deepStrictEqual(Array.from(agreementHtml.matchAll(/<section id="section-(\d+)">/g), m => Number(m[1])),
   Array.from({ length: 30 }, (_, i) => i + 1));
 assert.match(agreementHtml, /30\. Discounts and promotional offers[\s\S]+Client acknowledgment/);
+assert.match(agreementHtml, /For routine upkeep, eligible returning clients may book Recurring Cleaning under Section 29/);
+assert.match(agreementHtml, /During Recurring Cleaning, the Company does not sort possessions/);
+assert.match(agreementHtml, /Recurring Cleaning covers routine upkeep/);
 assert.match(agreementHtml, /Reasonable meal and rest breaks do not count toward included labor-hours/);
 assert.match(agreementHtml, /Quotes are based on information provided before the visit/);
 assert.match(agreementHtml, /maximum included labor-hours are shown in the estimate; the team may finish sooner/);
