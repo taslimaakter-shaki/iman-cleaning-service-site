@@ -808,8 +808,8 @@
   const syncInspection = () => {
     const answer = value("inspectionAvailable");
     inspectionQuestion.querySelector("#inspection-note").hidden = !answer;
-    inspectionQuestion.querySelectorAll("[data-inspection-answer]").forEach(paragraph => {
-      paragraph.hidden = paragraph.dataset.inspectionAnswer !== answer;
+    inspectionQuestion.querySelectorAll("[data-inspection-answer]").forEach(section => {
+      section.hidden = section.dataset.inspectionAnswer !== answer;
     });
     inspectionCheckbox.disabled = !answer;
     inspectionCheckbox.checked = inspectionConfirmed();
@@ -825,7 +825,7 @@
     if (state.step !== 3) goToStep(3);
     const answered = value("inspectionAvailable");
     setStatus(inspectionQuestion.querySelector("[data-inspection-error]"), answered
-      ? "Please check “I understand” to acknowledge the final walkthrough and recleaning policy."
+      ? "Please check the “I understand that…” box below the walkthrough policy to continue."
       : "Please choose Yes or No so our team knows whether someone will be there to inspect the work.");
     (answered ? inspectionCheckbox : inspectionQuestion.querySelector("input")).focus();
     return false;

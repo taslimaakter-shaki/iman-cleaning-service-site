@@ -25,7 +25,7 @@
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-6MEJH73E0H');</script>
   <link rel="stylesheet" href="./design-system.css">
   <link rel="stylesheet" href="./site.css?v=20260929-restored-menu-size">
-  <link rel="stylesheet" href="./booking.css?v=20261219-walkthrough">
+  <link rel="stylesheet" href="./booking.css?v=20261219-walkthrough-ack">
   <link rel="stylesheet" href="./booking-holiday-offer.css?v=20261204-snow">
   <script type="application/ld+json">
   {
@@ -521,13 +521,20 @@
               </div>
               <div class="booking-inspection-note" id="inspection-note" hidden>
                 <div id="inspection-terms" aria-live="polite" aria-atomic="true">
-                  <p data-inspection-answer="yes" hidden>Please ensure that you or your designated representative is available for a final walkthrough before our team leaves. We encourage you to raise any cleaning concerns during the walkthrough so our team can address them immediately. Any additional concerns discovered afterward should be reported <strong>within 24 hours of service completion</strong> so we can arrange a complimentary reclean of any missed or inadequately cleaned areas within the original service scope as soon as possible.</p>
-                  <p data-inspection-answer="no" hidden>If you or your designated representative will not be available for a final walkthrough, please inspect the property and report any cleaning concerns <strong>within 24 hours of service completion</strong> so we can arrange a complimentary reclean of any missed or inadequately cleaned areas within the original service scope as soon as possible.</p>
-                  <p>Complimentary recleaning is our primary resolution for service quality concerns. No full or partial refunds will be issued for dissatisfaction with completed cleaning services unless required by applicable law.</p>
+                  <div data-inspection-answer="yes" hidden>
+                    <h3>Final Walkthrough Available</h3>
+                    <p>I understand that I or my designated representative should be available for a final walkthrough before the cleaning team leaves. I am encouraged to raise any cleaning concerns during the walkthrough so the team can address them immediately.</p>
+                    <p>I understand that any additional concerns discovered afterward should be reported <strong>within 24 hours of service completion</strong> so the company can arrange a complimentary reclean of any missed or inadequately cleaned areas within the original service scope as soon as possible.</p>
+                  </div>
+                  <div data-inspection-answer="no" hidden>
+                    <h3>Final Walkthrough Unavailable</h3>
+                    <p>I understand that if neither I nor my designated representative is available for a final walkthrough, I should inspect the property and report any cleaning concerns <strong>within 24 hours of service completion</strong> so the company can arrange a complimentary reclean of any missed or inadequately cleaned areas within the original service scope as soon as possible.</p>
+                  </div>
+                  <p>I acknowledge that complimentary recleaning is the primary resolution for service quality concerns. No full or partial refunds will be issued for dissatisfaction with completed cleaning services unless required by applicable law.</p>
                 </div>
                 <label class="booking-inspection-ack">
                   <input type="checkbox" data-inspection-acknowledge aria-describedby="inspection-terms" required disabled>
-                  I understand
+                  <span>I understand that these terms apply to my booking.</span>
                 </label>
               </div>
               <p class="booking-status" data-inspection-error role="alert" hidden></p>
@@ -991,7 +998,7 @@
   <script src="./booking-condition-picker.js?v=20261218-recaulking"></script>
   <script src="./booking-moving-kitchens.js?v=20261218-appliances"></script>
   <script src="./booking-holiday-offer.js?v=20261218-before-quote"></script>
-  <script src="./book-now.js?v=20261219-walkthrough"></script>
+  <script src="./book-now.js?v=20261219-walkthrough-ack"></script>
 <script defer src="./site-reviews.js?v=20260911-trusted-title"></script>
 </body>
 </html>

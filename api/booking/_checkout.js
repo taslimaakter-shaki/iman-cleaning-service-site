@@ -403,7 +403,7 @@ module.exports = async function handler(request, response) {
       return json(response, 400, { error: "Please choose Yes or No for the final inspection on the scheduling step." });
     }
     if (body.inspectionAcknowledgment?.version !== AGREEMENT_VERSION || body.inspectionAcknowledgment.answer !== inspectionAvailable) {
-      return json(response, 400, { error: "Please check “I understand” for the final walkthrough and recleaning policy on the scheduling step." });
+      return json(response, 400, { error: "Please check the “I understand that…” box below the walkthrough policy on the scheduling step." });
     }
     const agreementAcceptance = buildAgreementAcceptance({
       review: body.agreementReview,

@@ -20,19 +20,28 @@ assert.equal(question.match(/type="radio" name="inspectionAvailable" value="(yes
 assert(!question.includes("checked"));
 assert.match(question, /id="inspection-note" hidden/);
 assert.match(question, /type="checkbox" data-inspection-acknowledge .*required disabled/);
-assert.match(question, /I understand/);
+assert.equal(question.match(/data-inspection-acknowledge/g)?.length, 1);
+assert.match(question, /<label class="booking-inspection-ack">\s*<input[^>]*aria-describedby="inspection-terms"[^>]*>\s*<span>I understand that these terms apply to my booking\.<\/span>/);
 assert.match(client, /inspectionAvailable: value\("inspectionAvailable"\)/);
 assert.match(client, /inspectionAcknowledgment: state.inspectionAcknowledgment/);
 for (const inspectionAvailable of ["yes", "no"]) {
   const text = inspectionNotice({ agreementVersion: AGREEMENT_VERSION, inspectionAvailable });
   const [instructions, resolution] = text.split("\n\n");
-  const branch = question.split('data-inspection-answer="' + inspectionAvailable + '" hidden>')[1].split('</p>')[0];
-  assert.equal(branch.replace(/<\/?strong>/g, ""), instructions);
-  assert.match(instructions, /within 24 hours of service completion/);
-  assert.match(instructions, /complimentary reclean of any missed or inadequately cleaned areas within the original service scope as soon as possible/);
-  assert.match(resolution, /No full or partial refunds will be issued for dissatisfaction with completed cleaning services unless required by applicable law/);
-  assert(question.includes(resolution) && agreement.includes(resolution) && agreement.includes(branch));
+  assert(agreement.includes(instructions.replace("within 24 hours of service completion", "<strong>within 24 hours of service completion</strong>")));
+  assert(agreement.includes(resolution));
+  const branch = question.split('data-inspection-answer="' + inspectionAvailable + '" hidden>')[1].split('</div>')[0];
+  if (inspectionAvailable === "yes") {
+    assert.match(branch, /Final Walkthrough Available/);
+    assert.match(branch, /I understand that I or my designated representative should be available/);
+    assert.match(branch, /I am encouraged to raise any cleaning concerns during the walkthrough/);
+    assert.match(branch, /I understand that any additional concerns discovered afterward should be reported/);
+  } else {
+    assert.match(branch, /Final Walkthrough Unavailable/);
+    assert.match(branch, /I understand that if neither I nor my designated representative is available for a final walkthrough, I should inspect the property and report any cleaning concerns/);
+  }
+  assert.match(branch, /<strong>within 24 hours of service completion<\/strong> so the company can arrange a complimentary reclean of any missed or inadequately cleaned areas within the original service scope as soon as possible/);
 }
+assert.match(question, /I acknowledge that complimentary recleaning is the primary resolution for service quality concerns\. No full or partial refunds will be issued for dissatisfaction with completed cleaning services unless required by applicable law\./);
 
 // The scheduling step must never carry consent over from a different answer.
 let answer = "", change, focused;
@@ -62,7 +71,7 @@ for (answer of ["no", "yes", "no"]) {
   assert.deepEqual(branches.filter(p => !p.hidden).map(p => p.dataset.inspectionAnswer), [answer]);
   assert.equal(validate(), false);
   assert.equal(focused, checkbox);
-  assert.match(error.textContent, /I understand/);
+  assert.match(error.textContent, /I understand that/);
   checkbox.checked = true;
   change({ target: checkbox });
   assert(validate() && error.hidden);

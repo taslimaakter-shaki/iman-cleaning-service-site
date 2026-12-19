@@ -590,6 +590,12 @@ fieldset.booking-field-wide legend {
   background: var(--teal-50);
 }
 
+.booking-inspection-note h3 {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+  line-height: 1.35;
+}
+
 .booking-inspection-note p {
   margin: 0 0 12px;
   font-size: .95rem;
@@ -597,19 +603,22 @@ fieldset.booking-field-wide legend {
 
 .booking-inspection-note .booking-inspection-ack {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
   min-height: 44px;
   border-top: 1px solid var(--teal-200);
   padding-top: 10px;
-  font-weight: 750;
+  line-height: 1.5;
+  font-size: .95rem;
+  font-weight: 650;
   cursor: pointer;
 }
 
 .booking-inspection-ack input[type="checkbox"] {
+  flex: 0 0 20px;
   width: 20px;
   height: 20px;
-  margin: 0;
+  margin: 2px 0 0;
   accent-color: var(--teal-700);
 }
 

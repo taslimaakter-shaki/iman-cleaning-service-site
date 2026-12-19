@@ -78,14 +78,18 @@ function load(file, dependencies, extras = {}) {
     assert.match(result.error, /final inspection/);
     assert(!booking && !stripe);
   }
-  body.inspectionAvailable = "no";
-  for (const invalid of [undefined, true, { answer: "yes", version: terms.AGREEMENT_VERSION }, { answer: "no", version: "old" }]) {
-    body.inspectionAcknowledgment = invalid;
-    await handler(request, {});
-    assert.equal(result.status, 400);
-    assert.match(result.error, /I understand/);
-    assert(!booking && !stripe);
+  for (const answer of ["yes", "no"]) {
+    body.inspectionAvailable = answer;
+    const otherAnswer = answer === "yes" ? "no" : "yes";
+    for (const invalid of [undefined, true, { answer: otherAnswer, version: terms.AGREEMENT_VERSION }, { answer, version: "old" }]) {
+      body.inspectionAcknowledgment = invalid;
+      await handler(request, {});
+      assert.equal(result.status, 400);
+      assert.match(result.error, /I understand that/);
+      assert(!booking && !stripe);
+    }
   }
+  body.inspectionAvailable = "no";
   body.inspectionAcknowledgment = { answer: "no", version: terms.AGREEMENT_VERSION };
   await handler(request, {});
   assert.equal(result.status, 201, result.error);
