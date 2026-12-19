@@ -44,7 +44,7 @@ function inspectionNotice(estimate, record) {
   }
   if (!INSPECTION_VERSIONS.includes(version)) return "";
   if (guaranteeOnly(estimate)) {
-    return "If we miss an area within your booked service scope, please report it within 24 hours of service completion. We'll arrange a complimentary reclean as soon as possible.\n\nWe don't issue full or partial refunds for dissatisfaction with completed cleaning services unless required by law.";
+    return "If we miss an area within your booked service scope, please report it within 24 hours of service completion. We'll arrange a complimentary reclean at no extra charge as soon as possible.\n\nWe don't issue full or partial refunds for dissatisfaction with completed cleaning services unless required by law.";
   }
   if (estimate?.agreementAcceptance?.inspectionAcknowledgment?.policyVersion === WALKTHROUGH_POLICY_VERSION && Object.hasOwn(CUSTOMER_INSTRUCTIONS, answer)) {
     return [CUSTOMER_INSTRUCTIONS[answer], "Please report any missed or inadequately cleaned areas within 24 hours of service completion so we can arrange a complimentary reclean of areas within your booked service scope as soon as possible.", RESOLUTION].join("\n\n");

@@ -33,7 +33,7 @@ assert.equal(question.match(/data-guarantee-acknowledge/g)?.length, 1);
 assert.match(question, /I have read and understand the 100% Satisfaction Guarantee\./);
 assert.match(client, /inspectionAcknowledgment: state.inspectionAcknowledgment/);
 assert.match(question, /within <strong>24 hours<\/strong> of service completion/);
-assert.match(question, /complimentary reclean as soon as possible/);
+assert.match(question, /complimentary reclean at no extra charge as soon as possible/);
 assert.match(question, /We don’t issue full or partial refunds for dissatisfaction with completed cleaning services unless required by law/);
 assert(question.includes('data-policy-version="' + POLICY_VERSION + '"'));
 let change, focused;
@@ -168,7 +168,7 @@ assert.equal(latest.rows, undefined);
 assert.equal(latest.guaranteeRows.length, 1);
 for (const text of [...latest.copy, latest.guaranteeRows[0][1]]) {
   assert.match(text, /within 24 hours of service completion/);
-  assert.match(text, /complimentary reclean/);
+  assert.match(text, /complimentary reclean at no extra charge as soon as possible/);
   assert.match(text, /full or partial refunds/);
   assert.doesNotMatch(text, /final walkthrough|final inspection|not sure yet/i);
 }
