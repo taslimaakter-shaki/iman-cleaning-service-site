@@ -803,16 +803,33 @@
   ));
   const inspectionQuestion = form.querySelector("[data-inspection-question]");
   const inspectionCheckbox = inspectionQuestion.querySelector("[data-inspection-acknowledge]");
+  const policyVersion = inspectionQuestion.dataset.policyVersion;
+  const priorityQuestion = form.querySelector("[data-priority-question]");
+  const priorityChoices = Array.from(priorityQuestion.querySelectorAll('input[name="priorities"]'));
+  const selectedPriorities = () => priorityQuestion.hidden ? [] : priorityChoices.filter(input => input.checked);
+  const maxPriorities = 3;
+  const syncPriorities = () => {
+    if (crmQuoteMode) return;
+    const count = selectedPriorities().length;
+    priorityQuestion.querySelector("#priority-count").textContent = `${count} of ${maxPriorities} selected`;
+    // A repeat visit or old draft might have more than three. Let the customer decide which to keep.
+    priorityChoices.forEach(input => { input.disabled = !input.checked && count >= maxPriorities; });
+    setStatus(priorityQuestion.querySelector("[data-priority-error]"),
+      count > maxPriorities ? "Please narrow your previous choices to three priorities." : "");
+  };
   const inspectionConfirmed = () => state.inspectionAcknowledgment?.version === AGREEMENT_VERSION &&
+    state.inspectionAcknowledgment.policyVersion === policyVersion &&
+    Number.isFinite(Date.parse(state.inspectionAcknowledgment.acknowledgedAt)) &&
     state.inspectionAcknowledgment.answer === value("inspectionAvailable") && Boolean(value("inspectionAvailable"));
   let verifyingRecurringDiscount = false;
   const syncSecureBookingButton = () => {
     const button = form.querySelector("[data-continue-contact]");
     const busy = verifyingRecurringDiscount || Boolean(form.querySelector("[data-update-repeat-extras]")?.disabled);
-    button.disabled = busy || !inspectionCheckbox.checked || !inspectionConfirmed();
+    button.disabled = busy || selectedPriorities().length > maxPriorities || !inspectionCheckbox.checked || !inspectionConfirmed();
     button.setAttribute("aria-busy", String(busy));
   };
   const syncInspection = () => {
+    syncPriorities();
     const answer = value("inspectionAvailable");
     inspectionQuestion.querySelector("#inspection-note").hidden = !answer;
     inspectionQuestion.querySelectorAll("[data-inspection-answer]").forEach(section => {
@@ -825,16 +842,37 @@
   };
   inspectionQuestion.addEventListener("change", event => {
     state.inspectionAcknowledgment = event.target === inspectionCheckbox && inspectionCheckbox.checked
-      ? { answer: value("inspectionAvailable"), version: AGREEMENT_VERSION } : null;
+      ? { answer: value("inspectionAvailable"), version: AGREEMENT_VERSION, policyVersion, acknowledgedAt: new Date().toISOString() } : null;
     syncInspection();
   });
+  priorityQuestion.addEventListener("change", () => {
+    if (crmQuoteMode) return;
+    syncPriorities();
+    syncSecureBookingButton();
+  });
+  form.querySelector("[data-copy-preferences]").addEventListener("click", async () => {
+    const example = form.elements.notes.placeholder;
+    const status = form.querySelector("[data-copy-status]");
+    try {
+      await navigator.clipboard.writeText(example);
+      status.textContent = "Example copied. Paste it into your instructions to edit it.";
+    } catch {
+      status.textContent = example;
+    }
+  });
   const requireInspectionAnswer = () => {
+    if (selectedPriorities().length > maxPriorities) {
+      if (state.step !== 3) goToStep(3);
+      syncPriorities();
+      selectedPriorities()[0].focus();
+      return false;
+    }
     if (inspectionConfirmed()) return true;
     if (state.step !== 3) goToStep(3);
     const answered = value("inspectionAvailable");
     setStatus(inspectionQuestion.querySelector("[data-inspection-error]"), answered
-      ? "Please check the “I understand that…” box below the walkthrough policy to continue."
-      : "Please choose Yes or No so our team knows whether someone will be there to inspect the work.");
+      ? "Please acknowledge the satisfaction guarantee and final walkthrough policy to continue."
+      : "Please select a final walkthrough option to continue.");
     (answered ? inspectionCheckbox : inspectionQuestion.querySelector("input")).focus();
     return false;
   };
@@ -1209,7 +1247,7 @@
     syncStageProgress();
     if (repeatBookingMode) {
       if (step === 3) renderRepeatExtras();
-      form.querySelectorAll('[data-cleaning-schedule-details], [data-stage-target], [data-back="2"]').forEach(element => { element.hidden = true; });
+      form.querySelectorAll('[data-stage-target], [data-back="2"]').forEach(element => { element.hidden = true; });
     }
     wizardDialog?.scrollTo({ top: 0, behavior: "smooth" });
     persistBookingDraft();
@@ -4881,7 +4919,7 @@
     payButton.disabled = true;
     payButton.textContent = "Starting secure payment…";
 
-    const priorities = Array.from(form.querySelectorAll('input[name="priorities"]:checked')).map((input) => input.value);
+    const priorities = selectedPriorities().map(input => input.value);
     const payload = {
       accountMode: accountMode(),
       packageId: state.package.id,
@@ -4898,7 +4936,7 @@
       priorities,
       inspectionAvailable: value("inspectionAvailable"),
       inspectionAcknowledgment: state.inspectionAcknowledgment,
-      notes: value("notes"),
+      notes: priorityQuestion.hidden ? "" : value("notes"),
       promoCode: state.promo?.code || "",
       recurringOrderNumber: value("recurringOrderNumber"),
       recurringPlan: value("recurringPlan"),
@@ -5296,7 +5334,8 @@
 
       let restoredStep = state.package ? Math.min(4, Math.max(1, Number(state.step) || 1)) : 1;
       if (restoredStep >= 3 && !state.availableSlots.length) restoredStep = 2;
-      if (restoredStep === 4 && (!state.arrivalPreference || !value("schedule") || !inspectionConfirmed())) restoredStep = 3;
+      if (restoredStep === 4 && (!state.arrivalPreference || !value("schedule") || !inspectionConfirmed() ||
+          selectedPriorities().length > maxPriorities)) restoredStep = 3;
       if (state.package && restoredStep < Number(savedState.step)) state.highestStageReached = restoredStep === 2 ? 5 : 6;
       if (restoredStep === 4) syncCheckoutReview();
       goToStep(restoredStep);
@@ -5419,6 +5458,7 @@
       section.innerHTML = '<h2>Priorities for the added service</h2><div data-crm-scope></div><p role="status" data-crm-status></p><div class="booking-actions"><button type="button" class="booking-secondary" data-crm-back>Back</button><button type="button" class="booking-primary" data-crm-review>Review amount &amp; payment method</button></div>';
       const target = section.querySelector('[data-crm-scope]');
       form.querySelectorAll('[data-cleaning-schedule-details]').forEach(node => { node.hidden = false; target.append(node); });
+      priorityQuestion.classList.add("booking-field-wide");
       form.append(section);
       section.querySelector('[data-crm-back]').addEventListener('click', () => {
         section.hidden = true; goToStep(1);

@@ -38,7 +38,8 @@ const {
   slotMatchesArrivalPreference
 } = require('./_arrival-preference');
 
-const { AGREEMENT_VERSION } = require("./_inspection-policy");
+const { AGREEMENT_VERSION, POLICY_VERSION, STAFF_INSTRUCTIONS } = require("./_inspection-policy");
+const PRIORITY_AREAS = new Set(["Kitchen", "Bathrooms", "Bedrooms", "Living areas", "Floors", "Dusting"]);
 const AGREEMENT_ACCEPTANCE_TEXT = "I have reviewed and agree to the Service Agreement and payment terms. I authorize the 25% deposit, the remaining-balance authorization described above, any customer-caused access charge, and disclosed booking fees to the same payment method used for my deposit, as described in the agreement.";
 const AGREEMENT_KEY_TERMS = [
   "A 25% deposit is charged today.",
@@ -58,7 +59,7 @@ function validReviewTime(value) {
   return Number.isFinite(date.getTime()) ? date : null;
 }
 
-function buildAgreementAcceptance({ review, request, secretKey, pkg, slot, inspectionAvailable }) {
+function buildAgreementAcceptance({ review, request, secretKey, pkg, slot, inspectionAvailable, inspectionAcknowledgment }) {
   if (!review || review.accepted !== true || review.version !== AGREEMENT_VERSION) {
     throw agreementError("Please review and accept the current Service Agreement before payment.");
   }
@@ -78,6 +79,12 @@ function buildAgreementAcceptance({ review, request, secretKey, pkg, slot, inspe
   }
   if (acceptedAt.getTime() > now.getTime() + 5 * 60 * 1000 || now.getTime() - acceptedAt.getTime() > 24 * 60 * 60 * 1000) {
     throw agreementError("Your Service Agreement review has expired. Please review and accept it again.");
+  }
+  const acknowledgedAt = validReviewTime(inspectionAcknowledgment?.acknowledgedAt);
+  if (inspectionAvailable && (inspectionAcknowledgment?.answer !== inspectionAvailable ||
+      inspectionAcknowledgment.version !== AGREEMENT_VERSION || inspectionAcknowledgment.policyVersion !== POLICY_VERSION ||
+      !acknowledgedAt || acknowledgedAt.toISOString() !== inspectionAcknowledgment.acknowledgedAt || acknowledgedAt > openedAt)) {
+    throw agreementError("Please return to your appointment and acknowledge the current satisfaction guarantee and final walkthrough policy.");
   }
   const expectedFingerprint = JSON.stringify({
     packageId: pkg.id || "",
@@ -101,7 +108,10 @@ function buildAgreementAcceptance({ review, request, secretKey, pkg, slot, inspe
     acceptanceMethod: "scroll_to_end_typed_name_then_checkbox",
     signedName,
     acceptanceText: AGREEMENT_ACCEPTANCE_TEXT,
-    ...(inspectionAvailable ? { inspectionAcknowledgment: { answer: inspectionAvailable, version: AGREEMENT_VERSION } } : {}),
+    ...(inspectionAvailable ? { inspectionAcknowledgment: {
+      answer: inspectionAvailable, version: AGREEMENT_VERSION, policyVersion: POLICY_VERSION,
+      acknowledgedAt: acknowledgedAt.toISOString()
+    } } : {}),
     keyTerms: pkg.serviceKey === "hourly"
       ? [...AGREEMENT_KEY_TERMS, "Hourly Organization Service is charged for every work-hour booked, with a four-work-hour minimum, even if the work is completed sooner."]
       : AGREEMENT_KEY_TERMS,
@@ -399,15 +409,18 @@ module.exports = async function handler(request, response) {
       return json(response, 400, { error: "All required service acknowledgments must be accepted." });
     }
     const inspectionAvailable = body.inspectionAvailable;
-    if (inspectionAvailable !== "yes" && inspectionAvailable !== "no") {
-      return json(response, 400, { error: "Please choose Yes or No for the final inspection on the scheduling step." });
+    if (typeof inspectionAvailable !== "string" || !Object.hasOwn(STAFF_INSTRUCTIONS, inspectionAvailable)) {
+      return json(response, 400, { error: "Please select a final walkthrough option on the scheduling step." });
     }
-    if (body.inspectionAcknowledgment?.version !== AGREEMENT_VERSION || body.inspectionAcknowledgment.answer !== inspectionAvailable) {
-      return json(response, 400, { error: "Please check the “I understand that…” box below the walkthrough policy on the scheduling step." });
+    const priorities = body.priorities ?? [];
+    if (!Array.isArray(priorities) || priorities.length > 3 || new Set(priorities).size !== priorities.length ||
+        priorities.some(area => !PRIORITY_AREAS.has(area))) {
+      return json(response, 400, { error: "Please choose up to three different cleaning priorities." });
     }
     const agreementAcceptance = buildAgreementAcceptance({
       review: body.agreementReview,
       inspectionAvailable,
+      inspectionAcknowledgment: body.inspectionAcknowledgment,
       request,
       secretKey,
       pkg,
@@ -416,9 +429,6 @@ module.exports = async function handler(request, response) {
 
     bookingId = makeBookingId();
     const orderNumber = await makeUniqueOrderNumber();
-    const priorities = Array.isArray(body.priorities)
-      ? body.priorities.map((item) => cleanText(item, 60)).filter(Boolean).slice(0, 6)
-      : [];
     const notes = cleanText(body.notes, 1200);
     const depositAmountCents = depositCents(pkg.priceCents);
     const remainingAmountCents = Math.max(0, pkg.priceCents - depositAmountCents);
@@ -471,6 +481,10 @@ module.exports = async function handler(request, response) {
       email,
       address: fullAddress,
       notes: [
+        // Staff Desk shows these visit notes to assigned cleaners.
+        STAFF_INSTRUCTIONS[inspectionAvailable],
+        priorities.length ? `Priorities: ${priorities.join(", ")}.` : "",
+        notes ? `Customer notes: ${notes}` : "",
         timeBasedMode
           ? "Service type: Hourly Organization Service."
           : `Property type: ${cleanText(eligibility.propertyType, 40) || "residential"}.`,
@@ -479,12 +493,10 @@ module.exports = async function handler(request, response) {
         timeBasedMode
           ? `Included service: ${pkg.manHours} total work-hours; ${staffingOptions(pkg) || `2 team members for ${pkg.teamHours} hours`}.`
           : `Maximum labor: ${pkg.manHours} labor-hours; ${staffingOptions(pkg) || `two-person team for up to ${pkg.teamHours} hours`}. Service may be completed sooner.`,
-        inspectionAvailable === "yes" ? "Final inspection: someone will be on site." : "Final inspection: no one will be on site.",
-        priorities.length ? `Priorities: ${priorities.join(", ")}.` : "",
-        notes ? `Customer notes: ${notes}` : "",
-      ].filter(Boolean).join(" "),
+      ].filter(Boolean).join("\n"),
       estimate: {
         customerNotes: notes,
+        cleaningPriorities: priorities,
         inspectionAvailable,
         ...(slot.sequenceSnapshot ? { arrivalSequence: slot.sequenceSnapshots || [slot.sequenceSnapshot] } : {}),
         calendarReservation: (reservation = (process.env.BOOKING_PAYMENT_FLOW === 'server' || (!slot.sequenceSnapshot && !halfHours && process.env.BOOKING_PAYMENT_FLOW === 'hosted_unreserved')) ? { ...calendar.newReservation(), state: 'draft' } : calendar.newReservation()),
@@ -738,5 +750,6 @@ module.exports = async function handler(request, response) {
 module.exports._test = {
   AGREEMENT_ACCEPTANCE_TEXT,
   AGREEMENT_VERSION,
+  POLICY_VERSION,
   buildAgreementAcceptance
 };

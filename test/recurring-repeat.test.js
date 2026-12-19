@@ -36,7 +36,7 @@ async function checkCalendarRetry() {
     browserCode('  document.querySelector("[data-continue-contact]").addEventListener', '  document.querySelectorAll("[data-back]")'),
     { state, document:{querySelector:()=>button}, form:{elements:{address:{focus() {}}},
         querySelector:selector=>selector==="[data-continue-contact]" ? button : null}, value:key=>fields[key] || "",
-      inspectionCheckbox, inspectionConfirmed:()=>inspectionCheckbox.checked, requireInspectionAnswer:()=>inspectionCheckbox.checked,
+      selectedPriorities:()=>[], maxPriorities:3, inspectionCheckbox, inspectionConfirmed:()=>inspectionCheckbox.checked, requireInspectionAnswer:()=>inspectionCheckbox.checked,
       repeatBookingMode:false, recurringAddress:addressPanel, addressMatchStatus:{}, setStatus() {}, setSchedulerStatus() {},
       async fetch(url, options) {
         assert.equal(url, "/api/booking/recurring-discount");

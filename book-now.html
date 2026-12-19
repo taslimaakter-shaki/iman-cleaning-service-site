@@ -25,7 +25,7 @@
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-6MEJH73E0H');</script>
   <link rel="stylesheet" href="./design-system.css">
   <link rel="stylesheet" href="./site.css?v=20260929-restored-menu-size">
-  <link rel="stylesheet" href="./booking.css?v=20261219-quote-guarantee">
+  <link rel="stylesheet" href="./booking.css?v=20261219-preferences">
   <link rel="stylesheet" href="/service-agreement.css?v=20261219-v3">
   <link rel="stylesheet" href="./booking-holiday-offer.css?v=20261204-snow">
   <script type="application/ld+json">
@@ -517,47 +517,62 @@
               </select>
               <p class="booking-scheduler-status" data-scheduler-status aria-live="polite"></p>
             </div>
-            <fieldset class="booking-field-wide" data-cleaning-schedule-details>
-              <legend>What should we prioritize if time is limited?</legend>
-              <div class="booking-priorities">
-                <label><input type="checkbox" name="priorities" value="Kitchen"> Kitchen</label>
-                <label><input type="checkbox" name="priorities" value="Bathrooms"> Bathrooms</label>
-                <label><input type="checkbox" name="priorities" value="Bedrooms"> Bedrooms</label>
-                <label><input type="checkbox" name="priorities" value="Living areas"> Living areas</label>
-                <label><input type="checkbox" name="priorities" value="Floors"> Floors</label>
-                <label><input type="checkbox" name="priorities" value="Dusting"> Dusting</label>
-              </div>
-            </fieldset>
-            <fieldset class="booking-field-wide" data-inspection-question>
-              <legend>Will someone be at the property to inspect the work before our team leaves?</legend>
-              <div class="booking-priorities booking-inspection-options">
-                <label><input type="radio" name="inspectionAvailable" value="yes" required aria-controls="inspection-note"> Yes</label>
-                <label><input type="radio" name="inspectionAvailable" value="no" required aria-controls="inspection-note"> No</label>
-              </div>
-              <div class="booking-inspection-note" id="inspection-note" hidden>
-                <div id="inspection-terms" aria-live="polite" aria-atomic="true">
-                  <div data-inspection-answer="yes" hidden>
-                    <h3>Final Walkthrough Available</h3>
-                    <p>I understand that I or my designated representative should be available for a final walkthrough before the cleaning team leaves. I am encouraged to raise any cleaning concerns during the walkthrough so the team can address them immediately.</p>
-                    <p>I understand that any additional concerns discovered afterward should be reported <strong>within 24 hours of service completion</strong> so the company can arrange a complimentary reclean of any missed or inadequately cleaned areas within the original service scope as soon as possible.</p>
-                  </div>
-                  <div data-inspection-answer="no" hidden>
-                    <h3>Final Walkthrough Unavailable</h3>
-                    <p>I understand that if neither I nor my designated representative is available for a final walkthrough, I should inspect the property and report any cleaning concerns <strong>within 24 hours of service completion</strong> so the company can arrange a complimentary reclean of any missed or inadequately cleaned areas within the original service scope as soon as possible.</p>
-                  </div>
-                  <p>I acknowledge that complimentary recleaning is the primary resolution for service quality concerns. No full or partial refunds will be issued for dissatisfaction with completed cleaning services unless required by applicable law.</p>
+            <section class="cleaning-preferences" aria-labelledby="preferences-title">
+              <h3 id="preferences-title">Your cleaning preferences</h3>
+              <fieldset data-cleaning-schedule-details data-priority-question aria-describedby="priority-hint priority-count">
+                <legend>What areas should we prioritize?</legend>
+                <div class="priority-meta">
+                  <p id="priority-hint">Select up to three priorities in case additional time is needed.</p>
+                  <output id="priority-count" aria-live="polite" aria-atomic="true">0 of 3 selected</output>
                 </div>
-                <label class="booking-inspection-ack">
-                  <input type="checkbox" data-inspection-acknowledge aria-describedby="inspection-terms" required disabled>
-                  <span>I understand that these terms apply to my booking.</span>
-                </label>
+                <div class="booking-priorities">
+                  <label><input type="checkbox" name="priorities" value="Kitchen"> Kitchen</label>
+                  <label><input type="checkbox" name="priorities" value="Bathrooms"> Bathrooms</label>
+                  <label><input type="checkbox" name="priorities" value="Bedrooms"> Bedrooms</label>
+                  <label><input type="checkbox" name="priorities" value="Living areas"> Living areas</label>
+                  <label><input type="checkbox" name="priorities" value="Floors"> Floors</label>
+                  <label><input type="checkbox" name="priorities" value="Dusting"> Dusting</label>
+                </div>
+                <p class="booking-status" data-priority-error role="alert" hidden></p>
+              </fieldset>
+              <div data-inspection-question data-policy-version="2026-12-19-walkthrough-v1">
+                <fieldset>
+                  <legend>Will you or a designated representative be available for a final walkthrough?</legend>
+                  <div class="booking-inspection-options">
+                    <label><input type="radio" name="inspectionAvailable" value="yes" required aria-controls="inspection-note"> Yes, someone will be available.</label>
+                    <label><input type="radio" name="inspectionAvailable" value="no" required aria-controls="inspection-note"> No, nobody will be available.</label>
+                    <label><input type="radio" name="inspectionAvailable" value="unsure" required aria-controls="inspection-note"> I’m not sure yet.</label>
+                  </div>
+                  <div id="inspection-note" aria-live="polite" aria-atomic="true" hidden>
+                    <p data-inspection-answer="yes" hidden>Please point out any concerns during the walkthrough so our team can address them before leaving.</p>
+                    <p data-inspection-answer="no" hidden>Please inspect the property promptly after the cleaning is completed.</p>
+                    <p data-inspection-answer="unsure" hidden>If someone is available, please walk through with our team before they leave. Otherwise, inspect the property promptly after cleaning.</p>
+                  </div>
+                </fieldset>
+                <section class="booking-guarantee" aria-labelledby="guarantee-title">
+                  <h4 id="guarantee-title">
+                    <svg width="23" height="25" viewBox="0 0 24 26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 2c3 2 6 3 9 3v7c0 6-4 10-9 12-5-2-9-6-9-12V5c3 0 6-1 9-3Z"/><path d="m8 12 3 3 5-6"/></svg>
+                    100% Satisfaction Guarantee
+                  </h4>
+                  <div id="inspection-terms">
+                    <p>If we miss an area within your booked service scope, please report it within <strong>24 hours</strong> of service completion. We’ll arrange a complimentary reclean as soon as possible.</p>
+                    <p>We don’t issue full or partial refunds for dissatisfaction with completed cleaning services unless required by law.</p>
+                  </div>
+                  <label class="booking-inspection-ack">
+                    <input type="checkbox" data-inspection-acknowledge aria-describedby="inspection-note inspection-terms" required disabled>
+                    <span>I have read and understand the satisfaction guarantee and final walkthrough policy.</span>
+                  </label>
+                </section>
+                <p class="booking-status" data-inspection-error role="alert" hidden></p>
               </div>
-              <p class="booking-status" data-inspection-error role="alert" hidden></p>
-            </fieldset>
-            <label class="booking-field-wide" data-cleaning-schedule-details>
-              <span>Additional priorities or access notes (optional)</span>
-              <textarea name="notes" rows="4" placeholder="Tell us what matters most, parking instructions, building access, or pet information."></textarea>
-            </label>
+              <div class="booking-field-wide preference-notes" data-cleaning-schedule-details>
+                <label for="preference-notes">Additional instructions <span>(optional)</span></label>
+                <textarea id="preference-notes" name="notes" rows="3" maxlength="1200" placeholder="Please start in the kitchen and pay extra attention to the stovetop and bathroom floors."></textarea>
+                <button type="button" data-copy-preferences>Copy example preferences</button>
+                <span role="status" data-copy-status></span>
+              </div>
+            </section>
+
             <details class="booking-final-card" data-recurring-address hidden>
               <summary>Changed your email and phone? Verify with your service address</summary>
               <p>Enter the service address from your previous order, including the apartment or unit if applicable.</p>
@@ -1002,7 +1017,7 @@
   <script src="./booking-condition-picker.js?v=20261218-recaulking"></script>
   <script src="./booking-moving-kitchens.js?v=20261218-appliances"></script>
   <script src="./booking-holiday-offer.js?v=20261218-before-quote"></script>
-  <script src="./book-now.js?v=20261219-agreement-v3"></script>
+  <script src="./book-now.js?v=20261219-preferences"></script>
 <script defer src="./site-reviews.js?v=20260911-trusted-title"></script>
 </body>
 </html>

@@ -21,6 +21,37 @@ function load(file, dependencies, extras = {}) {
   }, { filename: file });
   return module.exports;
 }
+
+async function verifyStaffInstructions(booking) {
+  let assignments;
+  const { staffDesk } = load('api/crm/_staff-desk.js', {
+    '../booking/_additional-store': {
+      async request(path) {
+        if (path.startsWith('staff_desk_employees?')) return [{ id: 'IMAN-123456' }];
+        assert.match(path, /staff_desk_assignments\?.*employee_ids=cs\.\{IMAN-123456\}/);
+        return assignments.shift() ? [{ kind: 'booking', task_id: booking.id }] : [];
+      }
+    },
+    '../booking/_shared': {
+      getBooking: async id => { assert.equal(id, booking.id); return booking; },
+      json: (_, status, data) => { assert.equal(status, 200); return data; }
+    },
+    './_quote-admin': {}, './_walkthroughs': {}, '../account/_shared': {}
+  });
+  const tasks = () => staffDesk({
+    method: 'GET', query: { operation: 'tasks' }, headers: { authorization: 'Bearer ' + 'a'.repeat(43) }
+  }, { setHeader() {} });
+  assignments = [true, true];
+  const { bookings } = await tasks();
+  assert.equal(bookings.length, 1);
+  assert.equal(bookings[0].notes, booking.notes);
+  assert.equal(bookings[0].estimate.agreementAcceptance, undefined);
+  for (const assigned of [[false, false], [true, false]]) {
+    assignments = assigned;
+    assert.equal((await tasks()).bookings.length, 0, 'Unassigned cleaners should not receive visit notes');
+  }
+}
+
 (async () => {
   const f = fixture();
   const raw = { quoteId: 'SAVED-1', version: 1, createdAt: Date.now(), expiresAt: Date.now() + 86400000,
@@ -75,27 +106,44 @@ function load(file, dependencies, extras = {}) {
     body.inspectionAvailable = missing;
     await handler(request, {});
     assert.equal(result.status, 400);
-    assert.match(result.error, /final inspection/);
+    assert.match(result.error, /final walkthrough/);
     assert(!booking && !stripe);
   }
-  for (const answer of ["yes", "no"]) {
+  const acknowledgment = { version: terms.AGREEMENT_VERSION, policyVersion: terms.POLICY_VERSION, acknowledgedAt: new Date(Date.now()-15000).toISOString() };
+  for (const answer of ["yes", "no", "unsure"]) {
     body.inspectionAvailable = answer;
     const otherAnswer = answer === "yes" ? "no" : "yes";
-    for (const invalid of [undefined, true, { answer: otherAnswer, version: terms.AGREEMENT_VERSION }, { answer, version: "old" }]) {
+    for (const invalid of [undefined, true, { ...acknowledgment, answer: otherAnswer }, { ...acknowledgment, answer, version: "old" },
+      { ...acknowledgment, answer, policyVersion: "old" }, { ...acknowledgment, answer, acknowledgedAt: "" },
+      { ...acknowledgment, answer, acknowledgedAt: new Date(Date.now()+10000).toISOString() }]) {
       body.inspectionAcknowledgment = invalid;
       await handler(request, {});
       assert.equal(result.status, 400);
-      assert.match(result.error, /I understand that/);
+      assert.match(result.error, /acknowledge the current satisfaction guarantee/);
       assert(!booking && !stripe);
     }
   }
-  body.inspectionAvailable = "no";
-  body.inspectionAcknowledgment = { answer: "no", version: terms.AGREEMENT_VERSION };
+  body.inspectionAvailable = "unsure";
+  body.inspectionAcknowledgment = { ...acknowledgment, answer: "unsure" };
+  for (const priorities of [["Kitchen", "Kitchen"], ["Garage"], ["Kitchen","Floors","Dusting","Bathrooms"], "Kitchen"]) {
+    body.priorities = priorities;
+    await handler(request, {});
+    assert.equal(result.status, 400);
+    assert.match(result.error, /three different cleaning priorities/);
+    assert(!booking && !stripe);
+  }
+  body.priorities = ["Kitchen","Floors","Bathrooms"];
+  body.notes = "Please start upstairs.";
   await handler(request, {});
   assert.equal(result.status, 201, result.error);
-  assert.equal(booking.estimate.inspectionAvailable, "no");
+  assert.equal(booking.estimate.inspectionAvailable, "unsure");
   assert.deepEqual(booking.estimate.agreementAcceptance.inspectionAcknowledgment, body.inspectionAcknowledgment);
-  assert.match(booking.notes, /Final inspection: no one will be on site/);
+  assert.match(booking.notes, /Final walkthrough: not sure yet/);
+  assert.match(booking.notes, /Priorities: Kitchen, Floors, Bathrooms/);
+  assert.match(booking.notes, /Please start upstairs/);
+  assert.deepEqual(booking.estimate.cleaningPriorities, body.priorities);
+  assert.deepEqual(booking.addons, body.priorities);
+  await verifyStaffInstructions(booking);
   assert.equal(stripe.get('line_items[0][price_data][unit_amount]'), '6750');
   assert.equal(stripe.has('line_items[1][price_data][unit_amount]'), false, 'Do not charge tax twice');
   assert.equal(stripe.get('metadata[total_amount_cents]'), '27000');

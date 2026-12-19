@@ -2,7 +2,19 @@ const AGREEMENT_VERSION = "2026-12-19-service-agreement-v3";
 const WALKTHROUGH_VERSION = "2026-12-19-inspection-reclean-v2";
 const PREVIOUS_VERSION = "2026-12-18-inspection-reclean-v1";
 const INSPECTION_VERSIONS = [AGREEMENT_VERSION, WALKTHROUGH_VERSION, PREVIOUS_VERSION];
-const QUESTION = "Will someone be at the property to inspect the work before our team leaves?";
+const POLICY_VERSION = "2026-12-19-walkthrough-v1";
+const QUESTION = "Will you or a designated representative be available for a final walkthrough?";
+const ORIGINAL_QUESTION = "Will someone be at the property to inspect the work before our team leaves?";
+const STAFF_INSTRUCTIONS = {
+  yes: "Final walkthrough: someone will be available. Walk through with them before leaving and address any concerns.",
+  no: "Final walkthrough: nobody will be available. Complete the final check before leaving.",
+  unsure: "Final walkthrough: not sure yet. Ask whether someone is available before leaving. If not, complete the final check."
+};
+const CUSTOMER_INSTRUCTIONS = {
+  yes: "Please point out any concerns during the walkthrough so our team can address them before leaving.",
+  no: "Please inspect the property promptly after the cleaning is completed.",
+  unsure: "If someone is available, please walk through with our team before they leave. Otherwise, inspect the property promptly after cleaning."
+};
 const PRESENT = "Please ensure that you or your designated representative is available for a final walkthrough before our team leaves. We encourage you to raise any cleaning concerns during the walkthrough so our team can address them immediately. Any additional concerns discovered afterward should be reported within 24 hours of service completion so we can arrange a complimentary reclean of any missed or inadequately cleaned areas within the original service scope as soon as possible.";
 const ABSENT = "If you or your designated representative will not be available for a final walkthrough, please inspect the property and report any cleaning concerns within 24 hours of service completion so we can arrange a complimentary reclean of any missed or inadequately cleaned areas within the original service scope as soon as possible.";
 const RESOLUTION = "Complimentary recleaning is our primary resolution for service quality concerns. No full or partial refunds will be issued for dissatisfaction with completed cleaning services unless required by applicable law.";
@@ -22,8 +34,12 @@ function inspectionNotice(estimate, record) {
     return PREVIOUS_PRESENT + " " + PREVIOUS_ABSENT;
   }
   if (!INSPECTION_VERSIONS.includes(version)) return "";
+  if (estimate?.agreementAcceptance?.inspectionAcknowledgment?.policyVersion === POLICY_VERSION && Object.hasOwn(CUSTOMER_INSTRUCTIONS, answer)) {
+    return [CUSTOMER_INSTRUCTIONS[answer], "Please report any missed or inadequately cleaned areas within 24 hours of service completion so we can arrange a complimentary reclean of areas within your booked service scope as soon as possible.", RESOLUTION].join("\n\n");
+  }
   const instructions = answer === "yes" ? [PRESENT] : answer === "no" ? [ABSENT] : [PRESENT, ABSENT];
   return [...instructions, RESOLUTION].join("\n\n");
 }
 
-module.exports = { AGREEMENT_VERSION, PREVIOUS_VERSION, INSPECTION_VERSIONS, QUESTION, agreementVersion, inspectionNotice };
+module.exports = { AGREEMENT_VERSION, PREVIOUS_VERSION, INSPECTION_VERSIONS, POLICY_VERSION,
+  QUESTION, ORIGINAL_QUESTION, STAFF_INSTRUCTIONS, agreementVersion, inspectionNotice };

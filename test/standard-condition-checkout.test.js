@@ -94,7 +94,8 @@ async function run() {
     assert.equal(available.status, 200, available.error);
     const pkg = require('../api/booking/_recurring-discount').applyRecurringDiscount(
       available.package, { plan: 'weekly', code: 'WEEKLY20', percent: 20 });
-    body.inspectionAcknowledgment = { answer: 'yes', version: terms.AGREEMENT_VERSION };
+    body.inspectionAcknowledgment = { answer: 'yes', version: terms.AGREEMENT_VERSION, policyVersion: terms.POLICY_VERSION,
+      acknowledgedAt: new Date(Date.now() - 15000).toISOString() };
     body.agreementReview = { accepted: true, signedName: 'Test Customer',
       version: terms.AGREEMENT_VERSION, acceptanceText: terms.AGREEMENT_ACCEPTANCE_TEXT,
       openedAt: new Date(Date.now() - 10000).toISOString(), scrolledToEndAt: new Date(Date.now() - 5000).toISOString(),

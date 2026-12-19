@@ -343,9 +343,11 @@ function buildSections({ booking, record }) {
   if (roomAnswers) sections.push(...conditionSections(estimate));
 
   if (inspectionNotice) {
-    const answer = { yes: "Yes", no: "No" }[estimate.inspectionAvailable];
+    const answer = { yes: "Yes", no: "No", unsure: "I'm not sure yet" }[estimate.inspectionAvailable];
+    const question = estimate.agreementAcceptance?.inspectionAcknowledgment?.policyVersion === inspection.POLICY_VERSION
+      ? inspection.QUESTION : inspection.ORIGINAL_QUESTION;
     sections.push({ title: "Final inspection", rows: [
-      ...(answer ? [[inspection.QUESTION, answer]] : []),
+      ...(answer ? [[question, answer]] : []),
       ["Inspection instructions", inspectionNotice]
     ] });
   }

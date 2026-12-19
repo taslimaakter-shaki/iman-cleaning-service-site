@@ -107,6 +107,7 @@ async function checkPayDuringSave() {
   b.context.form.querySelectorAll = () => [];
   b.context.form.elements.zip = { value: '11432' };
   Object.assign(b.context, {
+    selectedPriorities: () => [], priorityQuestion: { hidden: true },
     AGREEMENT_ACCEPTANCE_TEXT, payButton: {}, checkoutZip: {}, belowBookingMinimum: () => false, accountMode: () => 'guest', track: noop,
     document: { querySelector: () => ({ querySelectorAll: () => [] }) }
   });
