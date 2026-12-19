@@ -25,7 +25,7 @@
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-6MEJH73E0H');</script>
   <link rel="stylesheet" href="./design-system.css">
   <link rel="stylesheet" href="./site.css?v=20260929-restored-menu-size">
-  <link rel="stylesheet" href="./booking.css?v=20261219-preferences">
+  <link rel="stylesheet" href="./booking.css?v=20261219-guarantee">
   <link rel="stylesheet" href="/service-agreement.css?v=20261219-v3">
   <link rel="stylesheet" href="./booking-holiday-offer.css?v=20261204-snow">
   <script type="application/ld+json">
@@ -535,35 +535,22 @@
                 </div>
                 <p class="booking-status" data-priority-error role="alert" hidden></p>
               </fieldset>
-              <div data-inspection-question data-policy-version="2026-12-19-walkthrough-v1">
-                <fieldset>
-                  <legend>Will you or a designated representative be available for a final walkthrough?</legend>
-                  <div class="booking-inspection-options">
-                    <label><input type="radio" name="inspectionAvailable" value="yes" required aria-controls="inspection-note"> Yes, someone will be available.</label>
-                    <label><input type="radio" name="inspectionAvailable" value="no" required aria-controls="inspection-note"> No, nobody will be available.</label>
-                    <label><input type="radio" name="inspectionAvailable" value="unsure" required aria-controls="inspection-note"> I’m not sure yet.</label>
-                  </div>
-                  <div id="inspection-note" aria-live="polite" aria-atomic="true" hidden>
-                    <p data-inspection-answer="yes" hidden>Please point out any concerns during the walkthrough so our team can address them before leaving.</p>
-                    <p data-inspection-answer="no" hidden>Please inspect the property promptly after the cleaning is completed.</p>
-                    <p data-inspection-answer="unsure" hidden>If someone is available, please walk through with our team before they leave. Otherwise, inspect the property promptly after cleaning.</p>
-                  </div>
-                </fieldset>
+              <div data-guarantee data-policy-version="2026-12-19-guarantee-v1">
                 <section class="booking-guarantee" aria-labelledby="guarantee-title">
                   <h4 id="guarantee-title">
                     <svg width="23" height="25" viewBox="0 0 24 26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 2c3 2 6 3 9 3v7c0 6-4 10-9 12-5-2-9-6-9-12V5c3 0 6-1 9-3Z"/><path d="m8 12 3 3 5-6"/></svg>
                     100% Satisfaction Guarantee
                   </h4>
-                  <div id="inspection-terms">
+                  <div id="guarantee-terms">
                     <p>If we miss an area within your booked service scope, please report it within <strong>24 hours</strong> of service completion. We’ll arrange a complimentary reclean as soon as possible.</p>
                     <p>We don’t issue full or partial refunds for dissatisfaction with completed cleaning services unless required by law.</p>
                   </div>
-                  <label class="booking-inspection-ack">
-                    <input type="checkbox" data-inspection-acknowledge aria-describedby="inspection-note inspection-terms" required disabled>
-                    <span>I have read and understand the satisfaction guarantee and final walkthrough policy.</span>
+                  <label class="booking-guarantee-ack">
+                    <input type="checkbox" data-guarantee-acknowledge aria-describedby="guarantee-terms" required>
+                    <span>I have read and understand the 100% Satisfaction Guarantee.</span>
                   </label>
                 </section>
-                <p class="booking-status" data-inspection-error role="alert" hidden></p>
+                <p class="booking-status" data-guarantee-error role="alert" hidden></p>
               </div>
               <div class="booking-field-wide preference-notes" data-cleaning-schedule-details>
                 <label for="preference-notes">Additional instructions <span>(optional)</span></label>
@@ -1017,7 +1004,7 @@
   <script src="./booking-condition-picker.js?v=20261218-recaulking"></script>
   <script src="./booking-moving-kitchens.js?v=20261218-appliances"></script>
   <script src="./booking-holiday-offer.js?v=20261218-before-quote"></script>
-  <script src="./book-now.js?v=20261219-preferences"></script>
+  <script src="./book-now.js?v=20261219-guarantee"></script>
 <script defer src="./site-reviews.js?v=20260911-trusted-title"></script>
 </body>
 </html>

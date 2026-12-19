@@ -2112,13 +2112,13 @@
     const estimate = booking.estimate || {};
     const acknowledgment = estimate.agreementAcceptance?.inspectionAcknowledgment;
     const answer = { yes: "Yes, someone will be available", no: "No, nobody will be available", unsure: "Not sure yet" }[estimate.inspectionAvailable];
-    if (!answer || !acknowledgment?.policyVersion || acknowledgment.answer !== estimate.inspectionAvailable) return "";
+    if (!acknowledgment?.policyVersion) return "";
     const priorities = estimate.cleaningPriorities || [];
     const fields = [
       ["Selected priorities", priorities.length ? priorities.join(", ") : "None selected"],
-      ["Final walkthrough", answer],
+      ...(answer && acknowledgment.answer === estimate.inspectionAvailable ? [["Final walkthrough", answer]] : []),
       ["Guarantee acknowledged", submittedDate(acknowledgment.acknowledgedAt) + " ET"],
-      ["Walkthrough policy version", acknowledgment.policyVersion]
+      ["Policy version", acknowledgment.policyVersion]
     ];
     return `<section class="crm-detail-section"><h3>Cleaning preferences at booking</h3>
       <div class="crm-detail-grid">

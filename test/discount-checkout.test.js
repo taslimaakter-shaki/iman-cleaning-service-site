@@ -102,29 +102,17 @@ async function verifyStaffInstructions(booking) {
     agreementReview: { accepted: true, signedName: 'Jane Example', version: terms.AGREEMENT_VERSION, acceptanceText: terms.AGREEMENT_ACCEPTANCE_TEXT,
       openedAt: new Date(Date.now() - 10000).toISOString(), scrolledToEndAt: new Date(Date.now() - 5000).toISOString(), acceptedAt: new Date().toISOString(),
       contextFingerprint: JSON.stringify({ packageId: pkg.id, total: 270, laborHours: 4, schedule: slot.value }) } };
-  for (const missing of [undefined, "", "maybe", true]) {
-    body.inspectionAvailable = missing;
+  const acknowledgment = { version: terms.AGREEMENT_VERSION, policyVersion: terms.POLICY_VERSION, acknowledgedAt: new Date(Date.now()-15000).toISOString() };
+  for (const invalid of [undefined, true, { ...acknowledgment, answer: "no" }, { ...acknowledgment, version: "old" },
+    { ...acknowledgment, policyVersion: "old" }, { ...acknowledgment, acknowledgedAt: "" },
+    { ...acknowledgment, acknowledgedAt: new Date(Date.now()+10000).toISOString() }]) {
+    body.inspectionAcknowledgment = invalid;
     await handler(request, {});
     assert.equal(result.status, 400);
-    assert.match(result.error, /final walkthrough/);
+    assert.match(result.error, /acknowledge the current satisfaction guarantee/);
     assert(!booking && !stripe);
   }
-  const acknowledgment = { version: terms.AGREEMENT_VERSION, policyVersion: terms.POLICY_VERSION, acknowledgedAt: new Date(Date.now()-15000).toISOString() };
-  for (const answer of ["yes", "no", "unsure"]) {
-    body.inspectionAvailable = answer;
-    const otherAnswer = answer === "yes" ? "no" : "yes";
-    for (const invalid of [undefined, true, { ...acknowledgment, answer: otherAnswer }, { ...acknowledgment, answer, version: "old" },
-      { ...acknowledgment, answer, policyVersion: "old" }, { ...acknowledgment, answer, acknowledgedAt: "" },
-      { ...acknowledgment, answer, acknowledgedAt: new Date(Date.now()+10000).toISOString() }]) {
-      body.inspectionAcknowledgment = invalid;
-      await handler(request, {});
-      assert.equal(result.status, 400);
-      assert.match(result.error, /acknowledge the current satisfaction guarantee/);
-      assert(!booking && !stripe);
-    }
-  }
-  body.inspectionAvailable = "unsure";
-  body.inspectionAcknowledgment = { ...acknowledgment, answer: "unsure" };
+  body.inspectionAcknowledgment = acknowledgment;
   for (const priorities of [["Kitchen", "Kitchen"], ["Garage"], ["Kitchen","Floors","Dusting","Bathrooms"], "Kitchen"]) {
     body.priorities = priorities;
     await handler(request, {});
@@ -136,9 +124,9 @@ async function verifyStaffInstructions(booking) {
   body.notes = "Please start upstairs.";
   await handler(request, {});
   assert.equal(result.status, 201, result.error);
-  assert.equal(booking.estimate.inspectionAvailable, "unsure");
+  assert(!Object.hasOwn(booking.estimate, "inspectionAvailable"));
   assert.deepEqual(booking.estimate.agreementAcceptance.inspectionAcknowledgment, body.inspectionAcknowledgment);
-  assert.match(booking.notes, /Final walkthrough: not sure yet/);
+  assert.doesNotMatch(booking.notes, /walkthrough|inspection|not sure yet/i);
   assert.match(booking.notes, /Priorities: Kitchen, Floors, Bathrooms/);
   assert.match(booking.notes, /Please start upstairs/);
   assert.deepEqual(booking.estimate.cleaningPriorities, body.priorities);

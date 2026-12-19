@@ -801,9 +801,9 @@
     (!question.hasAttribute("data-occupied-service-question") || value("propertyStatus") === "occupied") &&
     (!question.hasAttribute("data-mold-cleaning-question") || value("hazards") === "mold")
   ));
-  const inspectionQuestion = form.querySelector("[data-inspection-question]");
-  const inspectionCheckbox = inspectionQuestion.querySelector("[data-inspection-acknowledge]");
-  const policyVersion = inspectionQuestion.dataset.policyVersion;
+  const guarantee = form.querySelector("[data-guarantee]");
+  const guaranteeCheckbox = guarantee.querySelector("[data-guarantee-acknowledge]");
+  const policyVersion = guarantee.dataset.policyVersion;
   const priorityQuestion = form.querySelector("[data-priority-question]");
   const priorityChoices = Array.from(priorityQuestion.querySelectorAll('input[name="priorities"]'));
   const selectedPriorities = () => priorityQuestion.hidden ? [] : priorityChoices.filter(input => input.checked);
@@ -817,33 +817,26 @@
     setStatus(priorityQuestion.querySelector("[data-priority-error]"),
       count > maxPriorities ? "Please narrow your previous choices to three priorities." : "");
   };
-  const inspectionConfirmed = () => state.inspectionAcknowledgment?.version === AGREEMENT_VERSION &&
+  const guaranteeConfirmed = () => state.inspectionAcknowledgment?.version === AGREEMENT_VERSION &&
     state.inspectionAcknowledgment.policyVersion === policyVersion &&
-    Number.isFinite(Date.parse(state.inspectionAcknowledgment.acknowledgedAt)) &&
-    state.inspectionAcknowledgment.answer === value("inspectionAvailable") && Boolean(value("inspectionAvailable"));
+    Number.isFinite(Date.parse(state.inspectionAcknowledgment.acknowledgedAt));
   let verifyingRecurringDiscount = false;
   const syncSecureBookingButton = () => {
     const button = form.querySelector("[data-continue-contact]");
     const busy = verifyingRecurringDiscount || Boolean(form.querySelector("[data-update-repeat-extras]")?.disabled);
-    button.disabled = busy || selectedPriorities().length > maxPriorities || !inspectionCheckbox.checked || !inspectionConfirmed();
+    button.disabled = busy || selectedPriorities().length > maxPriorities || !guaranteeCheckbox.checked || !guaranteeConfirmed();
     button.setAttribute("aria-busy", String(busy));
   };
-  const syncInspection = () => {
+  const syncGuarantee = () => {
     syncPriorities();
-    const answer = value("inspectionAvailable");
-    inspectionQuestion.querySelector("#inspection-note").hidden = !answer;
-    inspectionQuestion.querySelectorAll("[data-inspection-answer]").forEach(section => {
-      section.hidden = section.dataset.inspectionAnswer !== answer;
-    });
-    inspectionCheckbox.disabled = !answer;
-    inspectionCheckbox.checked = inspectionConfirmed();
+    guaranteeCheckbox.checked = guaranteeConfirmed();
     syncSecureBookingButton();
-    setStatus(inspectionQuestion.querySelector("[data-inspection-error]"), "");
+    setStatus(guarantee.querySelector("[data-guarantee-error]"), "");
   };
-  inspectionQuestion.addEventListener("change", event => {
-    state.inspectionAcknowledgment = event.target === inspectionCheckbox && inspectionCheckbox.checked
-      ? { answer: value("inspectionAvailable"), version: AGREEMENT_VERSION, policyVersion, acknowledgedAt: new Date().toISOString() } : null;
-    syncInspection();
+  guaranteeCheckbox.addEventListener("change", () => {
+    state.inspectionAcknowledgment = guaranteeCheckbox.checked
+      ? { version: AGREEMENT_VERSION, policyVersion, acknowledgedAt: new Date().toISOString() } : null;
+    syncGuarantee();
   });
   priorityQuestion.addEventListener("change", () => {
     if (crmQuoteMode) return;
@@ -860,20 +853,17 @@
       status.textContent = example;
     }
   });
-  const requireInspectionAnswer = () => {
+  const requireGuarantee = () => {
     if (selectedPriorities().length > maxPriorities) {
       if (state.step !== 3) goToStep(3);
       syncPriorities();
       selectedPriorities()[0].focus();
       return false;
     }
-    if (inspectionConfirmed()) return true;
+    if (guaranteeConfirmed()) return true;
     if (state.step !== 3) goToStep(3);
-    const answered = value("inspectionAvailable");
-    setStatus(inspectionQuestion.querySelector("[data-inspection-error]"), answered
-      ? "Please acknowledge the satisfaction guarantee and final walkthrough policy to continue."
-      : "Please select a final walkthrough option to continue.");
-    (answered ? inspectionCheckbox : inspectionQuestion.querySelector("input")).focus();
+    setStatus(guarantee.querySelector("[data-guarantee-error]"), "Please acknowledge the satisfaction guarantee to continue.");
+    guaranteeCheckbox.focus();
     return false;
   };
   const setStatus = (element, message, type = "error") => {
@@ -1223,7 +1213,7 @@
   };
   const goToStep = (step) => {
     state.step = step;
-    if (step === 3) syncInspection();
+    if (step === 3) syncGuarantee();
     const canVerifyAddress = step === 3 && state.serviceKey === "recurring" && !repeatBookingMode;
     const addressContainer = canVerifyAddress ? recurringAddress : addressCard;
     if (addressFields.parentElement !== addressContainer) addressContainer.append(addressFields);
@@ -2513,7 +2503,7 @@
       return;
     }
     if (stageNumber === 7) {
-      if (!requireInspectionAnswer()) return;
+      if (!requireGuarantee()) return;
       if (value("schedule")) syncCheckoutReview();
       goToStep(4);
       window.setTimeout(() => form.elements.address?.focus(), 40);
@@ -4738,7 +4728,7 @@
       focusTarget?.focus();
       return;
     }
-    if (!requireInspectionAnswer()) return;
+    if (!requireGuarantee()) return;
     if (repeatBookingMode && repeatExtrasDirty) {
       setSchedulerStatus("Please update your extras before continuing to payment.", "error");
       form.querySelector("[data-update-repeat-extras]")?.focus();
@@ -4763,7 +4753,7 @@
         });
         const data = await response.json().catch(() => ({}));
         if (state.step !== 3 || state.serviceKey !== "recurring") return;
-        if (!requireInspectionAnswer()) {
+        if (!requireGuarantee()) {
           setSchedulerStatus("");
           return;
         }
@@ -4890,7 +4880,7 @@
     event.preventDefault();
     if (startingCheckout) return;
     if (!requireQuoteEmail()) return;
-    if (!requireInspectionAnswer()) return;
+    if (!requireGuarantee()) return;
     const status = document.querySelector("[data-checkout-status]");
     if (belowBookingMinimum()) { showBookingMinimum(); return; }
     if (!state.agreementReview.accepted || state.agreementReview.contextFingerprint !== agreementContextFingerprint()) {
@@ -4934,7 +4924,6 @@
       ...selectedVisitPair(),
       arrivalPreference: state.arrivalPreference || "exact",
       priorities,
-      inspectionAvailable: value("inspectionAvailable"),
       inspectionAcknowledgment: state.inspectionAcknowledgment,
       notes: priorityQuestion.hidden ? "" : value("notes"),
       promoCode: state.promo?.code || "",
@@ -5334,7 +5323,7 @@
 
       let restoredStep = state.package ? Math.min(4, Math.max(1, Number(state.step) || 1)) : 1;
       if (restoredStep >= 3 && !state.availableSlots.length) restoredStep = 2;
-      if (restoredStep === 4 && (!state.arrivalPreference || !value("schedule") || !inspectionConfirmed() ||
+      if (restoredStep === 4 && (!state.arrivalPreference || !value("schedule") || !guaranteeConfirmed() ||
           selectedPriorities().length > maxPriorities)) restoredStep = 3;
       if (state.package && restoredStep < Number(savedState.step)) state.highestStageReached = restoredStep === 2 ? 5 : 6;
       if (restoredStep === 4) syncCheckoutReview();

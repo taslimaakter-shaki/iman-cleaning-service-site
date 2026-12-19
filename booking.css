@@ -618,20 +618,7 @@ fieldset.booking-field-wide legend {
 .priority-meta p { margin: 0; }
 .priority-meta output { color: #096474; font-weight: 700; }
 
-.cleaning-preferences [data-priority-question] {
-  padding-bottom: 22px;
-  margin-bottom: 22px;
-  border-bottom: 1px solid #e0eaea;
-}
-
-.cleaning-preferences .booking-inspection-options {
-  display: grid;
-  grid-template-columns: 1fr 1fr .8fr;
-  gap: 10px;
-  margin-top: 12px;
-}
-
-.cleaning-preferences :is(.booking-priorities, .booking-inspection-options) label {
+.cleaning-preferences .booking-priorities label {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -655,7 +642,7 @@ fieldset.booking-field-wide legend {
   accent-color: #0b6474;
 }
 
-.cleaning-preferences :is(.booking-priorities, .booking-inspection-options) label:has(input:checked) {
+.cleaning-preferences .booking-priorities label:has(input:checked) {
   color: #064b57;
   background: #ecf7f8;
   border-color: #23828e;
@@ -663,7 +650,6 @@ fieldset.booking-field-wide legend {
 
 .cleaning-preferences label:has(input:focus-visible) { outline: 3px solid #3694a4; outline-offset: 2px; }
 .cleaning-preferences .booking-priorities label:has(input:disabled) { background: #f6f8f8; color: #607377; cursor: default; }
-.cleaning-preferences #inspection-note p { margin: 10px 0 0; color: #405d64; font-size: .9rem; line-height: 1.45; }
 
 .cleaning-preferences .booking-guarantee {
   margin-top: 20px;
@@ -685,7 +671,7 @@ fieldset.booking-field-wide legend {
 
 .booking-guarantee svg { flex-shrink: 0; }
 .cleaning-preferences .booking-guarantee p { margin: 6px 0; color: #26453c; font-size: .91rem; line-height: 1.5; }
-.cleaning-preferences .booking-inspection-ack {
+.cleaning-preferences .booking-guarantee-ack {
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -699,8 +685,7 @@ fieldset.booking-field-wide legend {
   font-weight: 650;
 }
 
-.cleaning-preferences .booking-inspection-ack input { margin-top: 2px; }
-.cleaning-preferences .booking-inspection-ack:has(input:disabled) { cursor: default; }
+.cleaning-preferences .booking-guarantee-ack input { margin-top: 2px; }
 .preference-notes label span { color: #52696d; font-weight: 400; }
 .preference-notes textarea { resize: vertical; line-height: 1.45; }
 .preference-notes textarea::placeholder { color: #687a7e; }
@@ -722,9 +707,8 @@ fieldset.booking-field-wide legend {
 @media (max-width: 650px) {
   .cleaning-preferences { margin-top: 26px; }
   .cleaning-preferences h3 { margin-bottom: 16px; }
-  .cleaning-preferences .booking-inspection-options { grid-template-columns: 1fr; gap: 7px; }
   .cleaning-preferences .booking-priorities { gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .cleaning-preferences :is(.booking-priorities, .booking-inspection-options) label { padding: 10px 9px; font-size: .88rem; }
+  .cleaning-preferences .booking-priorities label { padding: 10px 9px; font-size: .88rem; }
   .cleaning-preferences .booking-guarantee { padding: 16px 14px; }
   .cleaning-preferences .booking-guarantee h4 { font-size: 1.02rem; }
 }

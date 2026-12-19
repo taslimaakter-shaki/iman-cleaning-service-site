@@ -342,9 +342,11 @@ function buildSections({ booking, record }) {
   });
   if (roomAnswers) sections.push(...conditionSections(estimate));
 
-  if (inspectionNotice) {
+  if (inspection.guaranteeOnly(estimate) && inspectionNotice) {
+    sections.push({ title: inspection.inspectionHeading(estimate), rows: [["Reclean policy", inspectionNotice]] });
+  } else if (inspectionNotice) {
     const answer = { yes: "Yes", no: "No", unsure: "I'm not sure yet" }[estimate.inspectionAvailable];
-    const question = estimate.agreementAcceptance?.inspectionAcknowledgment?.policyVersion === inspection.POLICY_VERSION
+    const question = estimate.agreementAcceptance?.inspectionAcknowledgment?.policyVersion === inspection.WALKTHROUGH_POLICY_VERSION
       ? inspection.QUESTION : inspection.ORIGINAL_QUESTION;
     sections.push({ title: "Final inspection", rows: [
       ...(answer ? [[question, answer]] : []),

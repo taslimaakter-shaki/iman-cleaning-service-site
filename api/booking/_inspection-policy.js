@@ -2,7 +2,8 @@ const AGREEMENT_VERSION = "2026-12-19-service-agreement-v3";
 const WALKTHROUGH_VERSION = "2026-12-19-inspection-reclean-v2";
 const PREVIOUS_VERSION = "2026-12-18-inspection-reclean-v1";
 const INSPECTION_VERSIONS = [AGREEMENT_VERSION, WALKTHROUGH_VERSION, PREVIOUS_VERSION];
-const POLICY_VERSION = "2026-12-19-walkthrough-v1";
+const WALKTHROUGH_POLICY_VERSION = "2026-12-19-walkthrough-v1";
+const POLICY_VERSION = "2026-12-19-guarantee-v1";
 const QUESTION = "Will you or a designated representative be available for a final walkthrough?";
 const ORIGINAL_QUESTION = "Will someone be at the property to inspect the work before our team leaves?";
 const STAFF_INSTRUCTIONS = {
@@ -25,6 +26,14 @@ function agreementVersion(estimate, record) {
   return estimate?.agreementAcceptance?.version || estimate?.agreementVersion || record?.agreementVersion || "";
 }
 
+function guaranteeOnly(estimate) {
+  return estimate?.agreementAcceptance?.inspectionAcknowledgment?.policyVersion === POLICY_VERSION;
+}
+
+function inspectionHeading(estimate) {
+  return guaranteeOnly(estimate) ? "100% Satisfaction Guarantee" : "Final inspection";
+}
+
 function inspectionNotice(estimate, record) {
   const version = agreementVersion(estimate, record);
   const answer = estimate?.inspectionAvailable;
@@ -34,7 +43,10 @@ function inspectionNotice(estimate, record) {
     return PREVIOUS_PRESENT + " " + PREVIOUS_ABSENT;
   }
   if (!INSPECTION_VERSIONS.includes(version)) return "";
-  if (estimate?.agreementAcceptance?.inspectionAcknowledgment?.policyVersion === POLICY_VERSION && Object.hasOwn(CUSTOMER_INSTRUCTIONS, answer)) {
+  if (guaranteeOnly(estimate)) {
+    return "If we miss an area within your booked service scope, please report it within 24 hours of service completion. We'll arrange a complimentary reclean as soon as possible.\n\nWe don't issue full or partial refunds for dissatisfaction with completed cleaning services unless required by law.";
+  }
+  if (estimate?.agreementAcceptance?.inspectionAcknowledgment?.policyVersion === WALKTHROUGH_POLICY_VERSION && Object.hasOwn(CUSTOMER_INSTRUCTIONS, answer)) {
     return [CUSTOMER_INSTRUCTIONS[answer], "Please report any missed or inadequately cleaned areas within 24 hours of service completion so we can arrange a complimentary reclean of areas within your booked service scope as soon as possible.", RESOLUTION].join("\n\n");
   }
   const instructions = answer === "yes" ? [PRESENT] : answer === "no" ? [ABSENT] : [PRESENT, ABSENT];
@@ -42,4 +54,4 @@ function inspectionNotice(estimate, record) {
 }
 
 module.exports = { AGREEMENT_VERSION, PREVIOUS_VERSION, INSPECTION_VERSIONS, POLICY_VERSION,
-  QUESTION, ORIGINAL_QUESTION, STAFF_INSTRUCTIONS, agreementVersion, inspectionNotice };
+  WALKTHROUGH_POLICY_VERSION, QUESTION, ORIGINAL_QUESTION, STAFF_INSTRUCTIONS, agreementVersion, guaranteeOnly, inspectionHeading, inspectionNotice };

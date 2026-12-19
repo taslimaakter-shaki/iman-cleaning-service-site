@@ -38,7 +38,7 @@ const {
   slotMatchesArrivalPreference
 } = require('./_arrival-preference');
 
-const { AGREEMENT_VERSION, POLICY_VERSION, STAFF_INSTRUCTIONS } = require("./_inspection-policy");
+const { AGREEMENT_VERSION, POLICY_VERSION, WALKTHROUGH_POLICY_VERSION, STAFF_INSTRUCTIONS } = require("./_inspection-policy");
 const PRIORITY_AREAS = new Set(["Kitchen", "Bathrooms", "Bedrooms", "Living areas", "Floors", "Dusting"]);
 const AGREEMENT_ACCEPTANCE_TEXT = "I have reviewed and agree to the Service Agreement and payment terms. I authorize the 25% deposit, the remaining-balance authorization described above, any customer-caused access charge, and disclosed booking fees to the same payment method used for my deposit, as described in the agreement.";
 const AGREEMENT_KEY_TERMS = [
@@ -59,7 +59,25 @@ function validReviewTime(value) {
   return Number.isFinite(date.getTime()) ? date : null;
 }
 
-function buildAgreementAcceptance({ review, request, secretKey, pkg, slot, inspectionAvailable, inspectionAcknowledgment }) {
+function validateGuarantee({ inspectionAcknowledgment: ack, inspectionAvailable, agreementReview }) {
+  // Customers with a previously opened tab acknowledged the combined walkthrough and guarantee.
+  const legacy = ack?.policyVersion === WALKTHROUGH_POLICY_VERSION &&
+    typeof inspectionAvailable === "string" && Object.hasOwn(STAFF_INSTRUCTIONS, inspectionAvailable) &&
+    ack.answer === inspectionAvailable;
+  const current = ack?.policyVersion === POLICY_VERSION && ack.answer === undefined && inspectionAvailable === undefined;
+  const acknowledgedAt = validReviewTime(ack?.acknowledgedAt);
+  const openedAt = validReviewTime(agreementReview?.openedAt);
+  if ((!current && !legacy) || ack?.version !== AGREEMENT_VERSION || !acknowledgedAt ||
+      acknowledgedAt.toISOString() !== ack.acknowledgedAt || !openedAt || acknowledgedAt > openedAt) {
+    throw agreementError("Please return to your appointment and acknowledge the current satisfaction guarantee.");
+  }
+  return {
+    ...(legacy ? { answer: inspectionAvailable } : {}),
+    version: AGREEMENT_VERSION, policyVersion: ack.policyVersion, acknowledgedAt: acknowledgedAt.toISOString()
+  };
+}
+
+function buildAgreementAcceptance({ review, request, secretKey, pkg, slot, inspectionAcknowledgment }) {
   if (!review || review.accepted !== true || review.version !== AGREEMENT_VERSION) {
     throw agreementError("Please review and accept the current Service Agreement before payment.");
   }
@@ -79,12 +97,6 @@ function buildAgreementAcceptance({ review, request, secretKey, pkg, slot, inspe
   }
   if (acceptedAt.getTime() > now.getTime() + 5 * 60 * 1000 || now.getTime() - acceptedAt.getTime() > 24 * 60 * 60 * 1000) {
     throw agreementError("Your Service Agreement review has expired. Please review and accept it again.");
-  }
-  const acknowledgedAt = validReviewTime(inspectionAcknowledgment?.acknowledgedAt);
-  if (inspectionAvailable && (inspectionAcknowledgment?.answer !== inspectionAvailable ||
-      inspectionAcknowledgment.version !== AGREEMENT_VERSION || inspectionAcknowledgment.policyVersion !== POLICY_VERSION ||
-      !acknowledgedAt || acknowledgedAt.toISOString() !== inspectionAcknowledgment.acknowledgedAt || acknowledgedAt > openedAt)) {
-    throw agreementError("Please return to your appointment and acknowledge the current satisfaction guarantee and final walkthrough policy.");
   }
   const expectedFingerprint = JSON.stringify({
     packageId: pkg.id || "",
@@ -108,10 +120,7 @@ function buildAgreementAcceptance({ review, request, secretKey, pkg, slot, inspe
     acceptanceMethod: "scroll_to_end_typed_name_then_checkbox",
     signedName,
     acceptanceText: AGREEMENT_ACCEPTANCE_TEXT,
-    ...(inspectionAvailable ? { inspectionAcknowledgment: {
-      answer: inspectionAvailable, version: AGREEMENT_VERSION, policyVersion: POLICY_VERSION,
-      acknowledgedAt: acknowledgedAt.toISOString()
-    } } : {}),
+    inspectionAcknowledgment,
     keyTerms: pkg.serviceKey === "hourly"
       ? [...AGREEMENT_KEY_TERMS, "Hourly Organization Service is charged for every work-hour booked, with a four-work-hour minimum, even if the work is completed sooner."]
       : AGREEMENT_KEY_TERMS,
@@ -408,10 +417,7 @@ module.exports = async function handler(request, response) {
     if (!agreements.laborHours || !agreements.completion || !agreements.condition || !agreements.terms) {
       return json(response, 400, { error: "All required service acknowledgments must be accepted." });
     }
-    const inspectionAvailable = body.inspectionAvailable;
-    if (typeof inspectionAvailable !== "string" || !Object.hasOwn(STAFF_INSTRUCTIONS, inspectionAvailable)) {
-      return json(response, 400, { error: "Please select a final walkthrough option on the scheduling step." });
-    }
+    const inspectionAcknowledgment = validateGuarantee(body);
     const priorities = body.priorities ?? [];
     if (!Array.isArray(priorities) || priorities.length > 3 || new Set(priorities).size !== priorities.length ||
         priorities.some(area => !PRIORITY_AREAS.has(area))) {
@@ -419,8 +425,7 @@ module.exports = async function handler(request, response) {
     }
     const agreementAcceptance = buildAgreementAcceptance({
       review: body.agreementReview,
-      inspectionAvailable,
-      inspectionAcknowledgment: body.inspectionAcknowledgment,
+      inspectionAcknowledgment,
       request,
       secretKey,
       pkg,
@@ -482,7 +487,7 @@ module.exports = async function handler(request, response) {
       address: fullAddress,
       notes: [
         // Staff Desk shows these visit notes to assigned cleaners.
-        STAFF_INSTRUCTIONS[inspectionAvailable],
+        inspectionAcknowledgment.answer ? STAFF_INSTRUCTIONS[inspectionAcknowledgment.answer] : "",
         priorities.length ? `Priorities: ${priorities.join(", ")}.` : "",
         notes ? `Customer notes: ${notes}` : "",
         timeBasedMode
@@ -497,7 +502,7 @@ module.exports = async function handler(request, response) {
       estimate: {
         customerNotes: notes,
         cleaningPriorities: priorities,
-        inspectionAvailable,
+        ...(inspectionAcknowledgment.answer ? { inspectionAvailable: inspectionAcknowledgment.answer } : {}),
         ...(slot.sequenceSnapshot ? { arrivalSequence: slot.sequenceSnapshots || [slot.sequenceSnapshot] } : {}),
         calendarReservation: (reservation = (process.env.BOOKING_PAYMENT_FLOW === 'server' || (!slot.sequenceSnapshot && !halfHours && process.env.BOOKING_PAYMENT_FLOW === 'hosted_unreserved')) ? { ...calendar.newReservation(), state: 'draft' } : calendar.newReservation()),
         acceptPaidConflict: true,

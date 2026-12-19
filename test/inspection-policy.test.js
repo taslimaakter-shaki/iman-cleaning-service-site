@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
-const { AGREEMENT_VERSION, PREVIOUS_VERSION, QUESTION, ORIGINAL_QUESTION, POLICY_VERSION, inspectionNotice } = require("../api/booking/_inspection-policy");
+const { AGREEMENT_VERSION, PREVIOUS_VERSION, QUESTION, ORIGINAL_QUESTION, POLICY_VERSION, WALKTHROUGH_POLICY_VERSION, inspectionNotice } = require("../api/booking/_inspection-policy");
 const { buildSections } = require("../api/booking/_confirmation-pdf");
 const { buildCustomerEmail } = require("../api/quote/_payment-record");
 const { buildReminderEmail } = require("../api/booking/_notifications");
@@ -19,39 +19,31 @@ assert.match(agreement, /If you are not available, please inspect the property p
 assert.match(agreement, /Report additional concerns within 24 hours of service completion/);
 assert.match(agreement, /complimentary reclean of missed or inadequately cleaned areas within the original agreed service scope/);
 assert.match(agreement, /No full or partial refund is issued solely for such dissatisfaction unless required by applicable law/);
-assert(html.includes(QUESTION));
+assert(!html.includes(QUESTION));
+assert(!html.includes("inspectionAvailable") && !client.includes("inspectionAvailable"));
 const priorities = html.indexOf("What areas should we prioritize");
-const walkthrough = html.indexOf("data-inspection-question");
+const guarantee = html.indexOf("data-guarantee data-policy-version");
 const notes = html.indexOf("Additional instructions");
-assert(priorities >= 0 && priorities < walkthrough && walkthrough < notes);
-const question = html.slice(walkthrough, notes);
+assert(priorities >= 0 && priorities < guarantee && guarantee < notes);
+const question = html.slice(guarantee, notes);
 assert.match(html, /data-continue-contact disabled>Secure my booking/);
-assert.equal(question.match(/type="radio" name="inspectionAvailable" value="(yes|no|unsure)" required/g)?.length, 3);
-assert(!question.includes("checked"));
-assert.match(question, /id="inspection-note"[^>]*hidden/);
-assert.match(question, /type="checkbox" data-inspection-acknowledge .*required disabled/);
-assert.equal(question.match(/data-inspection-acknowledge/g)?.length, 1);
-assert.match(question, /<label class="booking-inspection-ack">\s*<input[^>]*aria-describedby="inspection-note inspection-terms"[^>]*>\s*<span>I have read and understand the satisfaction guarantee and final walkthrough policy\.<\/span>/);
-assert.match(client, /inspectionAvailable: value\("inspectionAvailable"\)/);
+assert.doesNotMatch(question, /radio|walkthrough|checked/i);
+assert.match(question, /type="checkbox" data-guarantee-acknowledge aria-describedby="guarantee-terms" required>/);
+assert.equal(question.match(/data-guarantee-acknowledge/g)?.length, 1);
+assert.match(question, /I have read and understand the 100% Satisfaction Guarantee\./);
 assert.match(client, /inspectionAcknowledgment: state.inspectionAcknowledgment/);
-assert.equal(question.match(/100% Satisfaction Guarantee/g)?.length, 1);
 assert.match(question, /within <strong>24 hours<\/strong> of service completion/);
 assert.match(question, /complimentary reclean as soon as possible/);
 assert.match(question, /We don’t issue full or partial refunds for dissatisfaction with completed cleaning services unless required by law/);
 assert(question.includes('data-policy-version="' + POLICY_VERSION + '"'));
-assert.match(question, /data-inspection-answer="yes" hidden>Please point out any concerns/);
-assert.match(question, /data-inspection-answer="no" hidden>Please inspect the property promptly/);
-assert.match(question, /data-inspection-answer="unsure" hidden>If someone is available/);
-
-// The scheduling step must never carry consent over from a different answer.
-let answer = "", change, focused;
-const note = { hidden: true };
+let change, focused;
 const error = { hidden: true, dataset: {} };
-const radio = { focus() { focused = this; } };
-const checkbox = { checked: false, focus() { focused = this; } };
+const checkbox = {
+  checked: false, focus() { focused = this; },
+  addEventListener(type, fn) { assert.equal(type, "change"); change = fn; }
+};
 const secure = { disabled: true, setAttribute(name, value) { this[name] = value; } };
 const extras = { disabled: false };
-const branches = ["yes", "no", "unsure"].map(inspectionAnswer => ({ dataset: { inspectionAnswer }, hidden: true }));
 const count = {}, priorityError = {dataset:{}};
 let changePriority;
 const choices = Array.from({length:6}, () => ({checked:false,focus(){focused=this;}}));
@@ -61,66 +53,54 @@ const priorityQuestion = {
 };
 const fieldset = {
   dataset: {policyVersion: POLICY_VERSION},
-  querySelector: selector => ({ "#inspection-note": note, "[data-inspection-error]": error,
-    "[data-inspection-acknowledge]": checkbox, input: radio })[selector],
-  querySelectorAll: () => branches,
-  addEventListener(type, fn) { assert.equal(type, "change"); change = fn; }
+  querySelector: selector => ({ "[data-guarantee-error]": error, "[data-guarantee-acknowledge]": checkbox })[selector]
 };
 const state = { step: 3 };
-const { validate, syncInspection, syncSecureBookingButton } = vm.runInNewContext(
-  client.slice(client.indexOf("  const inspectionQuestion ="), client.indexOf("  const accountMode =")) +
-    "\n({ validate: requireInspectionAnswer, syncInspection, syncSecureBookingButton })", {
-      AGREEMENT_VERSION, crmQuoteMode:false, form: { querySelector: selector => ({ "[data-inspection-question]": fieldset,
+const { validate, syncGuarantee, syncSecureBookingButton } = vm.runInNewContext(
+  client.slice(client.indexOf("  const guarantee ="), client.indexOf("  const accountMode =")) +
+    "\n({ validate: requireGuarantee, syncGuarantee, syncSecureBookingButton })", {
+      AGREEMENT_VERSION, crmQuoteMode:false, form: { querySelector: selector => ({ "[data-guarantee]": fieldset,
         "[data-priority-question]":priorityQuestion, "[data-copy-preferences]":{ addEventListener(){} },
-        "[data-continue-contact]": secure, "[data-update-repeat-extras]": extras })[selector] }, value: () => answer, state,
+        "[data-continue-contact]": secure, "[data-update-repeat-extras]": extras })[selector] }, state,
       goToStep(step) { state.step = step; }
     });
-syncInspection();
+syncGuarantee();
 assert(secure.disabled);
 assert.equal(validate(), false);
-assert(focused === radio && !error.hidden);
-for (answer of ["no", "yes", "unsure", "no"]) {
-  change({ target: radio });
-  assert(!note.hidden && !checkbox.checked && !checkbox.disabled);
-  assert(secure.disabled);
-  assert.deepEqual(branches.filter(p => !p.hidden).map(p => p.dataset.inspectionAnswer), [answer]);
-  assert.equal(validate(), false);
-  assert.equal(focused, checkbox);
-  assert.match(error.textContent, /acknowledge the satisfaction guarantee/);
-  checkbox.checked = true;
-  change({ target: checkbox });
-  assert(validate() && error.hidden);
-  assert(!secure.disabled);
-  assert.equal(state.inspectionAcknowledgment.answer, answer);
-  assert.equal(state.inspectionAcknowledgment.version, AGREEMENT_VERSION);
-  assert.equal(state.inspectionAcknowledgment.policyVersion, POLICY_VERSION);
-  assert(Number.isFinite(Date.parse(state.inspectionAcknowledgment.acknowledgedAt)));
-  extras.disabled = true;
-  syncSecureBookingButton();
-  assert(secure.disabled);
-  checkbox.checked = false;
-  change({ target: checkbox });
-  extras.disabled = false;
-  syncSecureBookingButton();
-  assert(secure.disabled);
-  checkbox.checked = true;
-  change({ target: checkbox });
-  assert(!secure.disabled);
-}
+assert.equal(focused, checkbox);
+assert.match(error.textContent, /acknowledge the satisfaction guarantee/);
+checkbox.checked = true;
+change();
+assert(validate() && error.hidden && !secure.disabled);
+assert(!Object.hasOwn(state.inspectionAcknowledgment, "answer"));
+assert.equal(state.inspectionAcknowledgment.version, AGREEMENT_VERSION);
+assert.equal(state.inspectionAcknowledgment.policyVersion, POLICY_VERSION);
+assert(Number.isFinite(Date.parse(state.inspectionAcknowledgment.acknowledgedAt)));
+extras.disabled = true;
+syncSecureBookingButton();
+assert(secure.disabled);
+checkbox.checked = false;
+change();
+extras.disabled = false;
+syncSecureBookingButton();
+assert(secure.disabled && !validate());
+checkbox.checked = true;
+change();
+assert(!secure.disabled);
 assert.equal(count.textContent, "0 of 3 selected");
 choices.slice(0,3).forEach(input => {input.checked=true;changePriority();});
 assert.equal(count.textContent, "3 of 3 selected");
 assert(choices.slice(3).every(input=>input.disabled) && !secure.disabled);
-choices[4].checked=true;syncInspection();
+choices[4].checked=true;syncGuarantee();
 assert(secure.disabled && !priorityError.hidden && !validate());
 choices[4].checked=false;choices[0].checked=false;changePriority();
 assert(choices.every(input=>!input.disabled) && !secure.disabled && priorityError.hidden);
-state.inspectionAcknowledgment.policyVersion="old";syncInspection();
+state.inspectionAcknowledgment.policyVersion=WALKTHROUGH_POLICY_VERSION;syncGuarantee();
 assert(secure.disabled && !checkbox.checked);
 checkbox.checked=true;change({target:checkbox});
 state.step = 4;
 state.inspectionAcknowledgment.version = PREVIOUS_VERSION;
-syncInspection();
+syncGuarantee();
 assert(secure.disabled && !checkbox.checked);
 assert.equal(validate(), false);
 assert.equal(state.step, 3);
@@ -139,6 +119,7 @@ function documents(estimate, version) {
   const reminder = buildReminderEmail(booking, "twenty_four_hours");
   return {
     rows: sections.find(section => section.title === "Final inspection")?.rows,
+    guaranteeRows: sections.find(section => section.title === "100% Satisfaction Guarantee")?.rows,
     copy: [confirmation, reminder.text, reminder.html],
     rescheduling: JSON.stringify(sections.find(section => section.title === "Rescheduling and cancellation policy"))
   };
@@ -175,24 +156,38 @@ for (const legacy of [documents({}), documents({ agreementVersion: previous }, A
   assert.equal(legacy.rows, undefined);
   for (const message of legacy.copy) assert.doesNotMatch(message, /Final inspection|missed spots/);
 }
+const crm = read("crm.js");
+const render = vm.runInNewContext(crm.slice(crm.indexOf("  function cleaningPreferencesMarkup("),
+  crm.indexOf("  function detailMarkup(booking)"))+"\ncleaningPreferencesMarkup", {
+  submittedDate:value=>value, escapeHtml:value=>String(value).replaceAll("<","&lt;")
+});
+const guaranteeAck = {version: AGREEMENT_VERSION, policyVersion: POLICY_VERSION, acknowledgedAt: "2026-12-19T17:35:00.000Z"};
+const current = {cleaningPriorities:["Kitchen"], agreementAcceptance:{version:AGREEMENT_VERSION, inspectionAcknowledgment:guaranteeAck}};
+const latest = documents(current);
+assert.equal(latest.rows, undefined);
+assert.equal(latest.guaranteeRows.length, 1);
+for (const text of [...latest.copy, latest.guaranteeRows[0][1]]) {
+  assert.match(text, /within 24 hours of service completion/);
+  assert.match(text, /complimentary reclean/);
+  assert.match(text, /full or partial refunds/);
+  assert.doesNotMatch(text, /final walkthrough|final inspection|not sure yet/i);
+}
+const summary = render({estimate:current});
+for (const value of ["Kitchen", POLICY_VERSION, guaranteeAck.acknowledgedAt]) assert(summary.includes(value));
+assert.doesNotMatch(summary, /walkthrough|not sure yet/i);
+
 for (const [answer,label] of [["yes","Yes"],["no","No"],["unsure","I'm not sure yet"]]) {
-  const ack = {answer, version: AGREEMENT_VERSION, policyVersion: POLICY_VERSION, acknowledgedAt: "2026-12-19T17:35:00.000Z"};
+  const ack = {answer, version: AGREEMENT_VERSION, policyVersion: WALKTHROUGH_POLICY_VERSION, acknowledgedAt: "2026-12-19T17:35:00.000Z"};
   const estimate = { inspectionAvailable:answer, cleaningPriorities:["Floors"], customerNotes:"<example>",
     agreementAcceptance:{version:AGREEMENT_VERSION, inspectionAcknowledgment:ack} };
   const {rows,copy}=documents(estimate);
   assert.deepEqual(rows[0], [QUESTION, label]);
-  const branch = question.split('data-inspection-answer="' + answer + '" hidden>')[1].split('</p>')[0];
-  assert(inspectionNotice(estimate).startsWith(branch));
+  assert.match(inspectionNotice(estimate), /within 24 hours/);
   for (const text of [...copy,rows[1][1]]) {
     assert.match(text,/within 24 hours of service completion/);
     assert.match(text,/No full or partial refunds/);
     if (answer==="unsure") assert.match(text,/If someone is available/);
   }
-  const crm = read("crm.js");
-  const render = vm.runInNewContext(crm.slice(crm.indexOf("  function cleaningPreferencesMarkup("),
-    crm.indexOf("  function detailMarkup(booking)"))+"\ncleaningPreferencesMarkup", {
-    submittedDate:value=>value, escapeHtml:value=>String(value).replaceAll("<","&lt;")
-  });
   const markup = render({estimate});
   for(const expected of ["Floors",ack.policyVersion,ack.acknowledgedAt,"&lt;example>"]) assert(markup.includes(expected));
   if (answer==="unsure") assert.match(markup,/Not sure yet/);
@@ -202,4 +197,4 @@ const custom = documents({}, AGREEMENT_VERSION);
 assert.equal(custom.rows.length, 1, "Custom agreements must not invent a Yes or No response");
 assert.match(custom.rows[0][1], /will not be available for a final walkthrough/);
 assert.equal(custom.rows[0][1].split("Complimentary recleaning").length, 2);
-console.log("Final inspection question, reporting instructions, emails, PDF rows and earlier agreement versions passed.");
+console.log("Guarantee checkbox, historical walkthrough answers, emails, PDF rows and earlier agreement versions passed.");
