@@ -46,22 +46,24 @@ for(const text of [email.text,email.html,smsContent({firstName:'Test'},'https://
 }
 assert.match(email.text,/December 31, 2026/);
 
-// The popup receives the authoritative saved package, only from an explicit quote submission.
+// A background save updates an active price without interrupting customers with a late popup.
 const source=fs.readFileSync('book-now.js','utf8');
-async function savedQuoteCase({show=false,step=2,arrival='',crm=false,ok=true,unchanged=false}={}) {
+async function savedQuoteCase({step=2,arrival='',crm=false,ok=true,unchanged=false}={}) {
  const offers=[],state={step,arrivalPreference:arrival,package:{price:320},pricingMode:'hourly_formula',unitDetails:[{hours:4}],eligibility:{}};
- const context=vm.createContext({state,URL,crmQuoteMode:crm,window:{location:{origin:'https://example.test'},imanHolidayOffer:{show:v=>offers.push(v)}},
+ const context=vm.createContext({state,URL,crmQuoteMode:crm,window:{location:{origin:'https://example.test'},imanHolidayOffer:{beforeQuote:v=>offers.push(v),show:v=>offers.push(v)}},
   quoteContactForm:{elements:{quoteCommunicationConsent:{checked:true},smsMarketingConsent:{checked:false}}},value:()=>'',
   showSavedQuoteDelivery(){},routeToResidentialReview:()=>false,renderQuoteOverview(){},renderPriceBreakdown(){},packageWithoutPromo:()=>original,
   fetch:async()=>({ok,json:async()=>({quoteId:'SAVED-HOLIDAY',quoteUrl:'https://example.test/book-now.html?quote=test',package:holiday,unchanged,delivery:{email:'sent'}})})});
  vm.runInContext(source.slice(source.indexOf('  const sendSavedQuote ='),source.indexOf('  const openSameDayDialog =')),context);
- await vm.runInContext(`sendSavedQuote({showHolidayOffer:${show}})`,context);
+ await vm.runInContext('sendSavedQuote()',context);
  return {offers,state};
 }
 (async()=>{
- for(const args of [{show:true},{show:true,unchanged:true}]) {
-  const {offers,state}=await savedQuoteCase(args);assert.equal(offers.length,1);assert.equal(offers[0].pkg.priceCents,30400);assert.equal(state.package.price,304);
+ for(const args of [{},{unchanged:true},{crm:true}]) {
+  const {offers,state}=await savedQuoteCase(args);assert.equal(offers.length,0);assert.equal(state.package.price,304);
  }
- for(const args of [{},{show:true,step:3},{show:true,arrival:'morning'},{show:true,crm:true},{show:true,ok:false}]) assert.equal((await savedQuoteCase(args)).offers.length,0);
+ for(const args of [{step:3},{arrival:'morning'},{ok:false}]) {
+  const {offers,state}=await savedQuoteCase(args);assert.equal(offers.length,0);assert.equal(state.package.price,320);
+ }
  console.log('Holiday offer: New York expiry boundary, customer eligibility, unchanged Fall records, saved price, tax totals, no stacking, CRM copy and guarded popup handoff passed.');
 })().catch(e=>{console.error(e);process.exitCode=1});

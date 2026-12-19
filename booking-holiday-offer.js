@@ -17,23 +17,35 @@
 
   function createHolidayOffer({ dialog, storage, focusQuote = () => {}, now = () => Date.now() }) {
     const seen = new Set();
+    function remember(quoteId) {
+      if (!quoteId) return;
+      const key = "imanHolidayOfferSeen:" + quoteId;
+      seen.add(key);
+      try { storage?.setItem(key, "1"); } catch { /* Storage is optional. */ }
+    }
     const close = () => { dialog.close(); focusQuote(); };
     dialog.querySelector("[data-holiday-close]").addEventListener("click", close);
     dialog.querySelector("[data-holiday-continue]").addEventListener("click", close);
     dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
     return {
-      show({ pkg, quoteId } = {}) {
+      remember,
+      show({ pkg, quoteId, pending = false } = {}) {
         const details = offerDetails(pkg, now());
-        if (!details || !quoteId || dialog.open) return false;
-        const key = "imanHolidayOfferSeen:" + quoteId;
-        if (seen.has(key)) return false;
-        try { if (storage?.getItem(key)) return false; } catch { /* Private browsing still supports the in-memory guard. */ }
+        if (!details || (!quoteId && !pending) || dialog.open || !dialog.showModal) return false;
+        if (quoteId) {
+          const key = "imanHolidayOfferSeen:" + quoteId;
+          if (seen.has(key)) return false;
+          try { if (storage?.getItem(key)) return false; } catch { /* Private browsing still supports the in-memory guard. */ }
+        }
         dialog.querySelector("[data-holiday-minimum]").hidden = !details.belowMinimum;
         dialog.querySelector("[data-holiday-continue]").textContent = details.belowMinimum ? "Review my quote" : "View my discounted quote";
-        dialog.showModal();
-        seen.add(key);
-        try { storage?.setItem(key, "1"); } catch { /* Never block the quote when storage is unavailable. */ }
+        try { dialog.showModal(); } catch { return false; }
+        remember(quoteId);
         return true;
+      },
+      beforeQuote(options) {
+        if (!this.show(options)) return null;
+        return new Promise(resolve => dialog.addEventListener("close", resolve, { once: true }));
       }
     };
   }

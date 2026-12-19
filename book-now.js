@@ -235,7 +235,7 @@
   });
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || bookingWizard.hidden || !zipGate.hidden) return;
-    if (document.querySelector("[data-condition-room-picker][open], [data-grease-notice][open]")) return;
+    if (document.querySelector("[data-condition-room-picker][open], [data-grease-notice][open], [data-holiday-offer][open]")) return;
     if (servicePreviewOverlay && !servicePreviewOverlay.hidden) {
       closeServicePreview();
       return;
@@ -2580,8 +2580,8 @@
       total: totalCents / 100
     };
   };
-  const sendSavedQuote = ({ previousQuoteUrl = state.savedQuoteUrl, showHolidayOffer = false } = {}) => {
-    const saveRequest = { showHolidayOffer };
+  const sendSavedQuote = ({ previousQuoteUrl = state.savedQuoteUrl, preparation } = {}) => {
+    const saveRequest = { preparation };
     state.pendingQuoteSave = saveRequest;
     saveRequest.done = saveQuoteLink(saveRequest, previousQuoteUrl);
     return saveRequest.done;
@@ -2619,17 +2619,18 @@
       if (!response.ok) throw new Error(data.error || "Your secure quote link could not be sent.");
       state.savedQuoteUrl = data.quoteUrl || state.savedQuoteUrl;
       state.quoteRevision = data.quoteRevision || '';
-      // Use the saved server price for both the quote and its holiday announcement.
-      if (data.package && state.step === 2 && !state.arrivalPreference) {
+      // A save can finish while the customer is still reading the holiday offer.
+      const preparing = saveRequest.preparation && !saveRequest.preparation.revealed;
+      if (data.package && (preparing || state.step === 2) && !state.arrivalPreference) {
         state.package = data.package;
         state.promo = data.package.promoDiscount || null;
         state.packageBeforePromo = state.promo ? packageWithoutPromo(data.package) : null;
-        renderQuoteOverview(state.package);
-        renderPriceBreakdown(state.package);
-        if (saveRequest.showHolidayOffer && !crmQuoteMode) {
-          window.imanHolidayOffer?.show({ pkg: data.package, quoteId: data.quoteId });
+        if (!preparing) {
+          renderQuoteOverview(state.package);
+          renderPriceBreakdown(state.package);
         }
       }
+      if (saveRequest.preparation) saveRequest.preparation.quoteId = data.quoteId;
       if (data.unchanged) {
         showSavedQuoteDelivery("Your quote is unchanged. Your previous link still works; no new email or text was sent.", "success");
         return state.savedQuoteUrl;
@@ -2780,11 +2781,31 @@
     document.querySelector("[data-pay-button]").textContent = `Pay ${money(deposit)} & confirm booking`;
     resetAgreementReview();
   };
-  const calculateAndShowQuote = async ({ sendLink = true } = {}) => {
+  const automaticPromotion = async () => {
+    if (state.serviceKey === "recurring") return null;
+    try {
+      const response = await fetch("/api/booking/promo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          automatic: true,
+          serviceKey: state.serviceKey,
+          customer: { email: value("email"), phone: value("phone"), address: "" }
+        })
+      });
+      const promo = await response.json();
+      return response.ok && promo.valid ? promo : null;
+    } catch {
+      // A failed promotion lookup must never prevent a quote.
+      return null;
+    }
+  };
+  const calculateAndShowQuote = async () => {
     const status = document.querySelector("[data-eligibility-status]");
     setStatus(status, "Calculating your itemized price…", "info");
-    const response = await availabilityRequest();
+    const [response, promoData] = await Promise.all([availabilityRequest(), automaticPromotion()]);
     const data = await response.json().catch(() => ({}));
+    if (quoteContactOverlay.hidden) return null;
     if (!response.ok && routeToResidentialReview(data)) return null;
     if (!response.ok) throw new Error(data.error || "The package could not be loaded.");
     state.pendingQuoteSave = null;
@@ -2794,13 +2815,33 @@
     state.promo = null;
     state.packageBeforePromo = null;
     state.initialSlots = data.slots || [];
+    if (promoData) applyPromoData(promoData, { render: false });
+
+    const previousQuoteUrl = state.savedQuoteUrl;
+    state.savedQuoteUrl = "";
+    state.quoteRevision = "";
+    const preparation = { revealed: false };
+    const saving = sendSavedQuote({ previousQuoteUrl, preparation });
+    const offer = !crmQuoteMode && state.promo?.code === "HOLIDAY5" && window.imanHolidayOffer;
+    // An edit may reuse a saved price, manual discount or already-seen quote ID.
+    // New quotes can show the verified offer while the link is being delivered.
+    if (offer && previousQuoteUrl) await saving;
+    if (quoteContactOverlay.hidden) return null;
+    const dismissal = offer && offer.beforeQuote?.({
+      pkg: state.package, quoteId: preparation.quoteId, pending: !previousQuoteUrl
+    });
+    if (dismissal) {
+      if (!previousQuoteUrl) saving.then(() => offer.remember(preparation.quoteId));
+      await dismissal;
+    }
+    preparation.revealed = true;
     renderQuoteOverview(state.package);
     syncQuotedServiceCopy();
     renderPriceBreakdown(state.package);
     closeQuoteContact();
     setStatus(status, "");
     goToStep(2);
-    if (sendLink) void sendSavedQuote();
+    if (dismissal) document.querySelector("[data-load-availability]")?.focus();
     return state.package;
   };
   const localDate = (dateString) => {
@@ -3459,14 +3500,6 @@
       document.querySelector('[data-quote-discount]').textContent = `−${money((displayedDiscount?.amountCents || 0) / 100)}`;
     }
     const discountedSubtotalRow = document.querySelector('[data-quote-discounted-subtotal-row]');
-    const arrivalDiscountRow = document.querySelector('[data-quote-arrival-discount-row]');
-    if (arrivalDiscountRow) {
-      arrivalDiscountRow.hidden = !state.arrivalDiscount?.amountCents;
-      if (!arrivalDiscountRow.hidden) {
-        document.querySelector('[data-quote-arrival-discount-label]').textContent = `${state.arrivalDiscount.label} (${state.arrivalDiscount.percent}%)`;
-        document.querySelector('[data-quote-arrival-discount]').textContent = `−${money(state.arrivalDiscount.amountCents / 100)}`;
-      }
-    }
     if (discountedSubtotalRow) {
       const discountedSubtotalCents = Number(state.arrivalDiscount?.amountCents
         ? pkg.discountedSubtotalCents
@@ -4397,34 +4430,7 @@
     quoteContactSubmit.textContent = "Preparing your quote…";
     setStatus(quoteContactStatus, "Calculating your price…", "info");
     try {
-      let promoData = null;
-      try {
-        if (state.serviceKey === "recurring") throw new Error("Recurring discounts are calculated from the previous order and new appointment date.");
-        const promoResponse = await fetch("/api/booking/promo", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            automatic: true,
-            serviceKey: state.serviceKey,
-            customer: {
-              email: value("email"),
-              phone: value("phone"),
-              address: ""
-            }
-          })
-        });
-        promoData = await promoResponse.json().catch(() => ({}));
-        if (!promoResponse.ok || !promoData.valid) promoData = null;
-      } catch {
-        // Promo availability must never prevent a customer from receiving a quote.
-        promoData = null;
-      }
-      const previousQuoteUrl = state.savedQuoteUrl;
-      state.savedQuoteUrl = "";
-      state.quoteRevision = "";
-      if (!await calculateAndShowQuote({ sendLink: false })) return;
-      if (promoData) applyPromoData(promoData);
-      await sendSavedQuote({ previousQuoteUrl, showHolidayOffer: true });
+      if (!await calculateAndShowQuote()) return;
       track("quote_complete", { quote_type: "instant", service: state.serviceKey || "" });
     } catch (error) {
       setStatus(quoteContactStatus, error.message || "Your quote could not be prepared.");
@@ -4531,12 +4537,10 @@
     document.querySelector("[data-checkout-total]").textContent = money(state.package.price);
     document.querySelector("[data-checkout-balance]").textContent = money(balance);
     const promoRow = document.querySelector("[data-checkout-promo-row]");
-    const arrivalDiscountRow = document.querySelector("[data-checkout-arrival-discount-row]");
     const originalRow = document.querySelector("[data-checkout-original-total-row]");
     const discountedSubtotalRow = document.querySelector("[data-checkout-discounted-subtotal-row]");
     const taxRow = document.querySelector("[data-checkout-tax-row]");
     if (promoRow) promoRow.hidden = !state.promo;
-    if (arrivalDiscountRow) arrivalDiscountRow.hidden = !state.arrivalDiscount;
     if (originalRow) originalRow.hidden = !state.promo;
     if (discountedSubtotalRow) discountedSubtotalRow.hidden = !state.promo;
     if (taxRow) taxRow.hidden = !state.promo;
@@ -4550,8 +4554,6 @@
       document.querySelector("[data-checkout-tax]").textContent = money(Number(state.package.taxCents || 0) / 100);
     }
     if (state.arrivalDiscount) {
-      document.querySelector("[data-checkout-arrival-discount-label]").textContent = `${state.arrivalDiscount.label} (${state.arrivalDiscount.percent}% before tax)`;
-      document.querySelector("[data-checkout-arrival-discount]").textContent = `−${money(state.arrivalDiscount.amountCents / 100)}`;
       const discountedSubtotalCents = Math.round(Number(state.package.discountedSubtotalCents) || 0);
       document.querySelector("[data-checkout-discounted-subtotal]").textContent = money(discountedSubtotalCents / 100);
       document.querySelector("[data-checkout-tax]").textContent = money(Number(state.package.taxCents || 0) / 100);
@@ -4585,7 +4587,7 @@
     persistBookingDraft();
   };
 
-  const applyPromoData = (data) => {
+  const applyPromoData = (data, { render = true } = {}) => {
     const selectedArrival = arrivalOption(state.arrivalPreference);
     clearArrivalDiscount();
     if (state.promo) removePromo({ preserveArrival: false });
@@ -4624,6 +4626,10 @@
       total: totalCents / 100
     };
     if (selectedArrival) applyArrivalDiscount(selectedArrival);
+    if (!render) {
+      resetAgreementReview();
+      return;
+    }
     renderQuoteOverview(state.package);
     renderPriceBreakdown(state.package);
     resetAgreementReview();
