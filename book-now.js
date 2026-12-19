@@ -2051,9 +2051,6 @@
         label.textContent = quoteUnitLabel(unitIndex);
         intro.append(label);
       }
-      const hint = document.createElement("small");
-      hint.textContent = "Tap +, type a count, or choose None.";
-      intro.append(hint);
       row.append(intro);
     }
     const roomLabel = roomLabels[question.key];
