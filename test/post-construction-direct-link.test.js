@@ -10,7 +10,7 @@ function section(start, end) {
   assert(from >= 0 && to > from, start);
   return source.slice(from, to);
 }
-const { routes, update, answers, run } = require('./service-list-fixture')('post');
+const { routes, update, answers, run, ctx } = require('./service-list-fixture')('post');
 for (const invalid of ['', 'no', 'not-sure']) {
   for (const [constructionFinished, contractorItemsRemoved] of [[invalid, 'yes'], ['yes', invalid]]) {
     const state = update({ constructionFinished, contractorItemsRemoved });
@@ -22,8 +22,9 @@ for (const invalid of ['', 'no', 'not-sure']) {
     assert.deepEqual(routes, ['questions']);
   }
 }
-assert.equal(update({ constructionFinished: 'yes', contractorItemsRemoved: 'yes' }).property, true);
-assert.equal(update({ propertyType: 'apartment' }).canContinue, true);
+const ready = update({ constructionFinished: 'yes', contractorItemsRemoved: 'yes' });
+assert.equal(ready.property, false);
+assert.equal(ready.canContinue, true);
 const eligibility = answers();
 assert.equal(eligibility.propertyStatus, 'renovated');
 assert.equal(recommendResidentialService(eligibility).serviceKey, 'post');
@@ -32,6 +33,21 @@ assert.equal(answers().propertyStatus, 'occupied');
 update({ contractorItemsRemoved: 'yes' });
 run('finishServiceList()');
 assert.deepEqual(routes, ['questions', 'home']);
+assert.equal(ctx.propertyTypeForm.hidden, false);
+assert.equal(ctx.homeList.hidden, true);
+assert.equal(ctx.eligibilityContinue.hidden, true);
+ctx.form.elements.propertyType.value = 'house';
+run('syncHomeProperty()');
+assert.equal(ctx.unitCountForm.hidden, false);
+assert.equal(ctx.homeList.hidden, true);
+ctx.form.elements.unitCount.value = '1';
+ctx.form.elements.houseFloorSelection.value = '["First floor"]';
+run('syncHomeProperty()');
+assert.equal(ctx.homeList.hidden, false);
+ctx.form.elements.houseFloorSelection.value = '[]';
+run('syncHomeProperty()');
+assert.equal(ctx.homeList.hidden, true);
+assert.equal(ctx.eligibilityContinue.hidden, true);
 
 const normalize = vm.runInNewContext(
   section('  const restoreBookingDraft =', '    suspendDraftSaving = true;') + 'return draft; }; restoreBookingDraft',

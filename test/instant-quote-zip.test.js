@@ -58,7 +58,7 @@ const context = vm.createContext({
   suspendDraftSaving: false, draftSaveTimer: 0, setStatus: noop, track: noop,
   mobileQuestionIndex: 0, organizationMode: false, serviceChoiceMode: false, recurringDetailsMode: false,
   recurringPlanContext: null, recurringVerifiedOrder: "", recurringInitialAnswer: "", repeatBookingMode: false,
-  propertyTypeMode: false, unitCountMode: false, quoteDetailsMode: false, conditionMode: false,
+  serviceScreenMode: false, propertyTypeMode: false, unitCountMode: false, quoteDetailsMode: false, conditionMode: false,
   fetch: async (url, options) => {
     if (url === "/api/booking/availability") submitted = JSON.parse(options.body);
     return { ok: true, json: async () => ({}) };

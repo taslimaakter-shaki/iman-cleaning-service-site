@@ -13,7 +13,7 @@ const noop = () => {};
 // Exercise the same direct-link route, list rendering and submission gate as the form.
 module.exports = function serviceListFixture(service) {
   const fields = Object.fromEntries(['requestedService', 'propertyStatus', 'movingDirection', 'emptyByService',
-    'constructionFinished', 'contractorItemsRemoved', 'propertyType', 'unitCount'].map(name => [name, { value: '' }]));
+    'constructionFinished', 'contractorItemsRemoved', 'propertyType', 'unitCount', 'houseFloorSelection'].map(name => [name, { value: '' }]));
   const serviceScreens = ['move', 'move', 'post', 'post'].map(serviceScreen => ({
     dataset: { serviceScreen }, hidden: true, error: {},
     querySelector(selector) { return selector === '.booking-eligibility-error' ? this.error : { setAttribute: noop, removeAttribute: noop }; }
@@ -21,20 +21,24 @@ module.exports = function serviceListFixture(service) {
   const routes = [];
   const propertyTypeForm = { hidden: true };
   const ctx = vm.createContext({
-    state: {}, form: { elements: fields, dataset: {} }, URLSearchParams, crmQuoteMode: false,
+    state: { unitDetails: [] }, form: { elements: fields, dataset: {}, querySelector: noop }, URLSearchParams, crmQuoteMode: false,
     window: { location: { search: '?service=' + service } }, document: {querySelector: noop},
-    serviceScreens, propertyTypeForm, unitCountForm: { hidden: true },
+    serviceScreens, propertyList: { hidden: true }, propertyTypeForm, unitCountForm: { hidden: true },
+    homeList: { hidden: true, replaceChildren: noop },
     recurringDetailsMode: false, eligibilityContinue: { style: {} }, eligibilityButtonLabel: {},
-    syncAnswerChoices: noop, syncPropertyTypeChoice: noop, setStatus: noop, skipApartmentCount: () => true,
-    enterPropertyTypeChoice() { routes.push('questions'); },
+    syncAnswerChoices: noop, syncPropertyTypeChoice: noop, setStatus: noop, syncStageProgress: noop,
+    prepareUnitCount: noop, syncUnitCount: noop, syncHomeList: noop,
+    enterServiceQuestions() { routes.push('questions'); },
     enterUnitCountChoice() { routes.push('units'); },
-    enterQuoteDetails() { routes.push('home'); }
+    enterQuoteDetails() { routes.push('home'); run('syncHomeProperty()'); }
   });
   const run = code => vm.runInContext(code, ctx);
   run([
     section('  const preset =', '  const serviceAddress ='),
     section('  const qualificationRedirects =', '  const preset ='),
     section('  const showQualificationComplete =', '  const showQuoteContact ='),
+    section('  const selectedUnitCount =', '  const clearRemovedAdditionalRooms ='),
+    section('  const skipApartmentCount =', '  const prepareUnitCount ='),
     section('  const serviceScreening =', '  const syncMobileQuestion ='),
     'showQualificationComplete(); syncServiceList();'
   ].join('\n'));

@@ -27,7 +27,7 @@ const browser = vm.createContext({
   qualificationCompleteOverlay: overlay, qualificationCompleteTimer: 0,
   closeQualificationComplete() { overlay.hidden = true; },
   recurringDetailsMode: false, recurringFirstVisit: {}, repeatVerification: {},
-  finishServiceList() { propertyShown = true; }, skipApartmentCount: () => true,
+  finishServiceList() { propertyShown = true; },
   revealServiceAnswer() { vm.runInContext('syncRecurringDetails()', browser); },
   resetRepeatVerification: noop, invalidateDownstreamAfterEdit: noop,
   recurringInitialButtons: initialButtons, recurringInitialAnswer: '', recurringReference: reference,
@@ -48,10 +48,10 @@ async function run() {
     section('  const preset =', '  const serviceAddress ='),
     section('  const recurringServiceStep =', '  recurringManualEntry.addEventListener'),
     section('  const showQualificationComplete =', '  const showQuoteContact ='),
-    section('  const enterRecurringDetails =', '  const enterPropertyTypeChoice ='),
+    section('  const enterRecurringDetails =', '  const enterServiceQuestions ='),
     'showQualificationComplete();',
     'async () => {',
-    section('    if (recurringDetailsMode) {\n      if (recurringInitialAnswer', '    if (!crmQuoteMode && (propertyTypeMode'),
+    section('    if (recurringDetailsMode) {\n      if (recurringInitialAnswer', '    if (serviceScreenMode) {'),
     '}'
   ].join('\n'), browser);
   assert.equal(overlay.hidden, true);
@@ -71,13 +71,10 @@ async function run() {
   fields.recurringPlan.value = 'weekly';
   assert.equal(vm.runInContext('recurringServiceStep()', browser), 'property');
   await next();
-  assert.equal(propertyShown, false, 'A plan alone cannot skip the property questions');
-  fields.propertyType.value = 'apartment';
-  await next();
+  assert.equal(propertyShown, true, 'Plan verification should lead to Home details before a property is chosen');
+  assert.equal(fields.propertyType.value, undefined);
   assert.deepEqual(lookups.map(l => [l.previousOrderNumber, l.recurringPlan]),
     [['12345678', ''], ['12345678', 'weekly']]);
-  assert.equal(propertyShown, true);
-
   const normalizeDraft = vm.runInNewContext(
     section('  const restoreBookingDraft =', '    suspendDraftSaving = true;') + 'return draft; }; restoreBookingDraft',
     { serviceArea: { normalize: zip => zip }, canUseInstantQuoteZip: () => true }

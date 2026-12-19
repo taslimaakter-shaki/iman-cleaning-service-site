@@ -25,7 +25,7 @@
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-6MEJH73E0H');</script>
   <link rel="stylesheet" href="./design-system.css">
   <link rel="stylesheet" href="./site.css?v=20260929-restored-menu-size">
-  <link rel="stylesheet" href="./booking.css?v=20261219-quote-choices">
+  <link rel="stylesheet" href="./booking.css?v=20261219-home-property">
   <link rel="stylesheet" href="/service-agreement.css?v=20261219-v3">
   <link rel="stylesheet" href="./booking-holiday-offer.css?v=20261204-snow">
   <script type="application/ld+json">
@@ -249,7 +249,7 @@
                   </div>
                 </div>
               </div>
-              <div class="booking-service-list" role="list" aria-label="Service details" hidden>
+              <div class="booking-service-list booking-detail-list" role="list" aria-label="Service details" hidden>
                 <div class="booking-organization-form" role="listitem" data-organization-form hidden>
                   <h2 id="service-hours" data-hourly-details-title>How many total labor-hours do you need?</h2>
                   <div class="booking-fields booking-organization-safety-grid">
@@ -330,6 +330,8 @@
                     <label>Verification code <input name="recurringRepeatCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label>
                   </div>
                 </div>
+              </div>
+              <div class="booking-property-list booking-detail-list" role="list" aria-label="Property details" hidden>
                 <div class="booking-property-type-form" role="listitem" data-property-type-form hidden>
                   <h2>What type of property needs cleaning?</h2>
                   <div class="booking-service-choice-options" role="group" aria-label="Residential property type">
@@ -382,9 +384,9 @@
                   <p class="booking-multifloor-note"><strong>Count every floor or separate unit that needs cleaning.</strong> Include a basement or attic only if you want it cleaned.</p>
                 </div>
               </div>
+              <ol class="booking-home-list" role="list" aria-label="Rooms and cleaning options" hidden></ol>
               <div class="booking-room-conditions" data-room-conditions hidden></div>
               <div class="booking-quote-details-form" data-quote-details-form hidden>
-                <ol class="booking-home-list" role="list" aria-label="Home details" hidden></ol>
                 <span class="booking-unit-question-label" data-unit-details-kicker hidden>Unit 1</span>
                 <h2 data-unit-details-title>Tell us about your home</h2>
                 <p data-unit-details-copy>Answer one question at a time for an itemized price.</p>
@@ -955,7 +957,7 @@
   <script src="./booking-condition-picker.js?v=20261218-recaulking"></script>
   <script src="./booking-moving-kitchens.js?v=20261218-appliances"></script>
   <script src="./booking-holiday-offer.js?v=20261218-before-quote"></script>
-  <script src="./book-now.js?v=20261219-quote-choices"></script>
+  <script src="./book-now.js?v=20261219-home-property"></script>
 <script defer src="./site-reviews.js?v=20260911-trusted-title"></script>
 </body>
 </html>

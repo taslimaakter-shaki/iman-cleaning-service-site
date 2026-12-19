@@ -43,12 +43,17 @@ assert.match(html, /min="4"/);
 assert.doesNotMatch(html, /data-post-construction-screening|data-moving-eligibility|data-recurring-welcome|data-recurring-initial-dialog/);
 assert.match(html, /Will all construction work be finished before the cleaning appointment\?/);
 assert.match(html, /Will contractor tools, unused materials, and equipment be removed before cleaning\?/);
-const list = html.slice(html.indexOf('class="booking-service-list"'), html.indexOf('data-room-conditions'));
+const propertyListStart = html.indexOf('class="booking-property-list ');
+const list = html.slice(html.indexOf('class="booking-service-list '), propertyListStart);
+const home = html.slice(propertyListStart, html.indexOf('data-room-conditions'));
 for (const name of ['movingDirection', 'emptyByService', 'constructionFinished', 'contractorItemsRemoved']) {
   assert.equal(html.split('name="' + name + '"').length - 1, 1, name);
   assert.ok(list.includes('<select name="' + name + '"'));
 }
-assert.match(list, /data-recurring-details-form[\s\S]+data-property-type-form[\s\S]+data-unit-count-form/);
+assert.match(list, /data-recurring-details-form/);
+assert.doesNotMatch(list, /data-property-type-form|data-unit-count-form/);
+assert.match(home, /data-property-type-form[\s\S]+data-unit-count-form[\s\S]+class="booking-home-list"/);
+assert.doesNotMatch(home, /data-check-eligibility|data-service-screen/);
 assert.doesNotMatch(list, /type="submit"|data-check-eligibility/);
 assert.match(browserCode, /question: "Which rooms in this unit have construction dust or debris\?"/);
 assert.match(browserCode, /constructionAreas/);
