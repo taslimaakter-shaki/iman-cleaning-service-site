@@ -2152,13 +2152,13 @@
     const currentArrivalTime = appointmentInputValue(booking).split("T")[1] || "";
     const secondVisit = booking.estimate?.secondVisitSchedule;
     const arrivalConfirmationMarkup = arrivalPreference.flexible ? `<section class="crm-detail-section crm-arrival-confirmation-section">
-      <div class="crm-section-heading"><div><h3>${arrivalPreference.confirmationStatus === "confirmed" ? "Confirmed arrival time" : "Confirm exact arrival time"}</h3><p>The customer selected ${escapeHtml(arrivalPreference.windowLabel || "a flexible arrival window")}. Choose the final arrival time within that window.</p></div><span class="crm-arrival-state${arrivalPreference.confirmationStatus === "confirmed" ? " is-confirmed" : ""}">${arrivalPreference.confirmationStatus === "confirmed" ? "Customer notified" : "Needs confirmation"}</span></div>
+      <div class="crm-section-heading"><div><h3>${arrivalPreference.confirmationStatus === "confirmed" ? "Estimated arrival time" : "Set estimated arrival time"}</h3><p>The customer selected ${escapeHtml(arrivalPreference.windowLabel || "a flexible arrival window")}. Choose an estimated arrival time within that window.</p></div><span class="crm-arrival-state${arrivalPreference.confirmationStatus === "confirmed" ? " is-confirmed" : ""}">${arrivalPreference.confirmationStatus === "confirmed" ? "Customer notified" : "Needs confirmation"}</span></div>
       <form class="crm-arrival-confirmation-form" data-arrival-confirmation-form>
-        <label>${secondVisit ? "First visit arrival time" : "Appointment arrival time"}<input name="arrivalTime" type="time" required step="${secondVisit ? "60" : "900"}" min="${escapeHtml(arrivalBounds.start)}" max="${escapeHtml(arrivalBounds.end)}" value="${escapeHtml(currentArrivalTime)}"><small>Allowed window: ${escapeHtml(arrivalPreference.windowLabel || `${arrivalBounds.start}–${arrivalBounds.end}`)}. The extra reserved hour remains unchanged.</small></label>
-        ${secondVisit ? `<label>Second visit arrival time<input name="secondArrivalTime" type="time" required step="60" min="${escapeHtml(arrivalBounds.start)}" max="${escapeHtml(arrivalBounds.end)}" value="${escapeHtml(appointmentInputValue({schedule:secondVisit}).slice(11))}"></label>` : ""}
-        <button class="crm-primary" type="submit">${arrivalPreference.confirmationStatus === "confirmed" ? "Update time & notify customer" : "Confirm time & notify customer"}</button>
+        <label>${secondVisit ? "Estimated arrival for the first visit" : "Estimated arrival time"}<input name="arrivalTime" type="time" required step="${secondVisit ? "60" : "900"}" min="${escapeHtml(arrivalBounds.start)}" max="${escapeHtml(arrivalBounds.end)}" value="${escapeHtml(currentArrivalTime)}"><small>Allowed window: ${escapeHtml(arrivalPreference.windowLabel || `${arrivalBounds.start}–${arrivalBounds.end}`)}. The extra reserved hour remains unchanged.</small></label>
+        ${secondVisit ? `<label>Estimated arrival for the second visit<input name="secondArrivalTime" type="time" required step="60" min="${escapeHtml(arrivalBounds.start)}" max="${escapeHtml(arrivalBounds.end)}" value="${escapeHtml(appointmentInputValue({schedule:secondVisit}).slice(11))}"></label>` : ""}
+        <button class="crm-primary" type="submit">${arrivalPreference.confirmationStatus === "confirmed" ? "Update estimate & notify customer" : "Send arrival estimate"}</button>
       </form>
-      <p class="crm-arrival-warning">Saving updates the booking calendar and sends the confirmed appointment time by text and, when an email address is available, email.</p>
+      <p class="crm-arrival-warning">Saving updates the booking calendar and sends the estimated arrival time by text and, when an email address is available, email.</p>
       <p class="crm-action-status" data-arrival-confirmation-status role="status"></p>
     </section>` : "";
     return `<div class="crm-dialog-head">
@@ -2170,7 +2170,7 @@
       <div class="crm-detail-grid">
         <div class="crm-detail"><span>Service</span><strong>${escapeHtml(booking.serviceLabel || booking.service || "Cleaning service")}</strong></div>
         <div class="crm-detail"><span>Appointment</span><strong>${escapeHtml(appointmentDate(booking))}</strong></div>
-        ${booking.estimate?.arrivalPreference?.flexible ? `<div class="crm-detail"><span>Customer arrival window</span><strong>${escapeHtml(booking.estimate.arrivalPreference.windowLabel || booking.scheduleLabel || "Flexible arrival")}</strong></div><div class="crm-detail"><span>Arrival confirmation</span><strong>${escapeHtml(booking.estimate.arrivalPreference.confirmationStatus === "confirmed" ? "Confirmed with customer" : "Exact arrival still needs confirmation")}</strong></div>` : ""}
+        ${booking.estimate?.arrivalPreference?.flexible ? `<div class="crm-detail"><span>Customer arrival window</span><strong>${escapeHtml(booking.estimate.arrivalPreference.windowLabel || booking.scheduleLabel || "Flexible arrival")}</strong></div><div class="crm-detail"><span>Estimated arrival</span><strong>${escapeHtml(booking.estimate.arrivalPreference.confirmationStatus === "confirmed" ? "Estimate saved" : "Estimate needed")}</strong></div>` : ""}
         <div class="crm-detail"><span>Phone</span>${booking.phone ? `<a href="tel:${escapeHtml(booking.phone)}">${escapeHtml(booking.phone)}</a>` : "<strong>Not provided</strong>"}</div>
         <div class="crm-detail"><span>Email</span>${booking.email ? `<a href="mailto:${escapeHtml(booking.email)}">${escapeHtml(booking.email)}</a>` : "<strong>Not provided</strong>"}</div>
         <div class="crm-detail crm-detail-wide"><span>Address</span><strong>${escapeHtml(booking.address || "Not provided")}</strong></div>
@@ -2572,12 +2572,12 @@
     const arrivalTime = form.elements.arrivalTime.value;
     const secondArrivalTime = form.elements.secondArrivalTime?.value;
     const displayTime = [arrivalTime, secondArrivalTime].filter(Boolean).map(time => new Date(`2000-01-01T${time}:00`).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })).join(" and ");
-    if (!window.confirm(`Confirm ${displayTime} as this customer's arrival time? The booking calendar will be updated and the customer will receive the confirmed time by text.`)) return;
+    if (!window.confirm(`Send ${displayTime} as the estimated arrival time? This updates the booking calendar and notifies the customer.`)) return;
     const button = $("button[type='submit']", form);
     const status = $("[data-arrival-confirmation-status]", form.closest(".crm-arrival-confirmation-section"));
     button.disabled = true;
     status.className = "crm-action-status";
-    status.textContent = "Confirming arrival time…";
+    status.textContent = "Saving estimated arrival time…";
     try {
       const data = await api("/api/crm/bookings", {
         method: "PATCH",
@@ -2599,7 +2599,7 @@
       const calendarFailed = data.calendar?.status === "error";
       refreshedStatus.className = messageFailed || emailFailed || calendarFailed ? "crm-action-status is-error" : "crm-action-status is-success";
       refreshedStatus.textContent = [
-        "Arrival time saved.",
+        "Estimated arrival time saved.",
         data.scheduleNotification?.status === "sent" ? "Customer confirmation text sent." : "",
         messageFailed ? data.scheduleNotification.error : "",
         data.emailNotification?.status === "sent" ? "Customer confirmation email sent." : "",
@@ -2607,7 +2607,7 @@
         emailFailed ? (data.emailNotification?.error || "Confirmation email was not sent. Check the customer email address.") : "",
         calendarFailed ? data.calendar.error : "Google Calendar is up to date."
       ].filter(Boolean).join(" ");
-      toast(messageFailed || emailFailed || calendarFailed ? "Arrival time saved, but follow-up needs attention." : data.emailNotification?.status === "sent" ? "Arrival time confirmed; customer emailed and texted." : "Arrival time confirmed and customer texted.", messageFailed || emailFailed || calendarFailed ? "error" : undefined);
+      toast(messageFailed || emailFailed || calendarFailed ? "Arrival estimate saved, but follow-up needs attention." : data.emailNotification?.status === "sent" ? "Arrival estimate emailed and texted." : "Arrival estimate texted.", messageFailed || emailFailed || calendarFailed ? "error" : undefined);
     } catch (error) {
       status.className = "crm-action-status is-error";
       status.textContent = error.message;

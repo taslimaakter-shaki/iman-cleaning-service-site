@@ -29,6 +29,9 @@ assert.equal(notifications.reminderStageForBooking(booking(-1), now), "");
 assert.match(notifications.buildReminderSms(booking(24), "twenty_four_hours"), /in about 24 hours/i);
 assert.match(notifications.buildReminderSms(booking(6), "six_hours"), /in about 6 hours/i);
 
+assert.match(notifications.buildReminderSms(booking(6), "six_hours"), /Estimated arrival: .*4:00 PM/);
+assert.match(notifications.buildReminderEmail(booking(24), "twenty_four_hours").text, /Estimated arrival: .*10:00 AM/);
+
 const flexible = { arrivalPreference: { flexible: true, confirmationStatus: "pending" } };
 assert.equal(notifications.reminderStageForBooking(booking(48, flexible), now), "flexible_two_days");
 assert.equal(notifications.reminderStageForBooking(booking(24, flexible), now), "flexible_one_day");

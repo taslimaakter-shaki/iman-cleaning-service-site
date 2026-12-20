@@ -3499,9 +3499,9 @@
     let option = ARRIVAL_OPTIONS.find((item) => item.key === key);
     if (option?.fixedStart && selectedDateUsesSequencePolicy()) {
       const slot = slotsForDate(state.selectedDate).find(slot => slot.arrivalOptions?.includes(key));
-      if (slot) option = { ...option, title: displayTime(slot.time), detail: `Exact arrival at ${displayTime(slot.time)}` };
+      if (slot) option = { ...option, title: displayTime(slot.time), detail: "Estimated arrival" };
     } else if (option?.key === "morning" && selectedDateUsesEightAmOnlyPolicy()) {
-      option = { ...option, title: "8:00 AM", detail: "Exact arrival at 8:00 AM" };
+      option = { ...option, title: "8:00 AM", detail: "Estimated arrival" };
     }
     if (state.serviceKey === "recurring" && option?.percent) return { ...option, percent: 0 };
     return option || null;
@@ -3532,10 +3532,12 @@
     const effectiveEnd = Math.min(timeMinutes(option.end), latestStart);
     return `${String(Math.floor(effectiveEnd / 60)).padStart(2, "0")}:${String(effectiveEnd % 60).padStart(2, "0")}`;
   };
-  const arrivalWindowText = (option) => {
-    if (option?.fixedStart) return `Arrival at ${displayTime(slotsForArrivalOption(option)[0]?.time || (option.key === "morning" ? "08:00" : arrivalWindowEndTime(option)))}`;
-    if (!option?.flexible) return option?.detail || "";
-    return `Estimated arrival ${displayTime(option.start)}–${displayTime(arrivalWindowEndTime(option))}`;
+  const arrivalWindowText = (option, selectedTime) => {
+    if (option?.flexible) return `Estimated arrival ${displayTime(option.start)}–${displayTime(arrivalWindowEndTime(option))}`;
+    if (!selectedTime && !option?.fixedStart) return option?.detail || "";
+    const time = selectedTime || slotsForArrivalOption(option)[0]?.time
+      || (option.key === "morning" ? "08:00" : arrivalWindowEndTime(option));
+    return `Estimated arrival ${displayTime(time)}`;
   };
   const clearArrivalDiscount = () => {
     if (state.packageBeforeArrivalDiscount) state.package = state.packageBeforeArrivalDiscount;
@@ -3577,7 +3579,7 @@
       application: "before_tax",
       windowStart: option.key === "afternoon" ? arrivalWindowEndTime(option) : option.start,
       windowEnd: arrivalWindowEndTime(option),
-      windowLabel: arrivalWindowText(option).replace(/^(Estimated arrival |Arrival at )/, "")
+      windowLabel: arrivalWindowText(option).replace(/^Estimated arrival /, "")
     };
     state.package = {
       ...original,
@@ -3597,6 +3599,16 @@
     schedulerStatus.textContent = message;
     schedulerStatus.dataset.type = type;
   };
+  const showArrivalSelection = (option, slots) => {
+    const selected = slots.find(slot => slot.value === scheduleSelect?.value);
+    if (option.flexible) {
+      setSchedulerStatus(`${option.title} selected for ${longDate(state.selectedDate)}. We’ll share an updated arrival estimate before the appointment.`, "success");
+    } else if (selected) {
+      setSchedulerStatus(`${longDate(state.selectedDate)} · ${arrivalWindowText(option, selected.time)}`, "success");
+    } else {
+      setSchedulerStatus("Choose an estimated arrival time below.");
+    }
+  };
   const renderTimeSlots = () => {
     if (!timeSlots || !selectedDateLabel) return;
     timeSlots.replaceChildren();
@@ -3604,7 +3616,7 @@
       if (arrivalOptions) arrivalOptions.hidden = true;
       if (arrivalNote) arrivalNote.hidden = true;
       timeSlots.hidden = false;
-      selectedDateLabel.textContent = "Select a date to see its available start time.";
+      selectedDateLabel.textContent = "Select a date to see the estimated arrival time.";
       const message = document.createElement("p");
       message.className = "booking-time-empty";
       message.textContent = "Choose a highlighted date from the calendar.";
@@ -3639,7 +3651,7 @@
         title.textContent = option.title;
         const detail = document.createElement("span");
         detail.textContent = optionSlots.length
-          ? ((selectedDateUsesSequencePolicy() || selectedDateUsesEightAmOnlyPolicy()) ? option.detail : option.fixedStart ? "Select to choose an available time" : arrivalWindowText(option))
+          ? ((selectedDateUsesSequencePolicy() || selectedDateUsesEightAmOnlyPolicy()) ? option.detail : option.fixedStart ? "Select an estimated arrival time" : arrivalWindowText(option))
           : "Unavailable for this date and service duration";
         const saving = document.createElement("em");
         saving.textContent = option.percent ? `Save ${option.percent}%` : "No added discount";
@@ -3658,9 +3670,7 @@
           renderQuoteOverview(state.package);
           renderPriceBreakdown(state.package);
           resetAgreementReview();
-          setSchedulerStatus(option.flexible
-            ? `${option.title} selected for ${longDate(state.selectedDate)}. We’ll confirm a more precise arrival time before the appointment.`
-            : scheduleSelect?.value ? `${arrivalWindowText(option)} on ${longDate(state.selectedDate)} selected.` : `Choose your ${option.title.toLowerCase()} arrival time below.`, option.flexible || scheduleSelect?.value ? "success" : "");
+          showArrivalSelection(option, optionSlots);
           renderTimeSlots();
           if (option.fixedStart) timeSlots.querySelector("select")?.focus();
           persistBookingDraft();
@@ -3678,11 +3688,11 @@
       field.className = "booking-arrival-time-field";
       field.htmlFor = "booking-arrival-time";
       const caption = document.createElement("span");
-      caption.textContent = `${selectedOption.title} arrival time`;
+      caption.textContent = `Estimated arrival time · ${selectedOption.title}`;
       const dropdown = document.createElement("select");
       dropdown.id = "booking-arrival-time";
       dropdown.required = true;
-      dropdown.add(new Option("Select an available time", ""));
+      dropdown.add(new Option("Select an estimated arrival time", ""));
       offeredSlots.forEach(slot => dropdown.add(new Option(displayTime(slot.time), slot.value)));
       dropdown.value = scheduleSelect?.value || "";
       dropdown.addEventListener("change", () => {
@@ -3690,7 +3700,7 @@
         scheduleSelect.value = offeredSlots.some(slot => slot.value === dropdown.value) ? dropdown.value : "";
         scheduleSelect.dispatchEvent(new Event("change", { bubbles: true }));
         resetAgreementReview();
-        setSchedulerStatus(scheduleSelect.value ? `Arrival at ${displayTime(offeredSlots.find(slot => slot.value === scheduleSelect.value).time)} on ${longDate(state.selectedDate)} selected.` : "Please select an available arrival time.", scheduleSelect.value ? "success" : "");
+        showArrivalSelection(selectedOption, offeredSlots);
         persistBookingDraft();
       });
       field.append(caption, dropdown);
@@ -5017,14 +5027,12 @@
     const selectedSlot = state.availableSlots.find((slot) => slot.value === value("schedule"));
     const selectedArrivalOption = arrivalOption(state.arrivalPreference);
     document.querySelector("[data-checkout-schedule]").textContent = selectedSlot
-      ? selectedArrivalOption?.flexible
-        ? `${longDate(selectedSlot.date)} · ${arrivalWindowText(selectedArrivalOption)}`
-        : `${longDate(selectedSlot.date)} at ${displayTime(selectedSlot.time)}`
+      ? `${longDate(selectedSlot.date)} · ${arrivalWindowText(selectedArrivalOption, selectedSlot.time)}`
       : form.elements.schedule.options[form.elements.schedule.selectedIndex].textContent;
     const pair = selectedVisitPair();
     if (pair.secondSchedule) {
       const dates = [selectedSlot.date, pair.secondSchedule.slice(0, 10)].map(longDate).join(" and ");
-      document.querySelector("[data-checkout-schedule]").textContent = dates + " · " + arrivalWindowText(selectedArrivalOption) + " both days";
+      document.querySelector("[data-checkout-schedule]").textContent = dates + " · " + arrivalWindowText(selectedArrivalOption, selectedSlot.time) + " both days";
     }
     const deposit = bookingDeposit(state.package.price);
     const balance = Math.round((Number(state.package.price || 0) - deposit) * 100) / 100;
@@ -5136,8 +5144,8 @@
     if (!state.arrivalPreference || !value("schedule")) {
       setSchedulerStatus(
         state.selectedDate
-          ? "Please choose an arrival option and select its available time to continue."
-          : "Please choose an available date, then select a time.",
+          ? "Please select an estimated arrival time to continue."
+          : "Please choose a date, then select an estimated arrival time.",
         "error"
       );
       const focusTarget = state.selectedDate

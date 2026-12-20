@@ -38,9 +38,9 @@ function reminderStageForBooking(booking, now = new Date()) {
 function reminderCopy(stage) {
   if (stage === "arrival_confirmed") {
     return {
-      subjectLead: "Your arrival time is confirmed",
-      heading: "Your cleaning arrival time is confirmed.",
-      intro: "We have confirmed the exact arrival time for your cleaning appointment. All times below are New York time."
+      subjectLead: "Your estimated arrival time",
+      heading: "Your cleaning team’s estimated arrival time",
+      intro: "All times are in New York time. Traffic or earlier appointments may affect when our team arrives."
     };
   }
   if (stage === "flexible_two_days") {
@@ -116,7 +116,7 @@ function reminderAppointment(booking, stage) {
     return dates.join(" and ");
   }
   return booking.estimate?.secondVisitSchedule
-    ? booking.schedule_label || [booking.schedule, booking.estimate.secondVisitSchedule].map(formatAppointment).join(" and ")
+    ? [booking.schedule, booking.estimate.secondVisitSchedule].map(formatAppointment).join(" and ")
     : formatAppointment(booking.schedule);
 }
 
@@ -130,7 +130,7 @@ function buildReminderEmail(booking, stage) {
   const customerName = booking.client_name || "there";
   const details = [
     ["Service", booking.service_label || booking.service || "Residential cleaning"],
-    [isFlexibleReminder(stage) ? "Service date" : "Appointment", appointment],
+    [isFlexibleReminder(stage) ? "Service date" : "Estimated arrival", appointment],
     ["Address", booking.address],
     ["Order number", booking.estimate?.orderNumber || booking.id]
   ].filter(([, value]) => value);
@@ -297,7 +297,7 @@ function buildReminderSms(booking, stage) {
   const copy = reminderCopy(stage);
   return [
     `IMAN Cleaning Service: ${copy.subjectLead}.`,
-    `${booking.service_label || booking.service || "Service"}: ${reminderAppointment(booking, stage)}.`,
+    `${booking.service_label || booking.service || "Service"} · ${isFlexibleReminder(stage) ? "Service date" : "Estimated arrival"}: ${reminderAppointment(booking, stage)}.`,
     booking.address ? `Address: ${booking.address}.` : "",
     `Order: ${booking.estimate?.orderNumber || booking.id}.`,
     "Questions? Call 929-232-1930. Reply STOP to opt out."

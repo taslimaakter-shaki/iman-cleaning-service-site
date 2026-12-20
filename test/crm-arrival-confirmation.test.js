@@ -29,9 +29,9 @@ const root = path.join(__dirname, "..");
 const crmSource = fs.readFileSync(path.join(root, "crm.js"), "utf8");
 const apiSource = fs.readFileSync(path.join(root, "api", "crm", "[action].js"), "utf8");
 assert.match(crmSource, /data-arrival-confirmation-form/);
-assert.match(crmSource, /Confirm time & notify customer/);
+assert.match(crmSource, /Send arrival estimate/);
 assert.match(crmSource, /bookingAction: "confirm_arrival"/);
-assert.match(apiSource, /arrival time is confirmed for/);
+assert.match(apiSource, /estimated arrival is/);
 assert.match(apiSource, /updateBookingGoogleCalendar/);
 
 console.log("CRM flexible-arrival confirmation tests passed: window enforcement, dedicated control, calendar update, and customer text.");

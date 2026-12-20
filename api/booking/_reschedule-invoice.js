@@ -17,7 +17,7 @@ function buildInvoice(booking) {
     doc.text(`Revision: ${booking.estimate?.rescheduling?.request?.id || ''}`);
     doc.text(`Customer: ${booking.client_name || ''}`);
     doc.text(`Service: ${booking.service_label || booking.service || ''}`);
-    doc.text(`Appointment: ${booking.schedule_label || booking.schedule}`);
+    doc.text(`Appointment: ${booking.schedule_label || booking.schedule}. Arrival times are estimates.`);
     doc.text(`Work duration: ${staffingOptions(booking.estimate) || 'Contact us for details'}`);
     doc.moveDown();
     for (const [label,value] of invoiceRows(booking)) {

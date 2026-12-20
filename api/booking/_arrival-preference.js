@@ -1,7 +1,7 @@
 const { cleanText } = require("./_shared");
 
 const ARRIVAL_PREFERENCES = Object.freeze({
-  exact: Object.freeze({ key: "exact", label: "Exact arrival time", percent: 0, start: "08:00", end: "20:30", flexible: false }),
+  exact: Object.freeze({ key: "exact", label: "Estimated arrival time", percent: 0, start: "08:00", end: "20:30", flexible: false }),
   any_day: Object.freeze({ key: "any_day", label: "Anytime arrival discount", percent: 5, start: "08:00", end: "20:30", flexible: true }),
   morning: Object.freeze({ key: "morning", label: "Morning arrival", percent: 0, start: "08:00", end: "08:00", flexible: false, fixedStart: true }),
   afternoon: Object.freeze({ key: "afternoon", label: "Afternoon arrival", percent: 0, start: "08:00", end: "20:30", flexible: false, fixedStart: true })
@@ -36,11 +36,11 @@ function assertArrivalPreferenceEligible(pkg, preferenceValue) {
 }
 
 // Keep legacy arrival windows and discounts available for existing bookings,
-// but require a fixed arrival time when creating a new booking.
+// but require a scheduled slot for new bookings. The customer sees an estimate.
 function assertNewBookingArrivalPreferenceEligible(pkg, preferenceValue) {
   const preference = assertArrivalPreferenceEligible(pkg, preferenceValue);
   if (preference.key === "any_day" || preference.flexible) {
-    throw arrivalError("Anytime arrival is no longer available for new bookings. Please choose an available arrival time.");
+    throw arrivalError("Anytime arrival is no longer available for new bookings. Please choose an estimated arrival time.");
   }
   return preference;
 }

@@ -541,11 +541,11 @@
                 <div class="booking-scheduler-heading">
                   <span class="booking-scheduler-step">2</span>
                   <div>
-                    <h3 id="booking-time-title">Choose your arrival time</h3>
-                    <p data-selected-date-label>Select a date to see its available start time.</p>
+                    <h3 id="booking-time-title">Choose your estimated arrival time</h3>
+                    <p data-selected-date-label>Select a date to see the estimated arrival time.</p>
                   </div>
                 </div>
-                <div class="booking-arrival-options" data-arrival-options role="radiogroup" aria-label="Arrival-time preference" hidden></div>
+                <div class="booking-arrival-options" data-arrival-options role="radiogroup" aria-labelledby="booking-time-title" hidden></div>
                 <div class="booking-time-slots" data-time-slots role="group" aria-label="Available cleaning times">
                   <p class="booking-time-empty">Choose a highlighted date from the calendar.</p>
                 </div>
@@ -858,7 +858,7 @@
                 <div class="booking-fields booking-same-day-fields">
                   <label class="booking-field-wide"><span>Service address</span><input name="serviceAddress" autocomplete="street-address" required placeholder="Street address, apartment, city, ZIP"></label>
                   <label><span>Preferred start time today</span><input type="time" name="preferredTime" required></label>
-                  <label><span>How flexible is the time?</span><select name="flexibility" required><option value="">Select one</option><option>Exact time only</option><option>Within 1 hour</option><option>Within 2 hours</option><option>Any time today</option></select></label>
+                  <label><span>How flexible is the time?</span><select name="flexibility" required><option value="">Select one</option><option>As close as possible to my preferred time</option><option>Within 1 hour</option><option>Within 2 hours</option><option>Any time today</option></select></label>
                   <label class="booking-field-wide"><span>Anything else we should know? (optional)</span><textarea name="requestNotes" rows="3" placeholder="Access details or timing notes"></textarea></label>
                 </div>
                 <label class="booking-same-day-fee"><input type="checkbox" name="rushFeeAccepted" required><span>I understand that confirmed same-day service includes a <strong>$100 rush fee</strong>. Submitting a request does not guarantee an appointment. If approved, I will receive a secure payment link. The appointment is confirmed only after payment.</span></label>
@@ -957,7 +957,7 @@
   <script src="./booking-condition-picker.js?v=20261218-recaulking"></script>
   <script src="./booking-moving-kitchens.js?v=20261219-kitchen-extras"></script>
   <script src="./booking-holiday-offer.js?v=20261218-before-quote"></script>
-  <script src="./book-now.js?v=20261219-pet-safety"></script>
+  <script src="./book-now.js?v=20261219-estimated-arrival"></script>
 <script defer src="./site-reviews.js?v=20260911-trusted-title"></script>
 </body>
 </html>

@@ -608,7 +608,7 @@ async function confirmFlexibleArrival(body, response) {
 
   let scheduleNotification = { status: "not_sent" };
   const message = [
-    `IMAN Cleaning Service: Your cleaning appointment arrival time is confirmed for ${scheduleLabel} (New York time).`,
+    `IMAN Cleaning Service: Your cleaning team’s estimated arrival is ${scheduleLabel} (New York time).`,
     `Service: ${booking.service_label || booking.service || "Cleaning service"}.`,
     booking.address ? `Address: ${booking.address}.` : "",
     "Questions or changes? Call (929) 232-1930. Reply STOP to opt out."

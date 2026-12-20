@@ -7,7 +7,7 @@ function content(booking, payment) {
   const status = payment.newlyConfirmed ? 'Your booking is confirmed.' : payment.confirms ? 'Your payment has been recorded against your booking.' : 'Your payment is recorded. The appointment is not confirmed until the required deposit is received and availability is checked.';
   const subject = payment.remainingCents === 0 ? 'Payment received — fully paid' : payment.newlyConfirmed ? 'Booking confirmed — payment received' : payment.confirms ? 'Payment received' : 'Partial payment received';
   const text = [`Hi ${booking.client_name},`, '', status, `Booking: ${booking.estimate.orderNumber || booking.id}`,
-    `Service: ${booking.service_label}`, `Appointment: ${booking.schedule_label}`, `Address: ${booking.address}`,
+    `Service: ${booking.service_label}`, `Appointment: ${booking.schedule_label}. Arrival times are estimates.`, `Address: ${booking.address}`,
     `Payment received: ${money(payment.amountCents)} via ${method}`, `Payment reference: ${payment.reference}`,
     `Service total: ${money(payment.totalCents)}`, `Total paid: ${money(payment.cumulativePaidCents)}`, `Remaining balance: ${money(payment.remainingCents)}`,
     !payment.confirms ? 'Please complete the required deposit to confirm the appointment. Any service balance will be payable after service.' : payment.remainingCents ? 'The remaining balance is payable separately after service. No automatic card hold or charge will be made for this booking.' : 'Your service balance is paid in full.',

@@ -48,19 +48,20 @@ const original = {
     assert.equal(result.body.scheduleNotification.status, failure === 'sms' ? 'failed' : 'sent');
     if (emails.length) {
       assert.match(emails[0], /To: customer@example.test/);
-      assert.match(emails[0], /Your cleaning arrival time is confirmed/);
+      assert.match(emails[0], /Your cleaning team’s estimated arrival time/);
+      assert.doesNotMatch(emails[0], /exact arrival|arrival time is confirmed/i);
       assert.match(emails[0], /October 1, 2030 at 1:00 PM/);
       assert.match(emails[0], /New York time/);
       assert.doesNotMatch(emails[0], /8:00 AM|in about 24 hours|in about six hours/);
       assert.match(emails[0], /Standard Cleaning/);
       assert.match(emails[0], /Example address/);
     }
-    if (texts.length) assert.match(texts[0], /1:00 PM/);
+    if (texts.length) assert.match(texts[0], /estimated arrival.*1:00 PM/i);
   }
   const twoVisits = { ...original, schedule: '2030-10-01T13:00:00-04:00', schedule_label: '',
     estimate: { ...original.estimate, secondVisitSchedule: '2030-10-02T14:00:00-04:00' } };
   const email = notifications.buildReminderEmail(twoVisits, 'arrival_confirmed');
   assert.match(email.text, /October 1, 2030 at 1:00 PM/);
   assert.match(email.text, /October 2, 2030 at 2:00 PM/);
-  console.log('Arrival confirmation email: saved exact time, both channels, independent failures, missing email, and two visits passed.');
+  console.log('Arrival confirmation email: saved arrival estimate, both channels, independent failures, missing email, and two visits passed.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

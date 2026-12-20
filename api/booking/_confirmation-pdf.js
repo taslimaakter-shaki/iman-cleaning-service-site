@@ -388,7 +388,7 @@ function buildSections({ booking, record }) {
       ["Approval required", "Every appointment change requires IMAN approval and availability. Your original appointment remains confirmed until the change is approved."],
       ["At least 48 hours ahead", "One approved reschedule is free. Exactly 48 hours before the appointment is outside the late window."],
       ["Less than 48 hours ahead", "An approved late reschedule costs 10% of the booked cleaning price, including tax and excluding separate rush or additional-work charges. This fee is separate from the cleaning payment."],
-      ["Changing arrival preferences", "The selected arrival preference replaces the previous flexibility discount. Exact arrival has no flexibility discount. The customer accepts the revised cleaning total before submitting the request. After approval a revised invoice is issued, payments are credited, and any excess payment is refunded."],
+      ["Changing arrival preferences", "The selected arrival preference replaces the previous flexibility discount. Choosing a single estimated arrival time carries no flexibility discount. The customer accepts the revised cleaning total before submitting the request. After approval a revised invoice is issued, payments are credited, and any excess payment is refunded."],
       ["Second or later request", "Direct contact with IMAN and approval are required. The 10% fee applies if the request is received less than 48 hours before the appointment."],
       ["Cancellation after a late reschedule", "The 25% cancellation fee still applies regardless of the new appointment date. Paid late-rescheduling fees are credited toward it. A paid 10% fee leaves 15% to retain from the deposit; the date change does not restore free cancellation."],
       ["Payment method", estimate.payment?.provider === "external" ? "External payment verified by IMAN. Any balance, booking fee or refund is handled separately; no automatic card charge is authorized." : "Approved booking fees are charged to the same saved payment method used for the 25% deposit. Amounts already paid are not charged twice. A failed or unverified fee payment does not confirm a new appointment."],
@@ -402,7 +402,7 @@ function buildSections({ booking, record }) {
 
   const change = estimate.rescheduling?.request;
   if (change?.status === "approved" && change.pricing) sections.push({ title: "Approved appointment change", rows: [
-    ["Arrival preference", `${change.pricing.preference.label} ${change.pricing.preference.windowLabel || ''}`],
+    ["Arrival preference", change.pricing.preference.key === 'exact' ? 'Estimated arrival time' : `${change.pricing.preference.label} ${change.pricing.preference.windowLabel || ''}`],
     ["Revised cleaning total", `$${(change.pricing.totalCents/100).toFixed(2)}`],
     ["Customer accepted price at", change.priceAcceptedAt],
     ["Approved at", change.decidedAt],

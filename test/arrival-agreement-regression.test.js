@@ -60,11 +60,28 @@ state.package = { teamHours: 2.5, manHours: 5 };
 state.availableSlots = require('../api/booking/_arrival-preference').markArrivalOptions(
   ['08:00', '11:00', '12:30'].map(time => ({ time, date: '2030-11-06', value: `2030-11-06T${time}:00-05:00`, flexibleEligible: true }))
 );
-assert.equal(vm.runInContext("arrivalWindowText(arrivalOption('afternoon'))", context), 'Arrival at 12:30 PM');
+assert.equal(vm.runInContext("arrivalWindowText(arrivalOption('afternoon'))", context), 'Estimated arrival 12:30 PM');
 assert.equal(vm.runInContext("slotsForArrivalOption(arrivalOption('morning'))[0].time", context), '08:00');
 state.availableSlots = require('../api/booking/_arrival-preference').markArrivalOptions(state.availableSlots.slice(0, 2));
-assert.equal(vm.runInContext("arrivalWindowText(arrivalOption('morning'))", context), 'Arrival at 11:00 AM');
+assert.equal(vm.runInContext("arrivalWindowText(arrivalOption('morning'))", context), 'Estimated arrival 11:00 AM');
 assert.equal(vm.runInContext("slotsForArrivalOption(arrivalOption('afternoon')).length", context), 0);
+
+// The schedule keeps its slot identifiers while customers see an estimate.
+for (const [policy, key, time, title] of [
+  ['sequential', 'morning', '08:00', '8:00 AM'],
+  ['sequential', 'afternoon', '14:00', '2:00 PM'],
+  ['exact_8am', 'morning', '08:00', '8:00 AM']
+]) {
+  state.selectedDate = '2030-11-06';
+  state.availableSlots = [{ time, date: state.selectedDate, arrivalPolicy: policy, flexibleEligible: true, arrivalOptions: [key] }];
+  const [option] = vm.runInContext('visibleArrivalOptions()', context);
+  assert.equal(option.key, key);
+  assert.equal(option.title, title);
+  assert.equal(option.detail, 'Estimated arrival');
+  assert.equal(vm.runInContext("arrivalWindowText(visibleArrivalOptions()[0])", context), 'Estimated arrival ' + title);
+}
+assert.equal(ARRIVAL_PREFERENCES.exact.label, 'Estimated arrival time');
+assert.match(fs.readFileSync(require.resolve('../book-now.html'), 'utf8'), /Choose your estimated arrival time/);
 
 // Reopened recurring quotes must retain their after-tax discount when rendered.
 const recurringOriginal = { ...original, serviceKey: 'recurring', protectedPetFeeCents: 5000, protectedPetSubtotalCents: 4592 };

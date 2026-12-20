@@ -462,13 +462,14 @@ module.exports = async function handler(request, response) {
     const customerScheduleDate = new Intl.DateTimeFormat("en-US", {
       timeZone: "America/New_York", weekday: "long", year: "numeric", month: "long", day: "numeric"
     }).format(new Date(slot.value));
-    let customerScheduleLabel = arrivalPreference.flexible
-      ? `${customerScheduleDate} · Estimated arrival ${arrivalWindowLabel(arrivalPreference, pkg.teamHours)}`
-      : slot.label;
+    const arrivalEstimate = arrivalWindowLabel(arrivalPreference, visitHours);
+    let customerScheduleLabel = arrivalEstimate
+      ? `${customerScheduleDate} · Estimated arrival ${arrivalEstimate}`
+      : `Estimated arrival ${slot.label}`;
     if (secondStart) {
       const dateFormat = new Intl.DateTimeFormat("en-US", {timeZone:"America/New_York", month:"short", day:"numeric", year:"numeric"});
       customerScheduleLabel = [slot.value, secondStart].map(start => dateFormat.format(new Date(start))).join(" and ")
-        + " · " + arrivalPreference.label + " " + arrivalWindowLabel(arrivalPreference, visitHours) + " both days (New York)";
+        + " · Estimated arrival " + arrivalEstimate + " both days (New York)";
     }
     const booking = {
       id: bookingId,

@@ -5,14 +5,14 @@ class Element {
  querySelector(tag){for(const child of this.children){if(child.tag===tag)return child;const found=child.querySelector?.(tag);if(found)return found;}return null;}
 }
 const source=fs.readFileSync('book-now.js','utf8');
-const code=source.slice(source.indexOf('  const renderTimeSlots ='),source.indexOf('  const renderCalendar ='));
+const code=source.slice(source.indexOf('  const showArrivalSelection ='),source.indexOf('  const renderCalendar ='));
 const morning={key:'morning',title:'Morning',fixedStart:true},afternoon={key:'afternoon',title:'Afternoon',fixedStart:true},anytime={key:'any_day',title:'Anytime that day',flexible:true,percent:5};
 const options=[morning,afternoon],state={selectedDate:'2030-11-06',arrivalPreference:'',package:{}},arrivalOptions=new Element('div'),timeSlots=new Element('div'),scheduleSelect=new Element('select');
 const slots={morning:[{value:'morning-slot',time:'08:00'}],afternoon:[{value:'afternoon-slot',time:'12:30'}],any_day:[{value:'anytime-slot',time:'08:00'}]};
 const context=vm.createContext({state,arrivalOptions,timeSlots,scheduleSelect,selectedDateLabel:{},arrivalNote:{},document:{createElement:tag=>new Element(tag)},Option:function(text,value){return {tag:'option',text,value};},Event:class{constructor(type){this.type=type;}},longDate:x=>x,arrivalOption:key=>[anytime,...options].find(o=>o.key===key),slotsForDate:()=>[],visibleArrivalOptions:()=>options,slotsForArrivalOption:option=>slots[option.key],arrivalWindowText:option=>option.title,displayTime:x=>x,selectedDateUsesEightAmOnlyPolicy:()=>false,selectedDateUsesSequencePolicy:()=>false,clearArrivalDiscount(){},applyArrivalDiscount(){},renderQuoteOverview(){},renderPriceBreakdown(){},resetAgreementReview(){},setSchedulerStatus(){},persistBookingDraft(){}});
 vm.runInContext(code,context);const render=()=>vm.runInContext('renderTimeSlots()',context);render();
 arrivalOptions.children[0].listeners.click();assert.equal(scheduleSelect.value,'','Selecting Morning does not silently choose its time');assert.equal(timeSlots.hidden,false);
-let dropdown=timeSlots.querySelector('select');assert.equal(dropdown.children[0].text,'Select an available time');assert.deepEqual(dropdown.children.map(o=>o.value),['','morning-slot']);assert.equal(dropdown.required,true);assert.equal(dropdown.focused,true);
+let dropdown=timeSlots.querySelector('select');assert.equal(dropdown.children[0].text,'Select an estimated arrival time');assert.deepEqual(dropdown.children.map(o=>o.value),['','morning-slot']);assert.equal(dropdown.required,true);assert.equal(dropdown.focused,true);
 dropdown.value='morning-slot';dropdown.listeners.change();assert.equal(scheduleSelect.value,'morning-slot');render();assert.equal(timeSlots.querySelector('select').value,'morning-slot','Rendering preserves explicit time selection');
 arrivalOptions.children[1].listeners.click();assert.equal(scheduleSelect.value,'','Changing period requires a new explicit selection');dropdown=timeSlots.querySelector('select');assert.deepEqual(dropdown.children.map(o=>o.value),['','afternoon-slot']);
 dropdown.value='afternoon-slot';dropdown.listeners.change();assert.equal(scheduleSelect.value,'afternoon-slot');assert.equal(arrivalOptions.children.length,2,'Only fixed arrival choices are offered');

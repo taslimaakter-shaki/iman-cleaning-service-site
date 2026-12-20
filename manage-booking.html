@@ -194,7 +194,7 @@
           <p>Choose what you would like to do with your appointment.</p>
           <p class="hidden" data-two-visit-help>To reschedule both visits, <a href="tel:+19292321930">call (929) 232-1930</a>. Cancelling this booking cancels both days.</p>
           <div class="action-choices">
-            <button type="button" class="action-choice" data-choose-action="reschedule"><strong>Reschedule appointment</strong><span>Request a different date or arrival time.</span></button>
+            <button type="button" class="action-choice" data-choose-action="reschedule"><strong>Reschedule appointment</strong><span>Request a different date or estimated arrival time.</span></button>
             <button type="button" class="action-choice" data-choose-action="cancel"><strong>Cancel appointment</strong><span>Review the cancellation fee and refund before confirming.</span></button>
           </div>
         </section>
@@ -217,8 +217,8 @@
               <div class="calendar-days" data-calendar aria-label="Appointment dates"></div>
             </div>
             <div class="picker-card">
-              <h4><span class="step">2</span> <span data-time-heading>Choose a time</span></h4>
-              <p class="picker-hint">All times are Eastern Time.</p>
+              <h4><span class="step">2</span> <span data-time-heading>Choose an estimated arrival time</span></h4>
+              <p class="picker-hint">All times are estimates in Eastern Time.</p>
               <div data-time-options aria-live="polite"></div>
             </div>
           </div>
@@ -334,12 +334,12 @@
           const group=el('div'),date=new Date(value);
           group.append(el('dt','',title));
           const detail=el('dd');detail.append(el('strong','',new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',year:'numeric'}).format(date)));
-          detail.append(el('span','',preference?.flexible ? `${preference.windowLabel} · Flexible arrival` : `${new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'}).format(date)} · Exact arrival`));
+          detail.append(el('span','',preference?.flexible ? `${preference.windowLabel} · Flexible arrival` : `${new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'}).format(date)} · Estimated arrival`));
           group.append(detail);appointments.append(group);
         };
         appointment('CURRENT APPOINTMENT',booking.schedule,booking.arrivalPreference);
         appointment('REQUESTED APPOINTMENT',choice.value,q.preference);
-        body.append(appointments,el('p','invoice-duration',`Work duration: ${q.duration || booking.duration || 'Contact us to confirm'}. All arrival times are Eastern Time.`));
+        body.append(appointments,el('p','invoice-duration',`Work duration: ${q.duration || booking.duration || 'Contact us to confirm'}. Arrival times are estimates in Eastern Time.`));
         const table=el('table','invoice-table');table.append(el('caption','','Cleaning charges'));
         const rows=el('tbody');
         const row=(label,value,cls='')=>{const tr=el('tr',cls),th=el('th','',label);th.scope='row';tr.append(th,el('td','',value));rows.append(tr);};
@@ -353,7 +353,7 @@
         if(q.refundCents>0)row('Refund after approval',money(q.refundCents/100));
         table.append(rows);body.append(table);
         const oldDiscount=q.previousDiscount?.amountCents || 0,newDiscount=q.arrivalDiscount?.amountCents || 0;
-        body.append(el('p','invoice-discount-note',`Flexibility discount: ${money(oldDiscount/100)} previously → ${money(newDiscount/100)} with this request. ${!newDiscount ? 'Exact arrival does not include a flexibility discount.' : 'The new discount replaces the previous discount.'}`));
+        body.append(el('p','invoice-discount-note',`Flexibility discount: ${money(oldDiscount/100)} previously → ${money(newDiscount/100)} with this request. ${!newDiscount ? 'No flexibility discount applies to this selection.' : 'The new discount replaces the previous discount.'}`));
         const fee=el('div','invoice-fee'),feeText=el('div');
         feeText.append(el('b','','Late-rescheduling fee'),el('small','',booking.rescheduling.feeCents ? 'Separate from the cleaning balance. Charged to your deposit payment method only if approved.' : 'No rescheduling fee applies to this request.'));
         fee.append(feeText,el('strong','',money(booking.rescheduling.feeCents/100)));body.append(fee);
@@ -382,7 +382,7 @@
         const choices=appointmentChoices.filter(c=>c.date===selectedDate);
         const previous=choices.find(c=>c.mode==='keep');
         const previousLabel=booking.arrivalPreference?.flexible ? booking.arrivalPreference.windowLabel : new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'}).format(new Date(booking.schedule));
-        addButton(`Keep my previous time preference: ${previousLabel || booking.arrivalPreference?.label || 'Exact arrival'}${previous ? '' : ' — unavailable on this date'}`,timeMode==='keep',!previous,()=>{timeMode='keep';exactExpanded=false;selectChoice(previous);});
+        addButton(`Keep my previous time preference: ${previousLabel || 'Estimated arrival'}${previous ? '' : ' — unavailable on this date'}`,timeMode==='keep',!previous,()=>{timeMode='keep';exactExpanded=false;selectChoice(previous);});
         addButton('Choose a new time',timeMode==='new',false,()=>{timeMode='new';clearPrice();renderTimes();document.querySelector('[data-time-options] button[aria-pressed="true"]')?.focus({preventScroll:true});});
         if(timeMode==='new') {
           const newChoices=choices.filter(c=>c.mode==='new');
@@ -397,12 +397,12 @@
           const seen=new Set();
           newChoices.filter(c=>c.pricing.preference.key !== 'exact').forEach(choice=>{
             const q=choice.pricing,pref=q.preference;if(seen.has(pref.key))return;seen.add(pref.key);
-            const button=card(pref.key==='any_day'?'Anytime that day':pref.key==='morning'?'Morning':'Afternoon',`${pref.flexible ? "Estimated arrival" : "Arrival at"} ${pref.windowLabel}`,q.arrivalDiscount?.percent ? `Save ${q.arrivalDiscount.percent}%` : "No arrival discount",selectedChoice?.choiceId===choice.choiceId,()=>{exactExpanded=false;selectChoice(choice);});
+            const button=card(pref.key==='any_day'?'Anytime that day':pref.key==='morning'?'Morning':'Afternoon',`Estimated arrival ${pref.windowLabel}`,q.arrivalDiscount?.percent ? `Save ${q.arrivalDiscount.percent}%` : "No arrival discount",selectedChoice?.choiceId===choice.choiceId,()=>{exactExpanded=false;selectChoice(choice);});
             button.dataset.choiceSelected=String(selectedChoice?.choiceId===choice.choiceId);
           });
           const exactChoices=newChoices.filter(c=>c.pricing.preference.key === 'exact');
           if(exactChoices.length){
-            const toggle=card('Choose an exact arrival time','Select a specific available time','No added discount',exactExpanded,()=>{
+            const toggle=card('Choose an estimated arrival time','Actual arrival may vary','No added discount',exactExpanded,()=>{
               exactExpanded=!exactExpanded;clearPrice();renderTimes();document.querySelector('[data-exact-toggle]')?.focus({preventScroll:true});
             });
             toggle.dataset.exactToggle='';toggle.setAttribute('aria-expanded',String(exactExpanded));toggle.setAttribute('aria-controls','exact-times');
@@ -411,7 +411,7 @@
               exactChoices.forEach(choice=>{
                 const button=document.createElement('button');button.type='button';button.className='time-option';
                 button.textContent=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'}).format(new Date(choice.value));
-                const hint=document.createElement('small');hint.textContent='Available';button.append(hint);
+                const hint=document.createElement('small');hint.textContent='Estimated arrival';button.append(hint);
                 button.setAttribute('aria-pressed',String(selectedChoice?.choiceId===choice.choiceId));button.dataset.choiceSelected=String(selectedChoice?.choiceId===choice.choiceId);
                 button.addEventListener('click',()=>selectChoice(choice));grid.append(button);
               });options.append(grid);
@@ -465,7 +465,7 @@
         slotSelect.value = "";
         visibleMonth = availableSlots.map(slot => slot.date.slice(0,7)).sort()[0] || new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit" }).format(new Date()).slice(0,7);
         if (!/^\d{4}-\d{2}$/.test(visibleMonth)) visibleMonth = new Date().toISOString().slice(0,7);
-        document.querySelector("[data-time-heading]").textContent = "Choose a time";
+        document.querySelector("[data-time-heading]").textContent = "Choose an estimated arrival time";
         document.querySelector("[data-selected-appointment]").textContent = "";
         renderCalendar();
         renderTimes();
@@ -478,7 +478,8 @@
         document.querySelector("[data-booking-status]").textContent = booking.status;
         document.querySelector("[data-service]").textContent = booking.service;
         document.querySelector("[data-duration]").textContent = booking.duration || "Contact us to confirm";
-        document.querySelector("[data-schedule]").textContent = booking.scheduleLabel;
+        document.querySelector("[data-schedule]").textContent = /estimated arrival/i.test(booking.scheduleLabel)
+          ? booking.scheduleLabel : `Estimated arrival ${booking.scheduleLabel}`;
         document.querySelector("[data-address]").textContent = booking.address;
         document.querySelector("[data-total]").textContent = money(booking.total);
         document.querySelector("[data-cancellation-receipt]").classList.toggle("hidden", !booking.cancellationReceiptAvailable);
