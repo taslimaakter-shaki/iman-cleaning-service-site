@@ -153,8 +153,14 @@
     document.querySelectorAll("[data-ad-cookie-choices]").forEach((button) => {
       button.addEventListener("click", showBanner);
     });
-    if (readConsent() === "allowed") initializePixel();
-    else if (readConsent() === "unset") showBanner();
+    const consent = readConsent();
+    if (consent === "allowed") initializePixel();
+    // Keep the booking form and its embedded service details unobstructed.
+    // A missing choice still leaves advertising disabled.
+    if (consent === "unset" && !document.body.hasAttribute("data-no-cookie-prompt")
+        && !window.frameElement?.hasAttribute("data-service-preview-frame")) {
+      showBanner();
+    }
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });

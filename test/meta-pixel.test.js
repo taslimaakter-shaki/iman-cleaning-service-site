@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const vm = require("node:vm");
 
 const pixel = fs.readFileSync("meta-pixel.js", "utf8");
 const bookingConfirmed = fs.readFileSync("booking-confirmed.html", "utf8");
@@ -35,4 +36,53 @@ const booking = fs.readFileSync("book-now.js", "utf8");
 assert.match(booking, /imanMetaTrackInitiateCheckout/);
 assert.ok(booking.indexOf("imanMetaTrackInitiateCheckout") < booking.indexOf("window.location.href = data.checkoutUrl"));
 
-console.log("meta pixel consent and verified purchase tracking tests passed");
+// Run the consent gate with the actual page opt-out and no network access.
+function loadPage(html, consent, preview = false) {
+  const storage = new Map();
+  if (consent) storage.set("imanAdvertisingCookiesV1", consent);
+  const banners = [], scripts = [];
+  const window = {
+    frameElement: preview ? { hasAttribute: name => name === "data-service-preview-frame" } : null,
+    localStorage: {
+      getItem(key) {
+        if (consent === "blocked") throw new Error("Storage unavailable");
+        return storage.get(key);
+      },
+      setItem(key, value) { storage.set(key, value); }
+    }
+  };
+  const document = {
+    body: {
+      hasAttribute: name => html.match(/<body[^>]*>/)[0].includes(name),
+      appendChild: node => banners.push(node)
+    },
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    createElement: () => ({ setAttribute() {}, querySelector: () => ({ addEventListener() {} }) }),
+    getElementsByTagName: () => [{ parentNode: { insertBefore: script => scripts.push(script.src) } }]
+  };
+  vm.runInNewContext(pixel, { window, document });
+  return { window, storage, banners, scripts };
+}
+
+const bookNow = fs.readFileSync("book-now.html", "utf8");
+const service = fs.readFileSync("deep-cleaning.html", "utf8");
+for (const [html, preview] of [[bookNow, false], [bookingConfirmed, false], [service, true]]) {
+  for (const consent of [undefined, "denied", "blocked", "allowed"]) {
+    const { window, storage, banners, scripts } = loadPage(html, consent, preview);
+    const allowed = consent === "allowed";
+    assert.equal(banners.length, 0);
+    assert.equal(window.imanMetaTrackInitiateCheckout({ checkoutId: "demo", value: 50 }), allowed);
+    assert.equal(window.imanMetaTrackPurchase({ transactionId: "demo", value: 50 }), allowed);
+    assert.equal(scripts.length, allowed ? 1 : 0);
+    assert.equal(storage.get("imanAdvertisingCookiesV1"), consent);
+    assert.equal(Boolean(window.fbq), allowed);
+  }
+}
+assert.equal(loadPage(service).banners.length, 1, "Standalone service pages still offer a choice");
+const choices = loadPage(privacy, "denied");
+choices.window.imanShowAdvertisingCookieChoices();
+assert.equal(choices.banners.length, 1, "Cookie preferences can still be reopened");
+assert.equal(choices.scripts.length, 0);
+
+console.log("Meta consent, booking banner suppression and verified purchase tracking tests passed");
