@@ -690,7 +690,7 @@ function roomConditionAdjustmentFor(units, serviceKey, kinds, version = roomCond
   units.forEach(unit => {
     roomConditions.roomsForUnit(unit).forEach(room => {
       kinds.filter(kind => roomConditions.applicable(room, kind, version, serviceKey)).forEach(kind => {
-        const level = roomConditions.levelFor(kind, unit.roomConditions[room.id][kind], version);
+        const level = roomConditions.levelFor(kind, unit.roomConditions[room.id][kind], version, serviceKey);
         if (!level.rate) return;
         // Keep the purchased Standard service base, but price these extras at
         // Deep rates from version 4 onward. Clutter retains its own base.

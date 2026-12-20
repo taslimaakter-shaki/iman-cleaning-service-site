@@ -11,8 +11,9 @@
   // Version 4 uses Deep room rates for Standard dust, buildup, grease and mold extras.
   // Version 5 increases new kitchen grease extras to 80% Moderate and 100% Heavy.
   // Version 6 collects dust levels for every room, including kitchens and bathrooms.
-  const VERSION = 6;
-  const supportedVersion = version => [1, 2, 3, 4, 5, VERSION].includes(version);
+  // Version 7 changes condition charges for Deep and Moving only.
+  const VERSION = 7;
+  const supportedVersion = version => [1, 2, 3, 4, 5, 6, VERSION].includes(version);
   const hasMovingEligibility = answers =>
     ["move-in", "move-out"].includes(answers?.movingDirection) && answers.emptyByService === "yes";
   const definitions = {
@@ -93,8 +94,20 @@
     : kind === "buildup" ? ["fullBathrooms", "halfBathrooms"].includes(room.key) || (version === 1 && room.key === "kitchens")
     : kind === "grease" ? room.key === "kitchens"
     : kind === "mold" ? ["fullBathrooms", "halfBathrooms"].includes(room.key) : true;
-  const levelFor = (kind, value, version = VERSION) => {
+  // Percentages are additional charges on the affected room's price. Moving
+  // skips clutter entirely via applicable(), for both move-in and move-out.
+  const deepAndMovingRates = {
+    clutter: { low: 0, moderate: 50, several: 100, heavy: 200 },
+    dust: { none: 0, heavy: 80 },
+    buildup: { none: 0, some: 80, heavy: 100 },
+    mold: { none: 0, some: 80, heavy: 200 },
+    grease: { none: 0, some: 100, heavy: 150 }
+  };
+  const levelFor = (kind, value, version = VERSION, serviceKey = "") => {
     const level = definitions[kind]?.levels.find(level => level.value === value);
+    if (level && version >= 7 && (serviceKey === "deep" || serviceKey === "move")) {
+      return { ...level, rate: deepAndMovingRates[kind]?.[value] ?? level.rate };
+    }
     if (level && kind === "grease" && version < 5) {
       return { ...level, rate: value === "some" ? 50 : value === "heavy" ? 60 : 0 };
     }

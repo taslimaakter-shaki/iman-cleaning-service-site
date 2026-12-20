@@ -15,8 +15,8 @@ function unit(overrides = {}, service = 'standard') {
 }
 const adjustment = { dust: 'dustAdjustment', buildup: 'buildupAdjustment', grease: 'buildupAdjustment', mold: 'moldAdjustment' };
 const base = unit();
-assert.equal(model.VERSION, 6);
-assert.ok([1, 2, 3, 4, 5, 6].every(model.supportedVersion));
+assert.equal(model.VERSION, 7);
+assert.ok([1, 2, 3, 4, 5, 6, 7].every(model.supportedVersion));
 assert.deepEqual(model.choicesFor('dust').map(level => level.value), ['none', 'heavy']);
 assert.equal(model.levelFor('dust', 'some').rate, 0, 'Saved Moderate answers remain valid and free');
 assert.deepEqual(model.choicesFor('buildup').map(level => level.value), ['none', 'some', 'heavy']);

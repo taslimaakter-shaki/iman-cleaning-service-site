@@ -98,9 +98,9 @@ const dustRows = receipt.filter(([label]) => label.includes("Heavy dust and dirt
 assert.equal(dustRows.length, 9, "Receipt lists each affected room without duplicating unit or aggregate charges");
 assert.equal(dustRows.reduce((sum, [, amount]) => sum + Math.round(Number(amount.slice(1)) * 100), 0), 21600);
 assert.deepEqual(pricingRows({ estimate: { dustAdjustment: charged.dustAdjustment } }, {}), [["Heavy dust and dirt cleaning", "$72.00"]]);
-console.log("Dust pricing: Light/Moderate included, Heavy 40%, combined/separate rooms, service rates, mandatory answers, wet-room isolation, legacy draft reset, exact totals and receipt allocation passed.");
 
-const allRoomEligibility = { ...eligibility, roomConditionVersion: model.VERSION };
+// Retain the version-6 expectations for previously saved quotes.
+const allRoomEligibility = { ...eligibility, roomConditionVersion: 6 };
 const allRooms = structuredClone(base);
 for (const room of model.roomsForUnit(allRooms)) {
   assert(model.applicable(room, "dust"));
@@ -126,3 +126,8 @@ assert.equal(stacked.priceCents, lightTotal + stacked.dustAdjustment.totalCents 
 assert.equal(stacked.units[0].subtotalCents, stacked.priceCents);
 assert.equal(collected.units[0].roomConditions["kitchens:1"].dust, "heavy");
 assert.equal(quote([base], "deep", { ...eligibility, roomConditionVersion: 5 }).priceCents, lightTotal);
+const current = quote([allRooms], "deep", { ...eligibility, roomConditionVersion: model.VERSION });
+assert.equal(current.dustAdjustment.amountCents, 17600); // 80% of $80 + $60 + $80
+assert.equal(current.buildupAdjustment.amountCents, 20800); // $80 grease + $80 full bath + $48 half bath
+assert.equal(current.priceCents, lightTotal + current.dustAdjustment.totalCents + current.buildupAdjustment.totalCents);
+console.log("Dust pricing passed for current and saved quotes, room combinations, service rates, required answers and receipt allocation.");
