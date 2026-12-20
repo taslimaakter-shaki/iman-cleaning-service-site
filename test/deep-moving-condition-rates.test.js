@@ -32,7 +32,7 @@ const rates = {
   mold: { none: 0, some: 80, heavy: 200 },
   grease: { none: 0, some: 100, heavy: 150 }
 };
-const roomPrices = { bedrooms: 80, fullBathrooms: 80, halfBathrooms: 60, kitchens: 80, combinedLivingDining: 100 };
+const roomPrices = { bedrooms: 80, fullBathrooms: 80, halfBathrooms: 60, kitchens: 100, combinedLivingDining: 100 };
 function checkLevels(service, direction) {
   const { eligibility, unitDetails: [unit] } = sample(service, direction);
   for (const room of model.roomsForUnit(unit)) {
@@ -45,7 +45,7 @@ function checkLevels(service, direction) {
         const fee = pkg[(kind === 'grease' ? 'buildup' : kind) + 'Adjustment'];
         const cents = roomPrices[room.key] * rate;
         assert.equal(fee.amountCents, cents, [direction || service, room.id, kind, answer].join('/'));
-        assert.equal(pkg.priceCents, 40000 + cents + Math.round(cents * 0.08875));
+        assert.equal(pkg.priceCents, 42000 + cents + Math.round(cents * 0.08875));
       }
     }
   }
@@ -54,16 +54,21 @@ function checkLevels(service, direction) {
   else Object.assign(unit, { oven: 'yes', refrigerator: 'empty', cabinets: 'yes', cabinetsEmpty: 'yes', cabinetCount: 12, drawerCount: 6 });
   Object.assign(unit.roomConditions['kitchens:1'], { grease: 'heavy', dust: 'heavy' });
   const kitchen = quote([unit], service, eligibility);
-  assert.equal(kitchen.dustAdjustment.amountCents, 17200);
-  assert.equal(kitchen.buildupAdjustment.amountCents, 26250);
+  assert.equal(kitchen.dustAdjustment.amountCents, 18800); // 80% of $235
+  assert.equal(kitchen.buildupAdjustment.amountCents, 29250); // 150% of $195
   assert.equal(kitchen.manHourRate, 80);
   assert.equal(kitchen.manHours, Math.ceil(kitchen.priceCents / 8000 * 2) / 2);
 }
 
-async function checkCheckout(service, direction, version) {
+async function checkCheckout(service, direction, version, kitchenCount = 1) {
   const h = harness(), terms = h.checkout._test;
   const body = sample(service, direction, version);
-  const rooms = body.unitDetails[0].roomConditions;
+  const unit = body.unitDetails[0], rooms = unit.roomConditions;
+  unit.kitchens = kitchenCount;
+  if (kitchenCount === 2) {
+    rooms['kitchens:2'] = { ...rooms['kitchens:1'] };
+    if (service === 'move') unit.movingKitchens.push({ ...unit.movingKitchens[0], basePrice: 1 });
+  }
   rooms['bedrooms:1'].dust = 'heavy';
   if (service === 'deep') rooms['bedrooms:1'].clutter = 'heavy';
   Object.assign(rooms['fullBathrooms:1'], { mold: 'heavy', buildup: 'heavy' });
@@ -71,9 +76,10 @@ async function checkCheckout(service, direction, version) {
   rooms['kitchens:1'].grease = 'some';
   // Significant mold in the full bath and moderate mold in the half bath.
   const moldCents = version === 6 ? 8000 + 3600 : 16000 + 4800;
+  const kitchenCents = version >= 8 ? 10000 : 8000;
   const fees = version === 6 ? [3200, moldCents, 11200, service === 'deep' ? 4800 : 0]
-    : [6400, moldCents, 16000, service === 'deep' ? 16000 : 0];
-  const cents = fees.reduce((sum, fee) => sum + fee + Math.round(fee * 0.08875), 40000);
+    : [6400, moldCents, 8000 + kitchenCents, service === 'deep' ? 16000 : 0];
+  const cents = fees.reduce((sum, fee) => sum + fee + Math.round(fee * 0.08875), 32000 + kitchenCount * kitchenCents);
   Object.assign(body, {
     schedule: h.state.slots[0].value, arrivalPreference: 'morning', promoCode: '',
     customer: { firstName: 'Test', lastName: 'Customer', email: 'test@example.test', phone: '+12125550123',
@@ -84,6 +90,13 @@ async function checkCheckout(service, direction, version) {
   const available = await h.availability(h.request(body), {});
   assert.equal(available.status, 200, available.error);
   const pkg = available.package;
+  assert.equal(pkg.units[0].baseItems.find(item => item.key === 'kitchen').amount, kitchenCount * kitchenCents / 100);
+  if (service === 'move') {
+    for (const kitchen of pkg.units[0].movingKitchens) {
+      assert.equal(kitchen.basePrice, kitchenCents / 100);
+      assert.equal(kitchen.total, kitchen.basePrice);
+    }
+  }
   assert.equal(pkg.moldAdjustment.amountCents, moldCents);
   assert.equal(pkg.priceCents, cents);
   body.inspectionAcknowledgment = { version: terms.AGREEMENT_VERSION, policyVersion: POLICY_VERSION,
@@ -112,7 +125,8 @@ async function run() {
   }
   for (const [service, direction] of [['deep'], ['move', 'move-in'], ['move', 'move-out']]) {
     checkLevels(service, direction);
-    for (const version of [6, model.VERSION]) await checkCheckout(service, direction, version);
+    for (const version of [6, 7, model.VERSION]) await checkCheckout(service, direction, version);
+    await checkCheckout(service, direction, model.VERSION, 2);
   }
   console.log('Deep, Move-In and Move-Out condition rates, existing quotes and checkout totals passed.');
 }

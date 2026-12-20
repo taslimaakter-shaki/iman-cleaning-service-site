@@ -12,8 +12,9 @@
   // Version 5 increases new kitchen grease extras to 80% Moderate and 100% Heavy.
   // Version 6 collects dust levels for every room, including kitchens and bathrooms.
   // Version 7 changes condition charges for Deep and Moving only.
-  const VERSION = 7;
-  const supportedVersion = version => [1, 2, 3, 4, 5, 6, VERSION].includes(version);
+  // Version 8 sets kitchen bases to $100 for Deep and itemized Moving, $80 for Recurring.
+  const VERSION = 8;
+  const supportedVersion = version => [1, 2, 3, 4, 5, 6, 7, VERSION].includes(version);
   const hasMovingEligibility = answers =>
     ["move-in", "move-out"].includes(answers?.movingDirection) && answers.emptyByService === "yes";
   const definitions = {

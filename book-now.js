@@ -4098,10 +4098,13 @@
     }
     const discountedSubtotalRow = document.querySelector('[data-quote-discounted-subtotal-row]');
     if (discountedSubtotalRow) {
+      const afterTax = pkg.promoDiscount?.application === "after_tax";
+      if (afterTax) taxLabel.parentElement.after(discountRow);
+      else discountedSubtotalRow.before(discountRow);
       const discountedSubtotalCents = Number(state.arrivalDiscount?.amountCents
         ? pkg.discountedSubtotalCents
         : pkg.promoDiscount?.discountedSubtotalCents ?? pkg.discountedSubtotalCents);
-      discountedSubtotalRow.hidden = !(pkg.promoDiscount?.amountCents || state.arrivalDiscount?.amountCents) || !Number.isFinite(discountedSubtotalCents);
+      discountedSubtotalRow.hidden = afterTax || !(pkg.promoDiscount?.amountCents || state.arrivalDiscount?.amountCents) || !Number.isFinite(discountedSubtotalCents);
       if (!discountedSubtotalRow.hidden) {
         document.querySelector('[data-quote-discounted-subtotal]').textContent = money(discountedSubtotalCents / 100);
       }
@@ -5045,9 +5048,12 @@
     const taxRow = document.querySelector("[data-checkout-tax-row]");
     if (promoRow) promoRow.hidden = !state.promo;
     if (originalRow) originalRow.hidden = !state.promo;
-    if (discountedSubtotalRow) discountedSubtotalRow.hidden = !state.promo;
+    const afterTax = state.promo?.application === "after_tax";
+    if (discountedSubtotalRow) discountedSubtotalRow.hidden = !state.promo || afterTax;
     if (taxRow) taxRow.hidden = !state.promo;
     if (state.promo) {
+      if (afterTax) taxRow.after(promoRow);
+      else discountedSubtotalRow.before(promoRow);
       const originalSubtotalCents = Math.round(Number(state.packageBeforePromo?.subtotalCents ?? state.package.subtotalCents) || 0);
       const discountedSubtotalCents = Math.round(Number(state.promo.discountedSubtotalCents ?? state.package.discountedSubtotalCents) || 0);
       document.querySelector("[data-checkout-original-total]").textContent = money(originalSubtotalCents / 100);

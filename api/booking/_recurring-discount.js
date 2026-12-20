@@ -1,6 +1,7 @@
 const { cleanText, normalizeServiceAddress, json, listAllBookings, readJsonBody } = require("./_shared");
 const { bookingHasSuccessfulPayment, sameCustomerOrAddress } = require("./_promo");
 const bookingDiscountName = require("../../booking-discount-names");
+const roomConditions = require("../../booking-conditions");
 
 function recurringError(message, statusCode = 400, code = "RECURRING_INVALID") {
   return Object.assign(new Error(message), { statusCode, code });
@@ -128,8 +129,11 @@ async function handler(request, response) {
         zip: parts.pop(), state: parts.pop(), city: parts.pop(), address: parts.join(", "), address2: ""
       };
       if (!customer.address || !customer.city || !/^\d{5}$/.test(customer.zip || "")) throw recurringError("Please contact us to confirm your saved service address.", 409);
+      // A repeat visit gets today's kitchen price, but its answers may predate
+      // the current room questions. Leave the completed booking untouched.
       return json(response, 200, { ...context, customer, unitDetails: estimate.units,
-        eligibility: { ...estimate.eligibility, requestedService: "recurring" }, priorities: latest.addons || [] });
+        eligibility: { ...estimate.eligibility, requestedService: "recurring", kitchenPricingVersion: roomConditions.VERSION },
+        priorities: latest.addons || [] });
     }
     if (body.lookupOnly === true) {
       const bookings = await listAllBookings({ complete: true });

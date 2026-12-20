@@ -5,7 +5,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
   const VERSION = 1;
-  const BASE_PRICE = 80;
+  const BASE_PRICE = 100;
   const RATES = { refrigerator: 40, refrigeratorNotEmpty: 60, oven: 50, door: 3, drawer: 1.5 };
   const cabinetRates = empty => {
     const factor = empty ? 1 : 2;
@@ -100,7 +100,7 @@
       return entries.map(question => ({ ...question, kitchenIndex, question: question.question + suffix }));
     });
   }
-  function price(details, kitchenCount, unitNumber) {
+  function price(details, kitchenCount, unitNumber, basePrice = BASE_PRICE) {
     const fail = message => { throw Object.assign(new Error(message), { statusCode: 400 }); };
     if (kitchenCount === 0 && details === undefined) return [];
     if (!Array.isArray(details) || details.length !== kitchenCount) fail(`Complete the kitchen selections for Unit ${unitNumber}.`);
@@ -129,9 +129,9 @@
       const applianceTotal = applianceItems(appliances).reduce((sum, item) => sum + item.amount, 0);
       return { excludeKitchenItems, ...exclusions, cabinetCount, drawerCount, ...appliances,
         cabinetsEmpty: exclusions.excludeCabinets === "yes" ? "" : "yes",
-        basePrice: BASE_PRICE, refrigeratorPrice, ovenPrice, cabinetPrice,
-        greaseBasePrice: BASE_PRICE + ovenPrice + cabinetPrice,
-        total: BASE_PRICE + refrigeratorPrice + ovenPrice + cabinetPrice + applianceTotal };
+        basePrice, refrigeratorPrice, ovenPrice, cabinetPrice,
+        greaseBasePrice: basePrice + ovenPrice + cabinetPrice,
+        total: basePrice + refrigeratorPrice + ovenPrice + cabinetPrice + applianceTotal };
     });
   }
   return { VERSION, BASE_PRICE, RATES, cabinetRates, cabinetAmount, reconcile, questions, answerTarget, setAnswer, price,

@@ -271,7 +271,7 @@ function buildSections({ booking, record }) {
     ["Customer acceptance evidence recorded by staff", estimate.externalPaymentTerms.acceptedEvidence],
     ["Recorded at", estimate.externalPaymentTerms.recordedAt]
   ] });
-  const omittedEligibility = new Set(["units", "movingKitchenPricingVersion", "roomConditionVersion"]);
+  const omittedEligibility = new Set(["units", "movingKitchenPricingVersion", "kitchenPricingVersion", "roomConditionVersion"]);
   if (roomAnswers) ["clutter", "buildup", "grease", "dust", "roomConditions", "unitCount"].forEach(key => omittedEligibility.add(key));
   const eligibilityRows = answerRows(estimate.eligibility, omittedEligibility);
   if (roomAnswers) {

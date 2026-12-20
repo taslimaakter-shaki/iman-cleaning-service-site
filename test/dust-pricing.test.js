@@ -126,8 +126,12 @@ assert.equal(stacked.priceCents, lightTotal + stacked.dustAdjustment.totalCents 
 assert.equal(stacked.units[0].subtotalCents, stacked.priceCents);
 assert.equal(collected.units[0].roomConditions["kitchens:1"].dust, "heavy");
 assert.equal(quote([base], "deep", { ...eligibility, roomConditionVersion: 5 }).priceCents, lightTotal);
+const previous = quote([allRooms], "deep", { ...eligibility, roomConditionVersion: 7 });
+assert.equal(previous.dustAdjustment.amountCents, 17600);
+assert.equal(previous.buildupAdjustment.amountCents, 20800);
+assert.equal(previous.priceCents, lightTotal + previous.dustAdjustment.totalCents + previous.buildupAdjustment.totalCents);
 const current = quote([allRooms], "deep", { ...eligibility, roomConditionVersion: model.VERSION });
-assert.equal(current.dustAdjustment.amountCents, 17600); // 80% of $80 + $60 + $80
-assert.equal(current.buildupAdjustment.amountCents, 20800); // $80 grease + $80 full bath + $48 half bath
-assert.equal(current.priceCents, lightTotal + current.dustAdjustment.totalCents + current.buildupAdjustment.totalCents);
+assert.equal(current.dustAdjustment.amountCents, 19200); // 80% of $100 + $80 + $60
+assert.equal(current.buildupAdjustment.amountCents, 22800); // $100 grease + $80 full bath + $48 half bath
+assert.equal(current.priceCents, lightTotal + 2000 + current.dustAdjustment.totalCents + current.buildupAdjustment.totalCents);
 console.log("Dust pricing passed for current and saved quotes, room combinations, service rates, required answers and receipt allocation.");

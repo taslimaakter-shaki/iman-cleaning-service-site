@@ -226,7 +226,7 @@ const FORMULA_SERVICES = {
     label: "Recurring Cleaning Service",
     roomRate: 50,
     halfBathroomRate: 30,
-    kitchenRate: 50,
+    kitchenRate: 80,
     combinedLivingDining: 80,
     separateLivingDining: 100
   },
@@ -234,7 +234,7 @@ const FORMULA_SERVICES = {
     label: "Deep Cleaning",
     roomRate: 80,
     halfBathroomRate: 60,
-    kitchenRate: 80,
+    kitchenRate: movingKitchens.BASE_PRICE,
     combinedLivingDining: 100,
     separateLivingDining: 160
   },
@@ -242,7 +242,7 @@ const FORMULA_SERVICES = {
     label: "Move-Out Cleaning",
     roomRate: 80,
     halfBathroomRate: 60,
-    kitchenRate: 150,
+    kitchenRate: movingKitchens.BASE_PRICE,
     combinedLivingDining: 100,
     separateLivingDining: 160
   },
@@ -256,6 +256,15 @@ const FORMULA_SERVICES = {
     separateLivingDining: 180
   }
 };
+
+// Earlier Moving quotes bundled the interiors. Later quotes priced each
+// kitchen separately at the Deep rate. Retain both formats for saved quotes.
+function kitchenRateFor(serviceKey, pricingVersion = 0, itemizedMove = false) {
+  if (serviceKey === "move" && !itemizedMove) return 150;
+  if (serviceKey === "recurring" && pricingVersion < 8) return 50;
+  if ((serviceKey === "deep" || serviceKey === "move") && pricingVersion < 8) return 80;
+  return FORMULA_SERVICES[serviceKey].kitchenRate;
+}
 
 // Price once on the complete pretax cleaning subtotal. Only money amounts
 // belong in the quote, including the protected amounts used by promotions.
@@ -283,7 +292,12 @@ function calculateResidentialUnitPrice(unit = {}, unitIndex = 0, serviceKey = "s
     ? wholeNumber(unit.kitchens, `the number of kitchens in Unit ${unitNumber}`, 20)
     : 1;
   const itemizedMove = serviceKey === "move" && eligibility.movingKitchenPricingVersion === movingKitchens.VERSION;
-  const movingKitchenPrices = itemizedMove ? movingKitchens.price(unit.movingKitchens, kitchens, unitNumber) : null;
+  // Only a new repeat visit can use a newer rate with the previous room answers.
+  const kitchenVersion = serviceKey === "recurring"
+    ? Math.max(eligibility.roomConditionVersion ?? 0, eligibility.kitchenPricingVersion ?? 0)
+    : eligibility.roomConditionVersion;
+  const kitchenRate = kitchenRateFor(serviceKey, kitchenVersion, itemizedMove);
+  const movingKitchenPrices = itemizedMove ? movingKitchens.price(unit.movingKitchens, kitchens, unitNumber, kitchenRate) : null;
   const additionalRooms = wholeNumber(unit.additionalRooms || 0, `the number of additional rooms in Unit ${unitNumber}`, 30);
   const additionalRoomTypeLabels = {
     office: "office",
@@ -495,7 +509,7 @@ function calculateResidentialUnitPrice(unit = {}, unitIndex = 0, serviceKey = "s
     kitchens ? {
       key: "kitchen",
       label: kitchenLabel,
-      amount: itemizedMove ? movingKitchens.BASE_PRICE * kitchens : Math.max(0, (service.kitchenRate * kitchens) - kitchenDiscount)
+      amount: Math.max(0, kitchenRate * kitchens - kitchenDiscount)
     } : null,
     livingDining !== "none" ? {
       key: "living_dining",
@@ -636,8 +650,9 @@ function affectedAreaAdjustmentsFor(units, serviceKey, areasKey, percentage) {
       .filter((item) => kitchenAddOnKeys.has(item.key) && (areasKey !== "greaseAreas" || item.key !== "refrigerator"))
       .reduce((total, item) => total + (Number(item.amount) || 0), 0);
     const includedRefrigeratorPrice = areasKey === "greaseAreas" && unit.refrigerator === "included" ? MOVE_REFRIGERATOR_PRICE * unit.kitchens : 0;
+    const kitchenBase = unit.baseItems.find(item => item.key === "kitchen")?.amount || 0;
     const kitchenUnitPrice = unit.kitchens
-      ? Math.max(0, (service.kitchenRate * unit.kitchens - unit.kitchenDiscount + kitchenAddOnTotal - includedRefrigeratorPrice) / unit.kitchens)
+      ? Math.max(0, (kitchenBase + kitchenAddOnTotal - includedRefrigeratorPrice) / unit.kitchens)
       : 0;
     const candidates = [
       areas.fullBathrooms > 0 ? { key: "full_bathrooms", label: `${areas.fullBathrooms} affected full bathroom${areas.fullBathrooms === 1 ? "" : "s"}`, quantity: areas.fullBathrooms, baseAreaPrice: areas.fullBathrooms * (service.fullBathroomRate || service.roomRate) } : null,
@@ -701,7 +716,7 @@ function roomConditionAdjustmentFor(units, serviceKey, kinds, version = roomCond
           : room.key === "fullBathrooms" ? (service.fullBathroomRate || service.roomRate)
           : room.key === "combinedLivingDining" ? service.combinedLivingDining : service.roomRate;
         if (room.key === "kitchens") {
-          const kitchenBase = useDeepRate ? service.kitchenRate * unit.kitchens
+          const kitchenBase = useDeepRate ? kitchenRateFor("deep") * unit.kitchens
             : unit.baseItems.find(item => item.key === "kitchen")?.amount || 0;
           const extras = unit.addOns.filter(item => ["refrigerator", "oven", "cabinets"].includes(item.key)
             && (kind !== "grease" || item.key !== "refrigerator")).reduce((sum, item) => sum + item.amount, 0);
@@ -794,6 +809,9 @@ function calculateResidentialQuoteBundle(unitDetails = [], serviceKey = "standar
   }
   if (!Array.isArray(unitDetails) || !unitDetails.length || unitDetails.length > 10 || unitDetails.some(unit => !unit || typeof unit !== "object" || Array.isArray(unit))) {
     throw Object.assign(new Error("Complete the pricing questions for every residential unit."), { statusCode: 400 });
+  }
+  if (eligibility.kitchenPricingVersion !== undefined && !roomConditions.supportedVersion(eligibility.kitchenPricingVersion)) {
+    throw Object.assign(new Error("Please refresh the quote and review the kitchen selections."), { statusCode: 400 });
   }
   if (eligibility.roomConditionVersion !== undefined && !roomConditions.supportedVersion(eligibility.roomConditionVersion)) {
     throw Object.assign(new Error("Please refresh the quote and review the room conditions."), { statusCode: 400 });

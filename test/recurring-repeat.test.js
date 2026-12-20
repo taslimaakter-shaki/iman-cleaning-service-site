@@ -12,6 +12,7 @@ let deliveries = 0;
 const sandbox = {module:{exports:{}},require(name) {
   if(name === './_shared') return {...shared,listAllBookings:async()=>[initial,repeat],readJsonBody:async request=>request.body,json:(_res,status,data)=>({status,data})};
   if(name === '../../booking-discount-names') return require('../booking-discount-names');
+  if(name === '../../booking-conditions') return require('../booking-conditions');
   if(name === './_promo') return promo;
   if(name === './_manage') return {...management,requestVerificationForBooking:async booking=>{deliveries++;assert.equal(booking.id,'initial');return {challenge:'mock',destination:'your saved phone'};}};
   throw new Error(name);
@@ -98,6 +99,21 @@ async function checkCalendarRetry() {
   assert.equal(details.data.customer.address,'123 Example St, Apt 2');
   assert.equal(details.data.windowStart,'2030-10-17');
   assert.equal(details.data.unitDetails[0].bedrooms,2);
+  // New visits use the current kitchen price even when the previous answers
+  // predate kitchen dust questions. The original order remains unchanged.
+  const previousUnit = { bedrooms:0, fullBathrooms:0, halfBathrooms:0, kitchens:1, livingRooms:0, diningRooms:0,
+    additionalRooms:0, refrigerator:'no', oven:'no', cabinets:'no',
+    roomConditions:{'kitchens:1':{clutter:'low',grease:'none'}} };
+  repeat.estimate.units = [previousUnit];
+  repeat.estimate.eligibility.roomConditionVersion = 5;
+  const previous = structuredClone(repeat);
+  const next = await call({action:'repeat-details',previousOrderNumber:'11111111',token});
+  assert.equal(next.status,200);
+  assert.equal(next.data.eligibility.roomConditionVersion,5);
+  const price = (units, eligibility) => shared.calculateResidentialQuoteBundle(units, 'recurring', eligibility).priceCents;
+  assert.equal(price(next.data.unitDetails,next.data.eligibility),8000);
+  assert.equal(price(repeat.estimate.units,repeat.estimate.eligibility),5000);
+  assert.deepEqual(repeat,previous);
   assert.equal((await call({action:'request-repeat-code',previousOrderNumber:'11111111'})).status,200);
   assert.equal(deliveries,1);
   console.log('Repeat booking privacy, token scope, latest saved details and mocked verification passed.');

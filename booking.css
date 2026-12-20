@@ -1136,6 +1136,9 @@ fieldset.booking-field-wide legend {
   font-weight: 850;
 }
 
+.booking-final-totals [hidden],
+.booking-price-breakdown dl [hidden] { display: none; }
+
 .booking-final-totals [data-checkout-promo-row] dt,
 .booking-final-totals [data-checkout-promo-row] dd {
   color: #4f7d2b;
