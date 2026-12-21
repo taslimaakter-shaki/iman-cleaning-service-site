@@ -9,13 +9,13 @@ const pages = [
   {
     file: "cleaning-services-nyc.html",
     title: "Cleaning Services in Queens & NYC | Iman Cleaning",
-    description: "House, apartment, deep, office, and commercial cleaning services in Queens and across New York City. Check availability and book online.",
+    description: "House cleaning, apartment cleaning, Deep Cleaning/Detail Cleaning, office, and commercial cleaning services in Queens and across New York City. Check availability and book online.",
     h1: "Cleaning Services in Queens & NYC",
     lead: "Reliable residential and commercial cleaning for homes, apartments, rentals, offices, and businesses in Queens and throughout New York City.",
     kicker: "New York City cleaning service",
     introTitle: "Cleaning designed for New York City spaces",
     intro: [
-      "Iman Cleaning Service LLC provides recurring, deep, move-in, move-out, apartment, office, and commercial cleaning. Queens is our home base, with appointments also available across New York City subject to schedule and ZIP-code confirmation.",
+      "Iman Cleaning Service LLC provides recurring cleaning, Deep Cleaning/Detail Cleaning, move-in, move-out, apartment, office, and commercial cleaning. Queens is our home base, with appointments also available across New York City subject to schedule and ZIP-code confirmation.",
       "New York properties have different access rules, layouts, parking conditions, and cleaning priorities. Share the property type, borough, rooms, condition, elevator or stair access, and priority tasks when booking so the team can prepare for your service."
     ],
     detailTitle: "New York City areas we serve",
@@ -25,7 +25,7 @@ const pages = [
     landmarks: "Our service area includes homes and businesses across the five boroughs, with a strong local focus on Queens communities such as Jamaica, Flushing, Briarwood, Kew Gardens, and Forest Hills.",
     source: "cleaning-services-nyc",
     faq: [
-      ["What cleaning services are available in Queens and NYC?", "Services include recurring cleaning, deep cleaning, apartment cleaning, move-in and move-out cleaning, office and commercial cleaning, detailed cleaning, organization, and custom cleaning projects."],
+      ["What cleaning services are available in Queens and NYC?", "Services include recurring cleaning, Deep Cleaning/Detail Cleaning, apartment cleaning, move-in and move-out cleaning, office and commercial cleaning, organization, and custom cleaning projects."],
       ["Do you clean both homes and businesses?", "Yes. We clean houses, apartments, condos, co-ops, rentals, offices, stores, and other commercial properties."],
       ["Do you serve all five New York City boroughs?", "Appointments may be available in Queens, Manhattan, Brooklyn, The Bronx, and Staten Island, subject to the service requested, schedule, and ZIP-code confirmation."],
       ["Do you bring cleaning supplies?", "Yes. The team brings the professional products and equipment needed for the confirmed service."],
@@ -35,13 +35,13 @@ const pages = [
   {
     file: "queens-cleaning-service.html",
     title: "Cleaning Services in Queens, NY | Homes, Apartments & Offices",
-    description: "Professional cleaning services in Queens, NY for houses, apartments, offices, and businesses. Recurring, deep, move-in, move-out, and commercial cleaning.",
+    description: "Professional cleaning services in Queens, NY for houses, apartments, offices, and businesses. Recurring Cleaning, Deep Cleaning/Detail Cleaning, move-in, move-out, and commercial cleaning.",
     h1: "Cleaning Services in Queens, NY",
-    lead: "Professional cleaning for Queens houses, apartments, condos, co-ops, offices, and businesses—with clear options for routine, deep, moving, and commercial service.",
+    lead: "Professional cleaning for Queens houses, apartments, condos, co-ops, offices, and businesses—with clear options for routine cleaning, Deep Cleaning/Detail Cleaning, moving, and commercial service.",
     kicker: "Queens cleaning service",
     introTitle: "Reliable cleaning across Queens",
     intro: [
-      "Iman Cleaning Service LLC provides residential and commercial cleaning throughout Queens. Customers can choose routine house and apartment cleaning, a more thorough deep clean, move-in or move-out cleaning, office cleaning, or a custom service for a larger project.",
+      "Iman Cleaning Service LLC provides residential and commercial cleaning throughout Queens. Customers can choose routine house and apartment cleaning, Deep Cleaning/Detail Cleaning, move-in or move-out cleaning, office cleaning, or a custom service for a larger project.",
       "Queens properties range from apartment towers and co-ops to detached houses, multi-family homes, offices, and storefronts. During booking, share your property type, access details, rooms, condition, and priorities so the cleaning team can prepare for the service."
     ],
     detailTitle: "Queens neighborhoods we serve",
@@ -51,8 +51,8 @@ const pages = [
     landmarks: "Local service reaches homes and businesses near Downtown Jamaica, Flushing Meadows Corona Park, Austin Street in Forest Hills, and other Queens community centers.",
     source: "queens-cleaning-service",
     faq: [
-      ["What cleaning services are available in Queens?", "Services include recurring cleaning, deep cleaning, move-in and move-out cleaning, apartment cleaning, office and commercial cleaning, detailed cleaning, organization, and custom cleaning projects."],
-      ["How much does house cleaning cost in Queens?", "Recurring cleaning starts at $200 and deep cleaning starts at $300. Your exact total depends on the property, condition, selected service, and add-ons shown during booking."],
+      ["What cleaning services are available in Queens?", "Services include recurring cleaning, Deep Cleaning/Detail Cleaning, move-in and move-out cleaning, apartment cleaning, office and commercial cleaning, organization, and custom cleaning projects."],
+      ["How much does house cleaning cost in Queens?", "Recurring cleaning starts at $200 and Deep Cleaning/Detail Cleaning starts at $300. Your exact total depends on the property, condition, selected service, and add-ons shown during booking."],
       ["Do you clean Queens apartments and co-ops?", "Yes. We clean studios, apartments, condos, co-ops, walk-ups, elevator buildings, and multi-family homes throughout Queens."],
       ["Do you bring cleaning supplies?", "Yes. The team brings the professional products and equipment needed for the confirmed service."],
       ["How do I book cleaning in Queens?", "Use the Book Online button to check your ZIP code and see the available service and price, or call 929-803-4053."]
@@ -61,13 +61,13 @@ const pages = [
   {
     file: "house-cleaning-jamaica-ny.html",
     title: "Cleaning Service in Jamaica, Queens, NY",
-    description: "House and apartment cleaning in Jamaica, Queens, NY. Book recurring, deep, move-in, move-out, and office cleaning with clear online pricing.",
+    description: "House and apartment cleaning in Jamaica, Queens, NY. Book recurring cleaning, Deep Cleaning/Detail Cleaning, move-in, move-out, and office cleaning with clear online pricing.",
     h1: "Cleaning Service in Jamaica, Queens, NY",
     lead: "Reliable cleaning for houses, apartments, condos, co-ops, multi-family properties, offices, and small businesses in Jamaica, Queens.",
     kicker: "Jamaica, Queens",
     introTitle: "Cleaning built around Jamaica properties",
     intro: [
-      "Jamaica includes apartment buildings, attached and detached houses, condos, co-ops, multi-family properties, offices, and active commercial corridors. We provide routine cleaning, deep cleaning, moving cleaning, and business cleaning based on the space and current condition.",
+      "Jamaica includes apartment buildings, attached and detached houses, condos, co-ops, multi-family properties, offices, and active commercial corridors. We provide routine cleaning, Deep Cleaning/Detail Cleaning, moving cleaning, and business cleaning based on the space and current condition.",
       "Share elevator or stair access, parking or building instructions, pets, bedrooms, bathrooms, and the areas that need priority attention. Those details help us prepare the right service before the appointment."
     ],
     detailTitle: "Jamaica service area",
@@ -77,8 +77,8 @@ const pages = [
     landmarks: "We serve homes and businesses near Downtown Jamaica, York College, Jamaica Center for Arts and Learning, and surrounding residential communities.",
     source: "house-cleaning-jamaica",
     faq: [
-      ["What cleaning services are available in Jamaica, Queens?", "Available options include recurring house cleaning, apartment cleaning, deep cleaning, move-in and move-out cleaning, office cleaning, detailed cleaning, and organization support."],
-      ["How much does cleaning cost in Jamaica, NY?", "Recurring cleaning starts at $200 and deep cleaning starts at $300. The booking form calculates the available price from your property details and selected service."],
+      ["What cleaning services are available in Jamaica, Queens?", "Available options include recurring house cleaning, apartment cleaning, Deep Cleaning/Detail Cleaning, move-in and move-out cleaning, office cleaning, and organization support."],
+      ["How much does cleaning cost in Jamaica, NY?", "Recurring cleaning starts at $200 and Deep Cleaning/Detail Cleaning starts at $300. The booking form calculates the available price from your property details and selected service."],
       ["Can you clean an apartment or multi-family home in Jamaica?", "Yes. We clean apartments, condos, co-ops, walk-ups, elevator buildings, and multi-family homes."],
       ["Are cleaning supplies included?", "Yes. We bring the professional products and equipment needed for the confirmed service."],
       ["How do I schedule Jamaica cleaning?", "Book online to check your ZIP code and available price, or call 929-803-4053 for help."]
@@ -87,13 +87,13 @@ const pages = [
   {
     file: "house-cleaning-flushing-ny.html",
     title: "Home, Apartment & Move-In Cleaning in Flushing, NY",
-    description: "Professional home, apartment, deep, move-in, and move-out cleaning in Flushing, Queens, NY. Check your ZIP code and book online.",
+    description: "Professional home cleaning, apartment cleaning, Deep Cleaning/Detail Cleaning, move-in, and move-out cleaning in Flushing, Queens, NY. Check your ZIP code and book online.",
     h1: "Home & Apartment Cleaning in Flushing, NY",
-    lead: "Professional recurring, deep, move-in, and move-out cleaning for Flushing homes, apartments, condos, co-ops, and multi-family properties.",
+    lead: "Professional recurring cleaning, Deep Cleaning/Detail Cleaning, move-in, and move-out cleaning for Flushing homes, apartments, condos, co-ops, and multi-family properties.",
     kicker: "Flushing, Queens",
     introTitle: "Cleaning for Flushing homes and apartments",
     intro: [
-      "Flushing has high-rise apartments, co-ops, condos, walk-ups, detached houses, and multi-family properties. We tailor the cleaning level to the space and condition, whether you need regular upkeep, a first-time deep clean, or an empty-home moving clean.",
+      "Flushing has high-rise apartments, co-ops, condos, walk-ups, detached houses, and multi-family properties. We tailor the cleaning level to the space and condition, whether you need regular upkeep, a first Deep Cleaning/Detail Cleaning visit, or an empty-home moving clean.",
       "When booking, include building access, elevator or stair details, parking instructions, pets, and your highest-priority rooms. This helps the team arrive prepared for the property."
     ],
     detailTitle: "Flushing service area",
@@ -103,10 +103,10 @@ const pages = [
     landmarks: "Local service includes homes and businesses around Downtown Flushing, Main Street, and communities near Flushing Meadows Corona Park.",
     source: "house-cleaning-flushing",
     faq: [
-      ["What cleaning services are available in Flushing?", "Services include recurring home and apartment cleaning, deep cleaning, move-in and move-out cleaning, detailed cleaning, and organization support."],
+      ["What cleaning services are available in Flushing?", "Services include recurring home and apartment cleaning, Deep Cleaning/Detail Cleaning, move-in and move-out cleaning, and organization support."],
       ["Do you clean Flushing co-ops and high-rise apartments?", "Yes. We clean co-ops, condos, high-rise apartments, elevator buildings, walk-ups, and multi-family homes."],
       ["Can I book move-in or move-out cleaning in Flushing?", "Yes. Moving cleaning is available for empty homes and includes kitchen cleaning with the refrigerator, oven, and inside empty cabinets."],
-      ["How much does cleaning cost in Flushing?", "Recurring cleaning starts at $200 and deep cleaning starts at $300. Your available price is calculated from the property and service details entered during booking."],
+      ["How much does cleaning cost in Flushing?", "Recurring cleaning starts at $200 and Deep Cleaning/Detail Cleaning starts at $300. Your available price is calculated from the property and service details entered during booking."],
       ["How do I book a Flushing cleaning appointment?", "Use Book Online to check your ZIP code and see the available price, or call 929-803-4053."]
     ]
   }
@@ -137,7 +137,7 @@ function serviceCards() {
   const cards = [
     ["home-residential-cleaning-card.webp", "Professionally cleaned residential living room", "Homes & apartments", "Residential Cleaning", [
       ["Recurring Cleaning", "Returning clients only", "recurring-cleaning.html"],
-      ["Deep Cleaning", "Starts at $300", "deep-cleaning.html"],
+      ["Deep Cleaning/Detail Cleaning", "Starts at $300", "deep-cleaning.html"],
       ["Move-In / Move-Out Cleaning", "Starts at $300", "move-in-move-out-cleaning.html"]
     ]],
     ["home-commercial-cleaning-card.webp", "Professionally cleaned commercial interior", "Offices & businesses", "Commercial Cleaning", [
@@ -148,7 +148,7 @@ function serviceCards() {
   ];
   return cards.map(([img, alt, kicker, title, links]) => `<details class="service-category-accordion seo-service-category">
     <summary class="service-category-toggle"><img src="./assets/${img}" alt="${alt}" width="900" height="600" loading="lazy" decoding="async"><span class="service-category-shade" aria-hidden="true"></span><span class="service-category-toggle-copy"><span class="service-category-kicker">${kicker}</span><strong>${title}</strong><span class="service-category-action">View services &amp; pricing</span></span><span class="service-category-symbol" aria-hidden="true">+</span></summary>
-    <div class="service-category-panel"><ul>${links.map(([name, price, href]) => `<li><a href="./${href}"><span><strong>${name}</strong><small>${price}</small></span><span aria-hidden="true">→</span></a></li>`).join("")}</ul></div>
+    <div class="service-category-panel"><ul>${links.map(([name, price, href]) => `<li><a href="./${href}"><span><strong>${name.replace(/\/(?=\S)/, "/<wbr>")}</strong><small>${price}</small></span><span aria-hidden="true">→</span></a></li>`).join("")}</ul></div>
   </details>`).join("");
 }
 
@@ -215,7 +215,7 @@ function render(page) {
 <meta name="description" content="${esc(page.description)}"><meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="${url}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Iman Cleaning Service LLC"><meta property="og:title" content="${esc(page.title)}"><meta property="og:description" content="${esc(page.description)}"><meta property="og:url" content="${url}"><meta property="og:image" content="https://www.imancleaningservice.com/assets/home-hero-video-poster.jpg">
-<link rel="stylesheet" href="./design-system.css"><link rel="stylesheet" href="./site.css?v=20260730-local-seo"><link rel="stylesheet" href="./homepage-footer.css?v=20260730-service-area">
+<link rel="stylesheet" href="./design-system.css"><link rel="stylesheet" href="./site.css?v=20261220-detail-cleaning"><link rel="stylesheet" href="./homepage-footer.css?v=20260730-service-area">
 <script type="application/ld+json">${json(schema(page))}</script>
 </head><body><div class="site-scroll">
 ${header()}

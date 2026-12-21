@@ -57,7 +57,13 @@ module.exports = async function handler(request, response) {
       if (!["recurring", "deep", "move", "post"].includes(serviceKey) || body.pricingMode !== `${serviceKey}_formula`) {
         return json(response, 400, { error: "This pricing request is not supported." });
       }
-      const pkg = calculateResidentialQuoteBundle(body.unitDetails, serviceKey, body.eligibility);
+      let pkg;
+      if (body.savedQuoteToken) {
+        const quoteAdmin = require("../crm/_quote-admin");
+        const savedQuote = await quoteAdmin.checkedSavedQuote(body.savedQuoteToken, undefined, body.quoteRevision || "");
+        pkg = quoteAdmin.previousPetQuote(savedQuote, serviceKey)?.pkg;
+      }
+      pkg ||= calculateResidentialQuoteBundle(body.unitDetails, serviceKey, body.eligibility);
       const slots = await residentialAvailability(pkg, body.serviceZip);
       return json(response, 200, { package: packageForClient(pkg), slots: newBookingArrivalSlots(slots) });
     }

@@ -9,7 +9,7 @@ const clone = value => JSON.parse(JSON.stringify(value));
 
 // Use the real quote, availability, eligibility, agreement and checkout code.
 // All persistence, calendar and Stripe boundaries stay in memory.
-function harness() {
+function harness(quoteAdmin) {
   const state = { bookings: [], sessions: [], slotPackages: [], slots: [
     { value: '2030-09-17T12:00:00Z', date: '2030-09-17', time: '08:00',
       label: 'Tuesday, September 17 at 8:00 AM', arrivalOptions: ['morning'], flexibleEligible: true }
@@ -28,7 +28,7 @@ function harness() {
     listAllBookings: async () => state.history || []
   };
   const deps = { './_shared': mockShared,
-    '../crm/_quote-admin': { checkSavedCheckout: async () => '' },
+    '../crm/_quote-admin': quoteAdmin || { checkSavedCheckout: async () => '' },
     '../account/_shared': { authenticatedUser: async () => null },
     './_calendar': { assertCalendarReady: async () => {}, newReservation: () => ({ attempt: 'test' }),
       attachCheckout: async () => {}, cleanupCheckout: async () => {} },

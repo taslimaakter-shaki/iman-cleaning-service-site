@@ -342,17 +342,19 @@ async function saveDiscount(body) {
   return saveEdit({ ...body, operation: 'discount', fields });
 }
 
+// Older quotes predate the shedding question. Use the original answers and
+// pricing together, never a historical rate supplied by the browser.
+function previousPetQuote(found, serviceKey) {
+  const record = found?.record;
+  const snapshot = record?.packageSnapshot;
+  if (!snapshot?.propertyPets?.fee || snapshot.petPricingVersion >= 3 || record.eligibility?.requestedService !== serviceKey) return null;
+  return require('../booking/_saved-quote').validateAndPrice(record, snapshot);
+}
+
 async function applySavedDiscount(token, pkg, revision) {
   if (!token) return pkg;
-  await checkSavedCheckout(token, undefined, revision);
-  const { decodeSavedQuote } = require('../booking/_saved-quote');
-  const found = await load('saved', decodeSavedQuote(token).quoteId);
-  if ((found.state.revision || '') !== (revision || '') || found.state.updating || found.state.fields || found.state.deletedAt) throw fail('Your quote changed. Reopen the saved quote link before continuing.', 409);
-  // Preserve the pet pricing of previously saved quotes without changing new quotes.
-  const snapshot = found.record.packageSnapshot;
-  if (snapshot && !snapshot.petPricingVersion && pkg.propertyPets?.fee && snapshot.propertyPets?.fee) {
-    pkg = require('../booking/_shared').calculateResidentialQuoteBundle(found.record.unitDetails, pkg.serviceKey, found.record.eligibility, snapshot);
-  }
+  const found = await checkedSavedQuote(token, undefined, revision || '');
+  if (pkg.petPricingVersion === 3) pkg = previousPetQuote(found, pkg.serviceKey)?.pkg || pkg;
   return require('../booking/_discount').applyPackageDiscount(pkg, found.state.manualDiscount);
 }
 
@@ -537,8 +539,8 @@ async function currentCheckout(quote, options = {}) {
   return { session: compatibleSession, previousId: revisionSessions[0]?.id || "first" };
 }
 
-async function checkSavedCheckout(token, session, revision) {
-  if (!token) return "";
+async function checkedSavedQuote(token, session, revision) {
+  if (!token) return null;
   const { assertQuoteUnused, decodeSavedQuote } = require("../booking/_saved-quote");
   const decoded = decodeSavedQuote(token);
   await assertQuoteUnused(decoded.quoteId);
@@ -548,7 +550,11 @@ async function checkSavedCheckout(token, session, revision) {
     if (session?.id) await expireStaleCheckout(session);
     throw Object.assign(fail("This quote has changed. Reopen your saved quote link to review the latest details before paying.", 409), { reviewRequired: true, reviewUrl: found.state.approvalCode && !found.state.deletedAt ? `/q/${found.state.approvalCode}` : undefined });
   }
-  return found.id;
+  return found;
 }
 
-module.exports = { bookingChanges, closeSessions, load, version, paid, validateFields, validateUnits, unitPricing, ready, saveEdit, saveDiscount, applySavedDiscount, deleteQuote, restoreQuote, resolveManaged, ensureManagedBooking, selectCustomerSchedule, guardCheckout, legacyRecord, currentCheckout, checkSavedCheckout };
+async function checkSavedCheckout(token, session, revision) {
+  return (await checkedSavedQuote(token, session, revision))?.id || "";
+}
+
+module.exports = { bookingChanges, closeSessions, load, version, paid, validateFields, validateUnits, unitPricing, ready, saveEdit, saveDiscount, applySavedDiscount, deleteQuote, restoreQuote, resolveManaged, ensureManagedBooking, selectCustomerSchedule, guardCheckout, legacyRecord, currentCheckout, checkSavedCheckout, checkedSavedQuote, previousPetQuote };

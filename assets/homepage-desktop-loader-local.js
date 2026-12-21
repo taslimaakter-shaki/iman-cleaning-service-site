@@ -13,9 +13,9 @@
       crossOrigin: "anonymous"
     },
     { src: "./assets/homepage-design-system.min.js?v=20260726-why-seo" },
-    { src: "./data.js?v=20261112-five-stars" },
+    { src: "./data.js?v=20261220-detail-cleaning" },
     { src: "./assets/homepage-chrome.min.js?v=20261001-no-why-us-menu" },
-    { src: "./assets/homepage-sections.min.js?v=20261219-circle" }
+    { src: "./assets/homepage-sections.min.js?v=20261220-detail-cleaning" }
   ];
 
   const load = (index) => {

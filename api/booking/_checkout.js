@@ -193,7 +193,8 @@ module.exports = async function handler(request, response) {
     const body = await readJsonBody(request);
     assertBookableService(body);
     const quoteAdmin = require("../crm/_quote-admin");
-    const savedQuoteId = await quoteAdmin.checkSavedCheckout(body.savedQuoteToken, undefined, body.quoteRevision || '');
+    const savedQuote = body.savedQuoteToken ? await quoteAdmin.checkedSavedQuote(body.savedQuoteToken, undefined, body.quoteRevision || '') : null;
+    const savedQuoteId = savedQuote?.id || '';
     const eligibilityZip = cleanText(body.eligibility?.serviceZip, 15);
     const pausedBorough = temporarilyPausedServiceBorough(eligibilityZip);
     if (pausedBorough) {
@@ -224,7 +225,8 @@ module.exports = async function handler(request, response) {
     let pkg = hourlyMode
       ? calculateHourlyCleaningQuote(submittedUnitDetails[0]?.hours)
       : residentialFormulaMode
-      ? calculateResidentialQuoteBundle(submittedUnitDetails, formulaServiceKey, body.eligibility)
+      ? (savedQuote && quoteAdmin.previousPetQuote(savedQuote, formulaServiceKey)?.pkg) ||
+        calculateResidentialQuoteBundle(submittedUnitDetails, formulaServiceKey, body.eligibility)
       : getPackageBundle(requestedPackageIds);
     if (!pkg) return json(response, 400, { error: "Please select a valid cleaning package." });
     if (body.savedQuoteToken) pkg = await quoteAdmin.applySavedDiscount(body.savedQuoteToken, pkg, body.quoteRevision || '');
@@ -324,7 +326,7 @@ module.exports = async function handler(request, response) {
       }
       if (recommendation.serviceKey !== pkg.serviceKey) {
         return json(response, 409, {
-          error: `Based on the property details, ${recommendation.serviceKey === "deep" ? "Deep Cleaning" : recommendation.serviceKey === "move" ? "Move-In / Move-Out Cleaning" : recommendation.serviceKey === "post" ? "Post-Construction Cleaning" : "Recurring Cleaning"} is required.`,
+          error: `Based on the property details, ${recommendation.serviceKey === "deep" ? "Deep Cleaning/Detail Cleaning" : recommendation.serviceKey === "move" ? "Move-In / Move-Out Cleaning" : recommendation.serviceKey === "post" ? "Post-Construction Cleaning" : "Recurring Cleaning"} is required.`,
           recommendedService: recommendation.serviceKey
         });
       }
@@ -450,8 +452,10 @@ module.exports = async function handler(request, response) {
         : `Unit ${unit.unitNumber}: ${unit.tierLabel}, ${unit.squareFootage} sq. ft.`)
       .join(" ");
     if (residentialFormulaMode && pkg.propertyPets) {
+      const countedPets = pkg.propertyPets.sheddingPetCount;
+      const feeSummary = countedPets == null ? "" : ` (${countedPets} counted toward the pet fee)`;
       const propertyPetSummary = pkg.propertyPets.hasPets === "yes"
-        ? `Whole property pets: ${pkg.propertyPets.petCount}; type: ${pkg.propertyPets.petType === "other"
+        ? `Whole property pets: ${pkg.propertyPets.petCount}${feeSummary}; type: ${pkg.propertyPets.petType === "other"
           ? pkg.propertyPets.otherPetType
           : pkg.propertyPets.petType === "cats-and-dogs" ? "Cats and Dogs" : pkg.propertyPets.petType}; secured during service: ${pkg.propertyPets.petsSecured}.`
         : pkg.propertyPets.previousPetBuildup === "yes"

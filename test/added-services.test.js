@@ -65,7 +65,8 @@ const {buildSections} = require('../api/booking/_confirmation-pdf');
       unit.roomConditions=Object.fromEntries(conditions.roomsForUnit(unit).map(room=>[room.id,
         Object.fromEntries(Object.keys(conditions.definitions).filter(kind=>conditions.applicable(room,kind,conditions.VERSION,serviceKey)).map(kind=>[kind,kind==='clutter'?'low':'none']))]));
       const eligibleBooking={...fixture,estimate:{...fixture.estimate,eligibility:{...fixture.estimate.eligibility,constructionFinished:'yes',contractorItemsRemoved:'yes'}}};
-      const priced=service.price(eligibleBooking,{serviceKey,unitDetails:[unit],eligibility:{propertyHasPets:'yes',propertyPetCount:1,propertyPetType:'cats',petsSecured:'yes',previousPetBuildup:'no'}});
+      const priced=service.price(eligibleBooking,{serviceKey,unitDetails:[unit],eligibility:{propertyHasPets:'yes',propertyPetCount:2,propertySheddingPetCount:1,propertyPetType:'other',propertyOtherPetType:'Rabbit and fish',petsSecured:'yes',previousPetBuildup:'no'}});
+      assert.equal(priced.pkg.propertyPets.sheddingPetCount,1);
       const base=shared.calculateResidentialQuoteBundle([unit],serviceKey,priced.eligibility);
       assert.equal(priced.pkg.promoDiscount.amountCents,Math.round((base.subtotalCents-Number(base.protectedPetSubtotalCents||0))*.05));
       assert.equal(priced.pkg.manHours,base.manHours,serviceKey+' work-hours are preserved');

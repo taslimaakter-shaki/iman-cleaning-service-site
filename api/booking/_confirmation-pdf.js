@@ -56,6 +56,7 @@ const LABELS = {
 };
 Object.assign(LABELS, {
   houseFloorSelection: "Selected floors", propertyHasPets: "Pets currently at the property",
+  propertyPetCount: "Total number of pets", propertySheddingPetCount: "Pets counted toward the pet fee",
   cabinetCount: "Cabinet doors", drawerCount: "Kitchen drawers", kitchens: "Kitchens"
 });
 

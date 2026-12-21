@@ -9,7 +9,7 @@ vm.runInNewContext(fs.readFileSync(path.join(root, '_content-boroughs.js'), 'utf
 const queens = {
   slug: 'queens-cleaning-service', borough: 'Queens',
   title: 'Queens Cleaning Service | Iman Cleaning Service NYC',
-  desc: 'Professional house, apartment, deep, moving, office, and commercial cleaning throughout Queens, NY. Fully insured cleaners and clear online pricing.',
+  desc: 'Professional house cleaning, apartment cleaning, Deep Cleaning/Detail Cleaning, moving, office, and commercial cleaning throughout Queens, NY. Fully insured cleaners and clear online pricing.',
   h1: 'Cleaning Service in Queens, NY', kicker: 'Service area · Queens',
   sub: 'Professional cleaning for Queens homes, apartments, offices, and businesses.',
   intro: 'Queens is our home base. We clean studios, apartments, co-ops, family houses, offices, stores, and rental properties across the borough with service planned around each property’s layout and access.',
@@ -17,7 +17,7 @@ const queens = {
   hoods: 'Jamaica · Flushing · Astoria · Forest Hills · Briarwood · Kew Gardens · Bayside · Sunnyside · Jackson Heights · Long Island City · Ozone Park · The Rockaways',
   services: [
     { slug: 'recurring-cleaning', name: 'Recurring cleaning', blurb: 'Routine house and apartment cleaning for a consistently comfortable home.' },
-    { slug: 'deep-cleaning', name: 'Deep cleaning', blurb: 'A detailed reset for heavier buildup, kitchens, bathrooms, and neglected areas.' },
+    { slug: 'deep-cleaning', name: 'Deep Cleaning/Detail Cleaning', blurb: 'A detailed reset for heavier buildup, kitchens, bathrooms, and neglected areas.' },
     { slug: 'move-in-move-out-cleaning', name: 'Move-in / move-out', blurb: 'Empty-home cleaning for leases, closings, handoffs, and new beginnings.' },
     { slug: 'commercial-cleaning', name: 'Commercial cleaning', blurb: 'One-time and recurring cleaning for offices, stores, clinics, and businesses.' }
   ],

@@ -13,7 +13,7 @@ window.SERVICES_RESIDENTIAL = [
     imgAlt: "Tidy, professionally cleaned New York apartment living room",
     price: "Personalized quote",
     intro: "Returning clients can book weekly, biweekly or monthly maintenance after a completed, paid cleaning. Each visit covers kitchens, bathrooms, floors and accessible surfaces.",
-    intro2: "It's built for lived-in NYC apartments and homes that get regular attention and just need it kept up — not for heavy buildup (that's a deep clean).",
+    intro2: "It's built for lived-in NYC apartments and homes that get regular attention and just need it kept up — not for heavy buildup (choose Deep Cleaning/Detail Cleaning for that).",
     includes: [
       { h: "Kitchen & dining", p: "Counters, stovetop, sink, cabinet fronts, exterior of appliances, and floors — the daily-use surfaces reset every visit." },
       { h: "Bathrooms", p: "Toilet, tub or shower, vanity, mirror, and floor disinfected and polished; towels straightened, trash out." },
@@ -21,13 +21,13 @@ window.SERVICES_RESIDENTIAL = [
     ],
     whenH: "When recurring cleaning is the right choice",
     when: [
-      "Choose recurring cleaning when the space is already in good shape and you want it to stay that way. Most clients start with one deep clean, then hold the result with biweekly visits — the most cost-effective pattern for busy NYC households.",
-      "If it's been more than a couple of months since a professional clean, or there's visible buildup in the kitchen or bath, start with a deep clean instead — we'll tell you honestly which one you need after seeing your photos."
+      "Choose recurring cleaning when the space is already in good shape and you want it to stay that way. Most clients start with Deep Cleaning/Detail Cleaning, then hold the result with biweekly visits — the most cost-effective pattern for busy NYC households.",
+      "If it's been more than a couple of months since a professional clean, or there's visible buildup in the kitchen or bath, start with Deep Cleaning/Detail Cleaning instead — we'll tell you honestly which one you need after seeing your photos."
     ],
     sideH: "Recurring clients get priority",
     sideP: "Weekly and biweekly slots are scheduled first, with the same crew wherever possible so your preferences carry over visit to visit — from Upper West Side one-bedrooms to family homes in Queens.",
     faqs: [
-      { q: "What's the difference between recurring and deep cleaning?", a: "Recurring cleaning covers the surfaces you use daily — counters, bathrooms, floors, dusting. Deep cleaning adds baseboards, vents, behind appliances, grout, and buildup removal. If your place hasn't had professional attention recently, deep first, then recurring visits to maintain." },
+      { q: "How does Recurring Cleaning differ from Deep Cleaning/Detail Cleaning?", a: "Recurring cleaning covers the surfaces you use daily — counters, bathrooms, floors, dusting. Deep Cleaning/Detail Cleaning adds baseboards, vents, behind appliances, grout, and buildup removal. If your place hasn't had professional attention recently, start with Deep Cleaning/Detail Cleaning, then schedule recurring visits." },
       { q: "Can I get the same cleaner every visit?", a: "For recurring schedules we assign a consistent crew wherever possible, so notes like \"focus on the kitchen\" or \"skip the office\" carry over automatically." },
       { q: "Do you bring supplies and equipment?", a: "Yes — professional-grade products and tools are included at every visit. If you prefer specific products for certain surfaces, leave them out and tell us." },
       { q: "How long does a routine visit take?", a: "A typical NYC one-bedroom runs 2–3 hours; larger homes get a bigger crew rather than a rushed job. We confirm timing with your quote." }
@@ -40,38 +40,38 @@ window.SERVICES_RESIDENTIAL = [
   },
   {
     slug: "deep-cleaning",
-    name: "Deep Cleaning",
-    title: "Deep Cleaning Service NYC | Iman Cleaning Service",
-    desc: "Detailed deep cleaning for NYC homes and apartments — high-touch areas, buildup, and seasonal resets in Brooklyn, Queens, and Manhattan. Clear quote before you book.",
-    h1: "Deep Cleaning Service",
+    name: "Deep Cleaning/Detail Cleaning",
+    title: "Deep Cleaning/Detail Cleaning in NYC | Iman Cleaning Service",
+    desc: "Deep Cleaning/Detail Cleaning for NYC homes and apartments — high-touch areas, buildup, and seasonal resets in Brooklyn, Queens, and Manhattan. Clear quote before you book.",
+    h1: "Deep Cleaning/Detail Cleaning",
     sub: "The full reset for apartments and homes that need more than upkeep.",
-    kicker: "Deep cleaning · the full reset",
+    kicker: "Deep Cleaning/Detail Cleaning · the full reset",
     img: "contact-kitchen-hero", imgW: 1920, imgH: 1280,
     imgAlt: "Deep-cleaned NYC kitchen with polished counters and fixtures",
     price: "Personalized quote",
     intro: "For first-time cleanings, seasonal resets, and buildup a regular visit can't touch. An insured Iman crew works the high-touch and neglected areas until the space feels new.",
-    intro2: "City apartments collect a specific kind of grime — radiator dust, window-sill soot, kitchen film. A deep clean is scoped for exactly that, and we size the team from your photos so nothing gets rushed.",
+    intro2: "City apartments collect a specific kind of grime — radiator dust, window-sill soot, kitchen film. Deep Cleaning/Detail Cleaning covers those areas, and we size the team from your photos so nothing gets rushed.",
     includes: [
       { h: "Kitchen", p: "Degreasing cabinet faces and backsplash, inside the microwave, appliance exteriors, sink and fixture polishing — oven and fridge interiors on request." },
       { h: "Bathrooms", p: "Grout and tile scrubbing, descaling glass and fixtures, full disinfection of the toilet, tub, and vanity — down to the corners a weekly clean skips." },
       { h: "Living areas & bedrooms", p: "Baseboards, door frames, vents, light switches, under and behind furniture we can safely move, and detailed dusting from ceiling line to floor." }
     ],
-    whenH: "When a deep clean is the right call",
+    whenH: "When to choose Deep Cleaning/Detail Cleaning",
     when: [
-      "Book a deep clean before your first recurring visit, after a renovation settles, ahead of hosting, or whenever a space hasn't had professional attention in months. It's the honest starting point — once the buildup is gone, recurring cleaning keeps it that way for less.",
+      "Book Deep Cleaning/Detail Cleaning before your first recurring visit, after a renovation settles, ahead of hosting, or whenever a space hasn't had professional attention in months. It's the honest starting point — once the buildup is gone, recurring cleaning keeps it that way for less.",
       "We bring professional-grade supplies and equipment, and we ask up front what you'd like us to pay extra attention to. If we missed something, tell us before we leave and we'll make it right."
     ],
     sideH: "Photos make your quote exact",
-    sideP: "Deep cleans vary more than any other service — a Chelsea studio and a three-story Brooklyn home need very different crews. Send photos with your request and the price we confirm is the price you pay.",
+    sideP: "These visits vary more than any other service — a Chelsea studio and a three-story Brooklyn home need very different crews. Send photos with your request and the price we confirm is the price you pay.",
     faqs: [
-      { q: "How is deep cleaning different from recurring cleaning?", a: "Deep cleaning covers the areas a regular visit doesn't reach — baseboards, vents, behind appliances, inside the oven and fridge on request, grout, and built-up grime in kitchens and bathrooms. It takes longer and we size the team accordingly." },
-      { q: "How long does a deep clean take in an NYC apartment?", a: "The appointment length depends on the estimate’s maximum labor-hours and the home’s actual condition. Your cleaning may be completed sooner. The maximum service duration and staffing details are shown at final checkout before payment." },
+      { q: "How does Deep Cleaning/Detail Cleaning differ from Recurring Cleaning?", a: "Deep Cleaning/Detail Cleaning covers the areas a regular visit doesn't reach — baseboards, vents, behind appliances, inside the oven and fridge on request, grout, and built-up grime in kitchens and bathrooms. It takes longer and we size the team accordingly." },
+      { q: "How long does Deep Cleaning/Detail Cleaning take in an NYC apartment?", a: "The appointment length depends on the estimate’s maximum labor-hours and the home’s actual condition. Your cleaning may be completed sooner. The maximum service duration and staffing details are shown at final checkout before payment." },
       { q: "Do I get the exact price before you start?", a: "Yes. Submit the quote request with your space details, and we confirm the scope and total before anything is booked." }
     ],
     ctaKicker: "Ready for the reset",
-    ctaH: "Send photos, get your deep-clean price, then decide.",
+    ctaH: "Send photos, get your price, then decide.",
     ctaP: "No commitment until you approve the quote. We confirm the scope, timing, and team size before anything is booked.",
-    ctaBtn: "Get my deep-clean quote",
+    ctaBtn: "Get my quote",
     related: ["recurring-cleaning", "post-construction-cleaning", "move-in-move-out-cleaning"]
   },
   {

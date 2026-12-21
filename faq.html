@@ -56,8 +56,8 @@
 <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
-<script src="./_ds_bundle.js?v=20261001-nav-syntax-fix"></script>
-<script src="./data.js?v=20261001-remove-queens-page"></script>
+<script src="./_ds_bundle.js?v=20261220-detail-cleaning"></script>
+<script src="./data.js?v=20261220-detail-cleaning"></script>
 <script type="text/babel" src="./chrome.jsx?v=20260929-instant-quote-cta"></script>
 <script type="text/babel">
 const mount = () => {
@@ -119,8 +119,8 @@ const mount = () => {
       questions: [
         { q: "What is included in Recurring Cleaning?", a: "Recurring Cleaning covers routine dusting, vacuuming, mopping, kitchen and bathroom cleaning, making beds, emptying trash, and cleaning commonly used surfaces." },
         { q: "Is Recurring Cleaning right for me?", a: "Recurring Cleaning is ideal for homes that receive regular maintenance and do not require heavy scrubbing or buildup removal." },
-        { q: "What is Deep Cleaning?", a: "Deep Cleaning includes routine cleaning plus added attention to baseboards, bathroom scrubbing, kitchen degreasing, light fixtures, doors, extra dust removal, and detailed surfaces." },
-        { q: "When should I choose Deep Cleaning?", a: "Choose Deep Cleaning when the home has not been professionally cleaned recently, has noticeable dust or buildup, needs preparation for guests, or is starting recurring service." },
+        { q: "What is Deep Cleaning/Detail Cleaning?", a: "It includes routine cleaning plus added attention to baseboards, bathroom scrubbing, kitchen degreasing, light fixtures, doors, extra dust removal, and detailed surfaces." },
+        { q: "When should I choose Deep Cleaning/Detail Cleaning?", a: "Choose this service when the home has not been professionally cleaned recently, has noticeable dust or buildup, needs preparation for guests, or is starting recurring service." },
         { q: "What is included in Move-In or Move-Out Cleaning?", a: "This service prepares an empty home for its next occupant and may include cabinets, drawers, kitchens, bathrooms, floors, baseboards, interior windows, dust removal, and appliance exteriors." },
         { q: "Do I need to remove my belongings before a move cleaning?", a: "Yes. For the best results, the property should be empty before a move-in or move-out cleaning appointment." },
       ],
@@ -144,7 +144,7 @@ const mount = () => {
       kicker: "Before the crew arrives",
       questions: [
         { q: "What additional services can I request?", a: "Available extras may include interior refrigerator or oven cleaning, interior cabinets, wall cleaning, appliance cleaning, and laundry. The options shown depend on the service and rooms selected; your quote lists every chosen extra." },
-        { q: "Can you clean homes with pets?", a: "Yes. Disclose pets and pet-related conditions during the quote. A pet-related cleaning fee may apply once per property when visible pet hair or other pet-related buildup requires additional work." },
+        { q: "Can you clean homes with pets?", a: "Yes. We calculate one pet fee for the whole property. Cats and dogs count automatically. If you select Other, we’ll ask whether your pets shed hair and count only those that do." },
         { q: "Should pets be secured?", a: "Yes. Keep pets safely secured away from the work area. The team may refuse or stop service if an unsecured pet creates a safety risk." },
         { q: "Should I tidy up before cleaners arrive?", a: "Light tidying helps us spend more time cleaning instead of organizing." },
         { q: "Do I need to provide water or electricity?", a: "Yes. Running water and electricity must be available during the appointment." },

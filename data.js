@@ -21,7 +21,7 @@ window.IMAN_DATA = {
       href: "./recurring-cleaning.html",
     },
     {
-      title: "Deep Cleaning",
+      title: "Deep Cleaning/Detail Cleaning",
       price: "Personalized quote",
       image: "./contact-kitchen-hero.jpg",
       blurb: "First-time cleanings, seasonal resets, and heavier buildup.",
@@ -67,7 +67,7 @@ window.IMAN_DATA = {
       imageWidth: 900,
       imageHeight: 600,
       services: [
-        { name: "Deep Cleaning", price: "Request a personalized quote", href: "./deep-cleaning.html" },
+        { name: "Deep Cleaning/Detail Cleaning", price: "Request a personalized quote", href: "./deep-cleaning.html" },
         { name: "Move-In / Move-Out", price: "Request a personalized quote", href: "./move-in-move-out-cleaning.html" },
         { name: "Residential Post-Construction Cleaning", price: "Request a personalized quote", href: "./post-construction-cleaning.html" },
         { name: "Hourly Organization Service", price: "Request a personalized quote", href: "./book-now.html?service=hourly" },

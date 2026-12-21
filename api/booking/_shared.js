@@ -42,7 +42,7 @@ const SERVICES = {
     }
   },
   deep: {
-    label: "Deep Cleaning",
+    label: "Deep Cleaning/Detail Cleaning",
     prices: {
       studio_1bath: 300,
       "1bed_1bath": 400,
@@ -231,7 +231,7 @@ const FORMULA_SERVICES = {
     separateLivingDining: 100
   },
   deep: {
-    label: "Deep Cleaning",
+    label: "Deep Cleaning/Detail Cleaning",
     roomRate: 80,
     halfBathroomRate: 60,
     kitchenRate: movingKitchens.BASE_PRICE,
@@ -266,10 +266,20 @@ function kitchenRateFor(serviceKey, pricingVersion = 0, itemizedMove = false) {
   return FORMULA_SERVICES[serviceKey].kitchenRate;
 }
 
-// Price once on the complete pretax cleaning subtotal. Only money amounts
-// belong in the quote, including the protected amounts used by promotions.
-function petCleaningFee(cleaningSubtotalCents, petCount) {
-  const feeCents = Math.round(cleaningSubtotalCents * (petCount > 2 ? 15 : 10) / 100);
+function sheddingPetCount(type, value, total) {
+  if (type !== "other") return total;
+  if (typeof value !== "number" && !(typeof value === "string" && /^\d+$/.test(value.trim()))) {
+    throw Object.assign(new Error("Enter how many pets shed hair or fur. Enter 0 if none shed."), { statusCode: 400 });
+  }
+  return wholeNumber(value, "number of pets that shed hair or fur", total);
+}
+
+// Price once on the complete pretax cleaning subtotal. Version 2 quotes
+// counted all pets and also charged for previous pet buildup on moving jobs.
+function petCleaningFee(cleaningSubtotalCents, count, version = 3) {
+  const percent = version === 2 ? (count > 2 ? 15 : 10) : Math.min(count, 3) * 5;
+  if (!percent) return null;
+  const feeCents = Math.round(cleaningSubtotalCents * percent / 100);
   const taxCents = Math.round(feeCents * NY_SALES_TAX_RATE);
   return {
     label: "Pet fee",
@@ -282,7 +292,7 @@ function petCleaningFee(cleaningSubtotalCents, petCount) {
 function calculateResidentialUnitPrice(unit = {}, unitIndex = 0, serviceKey = "standard", eligibility = {}) {
   const service = FORMULA_SERVICES[serviceKey];
   if (!service) {
-    throw Object.assign(new Error("Choose Recurring, Deep, Move-Out, or Post-Construction Cleaning."), { statusCode: 400 });
+    throw Object.assign(new Error("Choose Recurring Cleaning, Deep Cleaning/Detail Cleaning, Move-Out Cleaning, or Post-Construction Cleaning."), { statusCode: 400 });
   }
   const unitNumber = unitIndex + 1;
   const bedrooms = wholeNumber(unit.bedrooms, `the number of bedrooms in Unit ${unitNumber}`, 20);
@@ -350,6 +360,7 @@ function calculateResidentialUnitPrice(unit = {}, unitIndex = 0, serviceKey = "s
   }
   const hasPets = yesNo(unit.hasPets || "no", `whether there are pets in Unit ${unitNumber}`);
   let petCount = 0;
+  let sheddingCount = 0;
   let petType = "";
   let otherPetType = "";
   if (hasPets === "yes") {
@@ -367,6 +378,7 @@ function calculateResidentialUnitPrice(unit = {}, unitIndex = 0, serviceKey = "s
         throw Object.assign(new Error(`Enter the type of pet in Unit ${unitNumber}.`), { statusCode: 400 });
       }
     }
+    sheddingCount = sheddingPetCount(petType, unit.sheddingPetCount, petCount);
   }
 
   const excludeKitchenItems = kitchens > 0 && serviceKey === "move" && !itemizedMove
@@ -551,9 +563,9 @@ function calculateResidentialUnitPrice(unit = {}, unitIndex = 0, serviceKey = "s
   const pricedAddOns = addOns.filter(Boolean);
   const basePrice = baseItems.reduce((total, item) => total + item.amount, 0);
   let addOnTotal = pricedAddOns.reduce((total, item) => total + item.amount, 0);
-  if (hasPets === "yes") {
+  if (sheddingCount > 0) {
     const cleaning = inclusiveTaxBreakdown((basePrice + addOnTotal) * 100);
-    const fee = petCleaningFee(cleaning.subtotalCents, petCount);
+    const fee = petCleaningFee(cleaning.subtotalCents, sheddingCount);
     pricedAddOns.push({
       key: "pet_fee", ...fee,
       description: "Extra time for removing pet hair, dander, and pet-related buildup from accessible surfaces."
@@ -577,6 +589,7 @@ function calculateResidentialUnitPrice(unit = {}, unitIndex = 0, serviceKey = "s
     livingDining,
     hasPets,
     petCount,
+    ...(hasPets === "yes" ? { sheddingPetCount: sheddingCount } : {}),
     petType,
     otherPetType,
     moldBathrooms,
@@ -805,7 +818,7 @@ function assertResidentialDayFits(pkg, zip, allowSplit = false) {
 function calculateResidentialQuoteBundle(unitDetails = [], serviceKey = "standard", eligibility = {}, savedPackage = null) {
   const service = FORMULA_SERVICES[serviceKey];
   if (!service) {
-    throw Object.assign(new Error("Choose Recurring, Deep, Move-Out, or Post-Construction Cleaning."), { statusCode: 400 });
+    throw Object.assign(new Error("Choose Recurring Cleaning, Deep Cleaning/Detail Cleaning, Move-Out Cleaning, or Post-Construction Cleaning."), { statusCode: 400 });
   }
   if (!Array.isArray(unitDetails) || !unitDetails.length || unitDetails.length > 10 || unitDetails.some(unit => !unit || typeof unit !== "object" || Array.isArray(unit))) {
     throw Object.assign(new Error("Complete the pricing questions for every residential unit."), { statusCode: 400 });
@@ -902,10 +915,13 @@ function calculateResidentialQuoteBundle(unitDetails = [], serviceKey = "standar
   } else if (serviceKey === "move") {
     previousPetBuildup = yesNo(eligibility?.previousPetBuildup || "no", "whether pet-related buildup is present");
   }
-  // Only a stored snapshot may select the former per-pet or flat fee. Both
-  // were included in the original price before allocating inclusive tax.
+  // Only a stored snapshot may select an older fee. Keep the version even
+  // when no pets shed, so reopening a zero-fee quote never adds a legacy fee.
   const hasPetCleaning = propertyHasPets === "yes" || previousPetBuildup === "yes";
-  const historicalFee = hasPetCleaning && savedPackage && !savedPackage.petPricingVersion;
+  const petPricingVersion = savedPackage ? savedPackage.petPricingVersion : 3;
+  const sheddingCount = propertyHasPets === "yes" && petPricingVersion === 3
+    ? sheddingPetCount(propertyPetType, eligibility.propertySheddingPetCount, propertyPetCount) : 0;
+  const historicalFee = hasPetCleaning && !petPricingVersion;
   const legacyPetPricing = historicalFee && savedPackage.protectedPetFeeCents === undefined;
   const addPropertyPetFee = (fee) => {
     units[0].addOns.push({
@@ -1025,7 +1041,9 @@ function calculateResidentialQuoteBundle(unitDetails = [], serviceKey = "standar
     if (usesRoomConditions) unit.manHours += area.amount / MAN_HOUR_RATE;
   });
   const cleaningSubtotalCents = originalTaxBreakdown.subtotalCents + dustAdjustment.amountCents + buildupAdjustment.amountCents + clutterAdjustment.amountCents + moldAdjustment.amountCents;
-  const newPetFee = hasPetCleaning && !historicalFee ? petCleaningFee(cleaningSubtotalCents, propertyPetCount) : null;
+  const newPetFee = hasPetCleaning && !historicalFee
+    ? petCleaningFee(cleaningSubtotalCents, petPricingVersion === 2 ? propertyPetCount : sheddingCount, petPricingVersion)
+    : null;
   if (newPetFee) addPropertyPetFee(newPetFee);
   const petItem = units[0].addOns.find(item => item.key === "property_pet_fee");
   const baseLaborHours = roundUpToHalfHour((basePrice + originalAddOnTotal + (newPetFee?.amount || 0)) / MAN_HOUR_RATE);
@@ -1079,12 +1097,13 @@ function calculateResidentialQuoteBundle(unitDetails = [], serviceKey = "standar
     buildupAdjustment,
     clutterAdjustment,
     moldAdjustment,
-    ...(newPetFee ? { petPricingVersion: 2 } : {}),
+    ...(petPricingVersion ? { petPricingVersion } : {}),
     protectedPetFeeCents: legacyPetPricing ? 0 : Math.round((petItem?.amount || 0) * 100),
     protectedPetSubtotalCents: legacyPetPricing ? 0 : Math.round((petItem?.preTaxAmount || 0) * 100),
     propertyPets: {
       hasPets: propertyHasPets,
       petCount: propertyPetCount,
+      ...(petPricingVersion === 3 ? { sheddingPetCount: sheddingCount } : {}),
       petType: propertyPetType,
       otherPetType: propertyOtherPetType,
       petsSecured,
@@ -1421,13 +1440,13 @@ function recommendResidentialService(eligibility = {}) {
     return { type: "instant", serviceKey: "move", reason: "An empty property being prepared before or after a move qualifies for Move-In / Move-Out Cleaning." };
   }
   if (requestedService === "details") {
-    return { type: "instant", serviceKey: "deep", reason: "Deep Cleaning is the closest available option for added attention to buildup and priority areas." };
+    return { type: "instant", serviceKey: "deep", reason: "Deep Cleaning/Detail Cleaning is the closest available option for added attention to buildup and priority areas." };
   }
   if (["heavy", "average"].includes(condition) || ["three_to_six_months", "over_six_months", "never"].includes(lastCleaned)) {
-    return { type: "instant", serviceKey: "deep", reason: "The cleaning history or buildup reported is best handled with Deep Cleaning." };
+    return { type: "instant", serviceKey: "deep", reason: "The cleaning history or buildup reported is best handled with Deep Cleaning/Detail Cleaning." };
   }
   if (requestedService === "deep") {
-    return { type: "instant", serviceKey: "deep", reason: "The customer selected Deep Cleaning for a more thorough top-to-bottom service." };
+    return { type: "instant", serviceKey: "deep", reason: "The customer selected Deep Cleaning/Detail Cleaning for a more thorough top-to-bottom service." };
   }
   if (requestedService === "standard") {
     return { type: "instant", serviceKey: "standard", reason: "The customer selected Standard Cleaning, and the reported condition qualifies for it." };

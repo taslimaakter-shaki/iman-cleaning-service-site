@@ -253,11 +253,17 @@ async function handler(request, response) {
     const body = await readJsonBody(request);
     if (body.rushFeeAccepted !== true) return json(response, 400, { error: "Please acknowledge the $100 same-day rush fee." });
     const customer = cleanCustomer(body.customer);
-    const { eligibility, serviceKey, unitDetails, pkg: originalPackage } = validateAndPrice(body);
-    assertResidentialDayFits(originalPackage, eligibility.serviceZip);
     const savedQuoteUrl = validSavedQuoteUrl(body.savedQuoteUrl, request);
     const token = new URL(savedQuoteUrl).searchParams.get('quote');
-    let pkg = await require('../crm/_quote-admin').applySavedDiscount(token, originalPackage, body.quoteRevision || '');
+    const quoteAdmin = require('../crm/_quote-admin');
+    let previous;
+    if (body.eligibility?.propertyHasPets === "yes" && body.eligibility.propertySheddingPetCount == null) {
+      const saved = await quoteAdmin.checkedSavedQuote(token, undefined, body.quoteRevision || '');
+      previous = quoteAdmin.previousPetQuote(saved, body.eligibility.requestedService);
+    }
+    const { eligibility, serviceKey, unitDetails, pkg: originalPackage } = previous || validateAndPrice(body);
+    assertResidentialDayFits(originalPackage, eligibility.serviceZip);
+    let pkg = await quoteAdmin.applySavedDiscount(token, originalPackage, body.quoteRevision || '');
     if (serviceKey === "recurring") {
       const recurring = require('./_recurring-discount');
       const plan = recurring.verifyRecurringDiscount(await listAllBookings({ complete: true }), {

@@ -549,28 +549,28 @@ ANSWER: Pets can be at the property, but they need to be secured away from the w
 ANSWER: Yes, please keep pets safely secured away from the work areas. Aggressive or disruptive pets must not put the team at risk.
 
 7.03 QUESTION: Do you charge extra for pets?
-ANSWER: Yes. If pet cleaning applies, you’ll see one pet fee for the property in your quote.
+ANSWER: Cats and dogs count automatically. Other pets count only if they shed hair or fur. Your quote shows one fee for the whole property.
 
 7.04 QUESTION: What is the pet-hair fee?
 ANSWER: The amount depends on your cleaning needs. You can review the pet fee in your itemized quote before booking.
 
 7.05 QUESTION: How is the pet fee calculated?
-ANSWER: The fee depends on the cleaning you select and the number of pets at the property. Your quote shows the exact dollar amount.
+ANSWER: The fee depends on the cleaning you select and the number of cats, dogs, and other pets that shed. Your quote shows the exact dollar amount.
 
 7.06 QUESTION: Does every pet have a fee?
-ANSWER: Please include all pets when you request a quote. The quote shows one fee for the property, even when you have several pets.
+ANSWER: Include all pets when you request a quote. Cats and dogs count automatically. If you select Other, we ask about shedding.
 
 7.07 QUESTION: Does the fee apply to pets without shedding hair?
-ANSWER: Please include your pets on the form. If you have questions about the fee for a pet that doesn’t shed, our team can review your quote before you book.
+ANSWER: Cats and dogs count automatically. For other pets, there’s no fee if they don’t shed.
 
 7.08 QUESTION: I have one dog—what will the fee be?
-ANSWER: Enter one dog on the quote form. You’ll see the pet fee with your cleaning price before you book.
+ANSWER: Enter one pet and select Dogs. The quote will show the fee before you book.
 
 7.09 QUESTION: I have two cats—what will the fee be?
-ANSWER: Enter both cats on the quote form. You’ll see one pet fee covering both cats.
+ANSWER: Enter two pets and select Cats. Both cats count toward the fee shown in your quote.
 
 7.10 QUESTION: I have three pets—how much additional cleaning is included?
-ANSWER: Enter all three pets on the quote form. The quote includes time for pet-related cleaning in the total service time.
+ANSWER: Enter three pets and choose the pet type. Only Other asks about shedding. Your quote includes any extra time for pet hair in the total service time.
 
 7.11 QUESTION: What does additional pet cleaning cover?
 ANSWER: It allows extra time for pet hair, dander, and related buildup on accessible surfaces. It does not automatically include pet-waste cleanup, upholstery shampooing, or odor restoration.

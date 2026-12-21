@@ -36,7 +36,7 @@ function price(booking, draft = {}) {
     unitCount: unitDetails.length, houseFloorSelection: input.houseFloorSelection || saved.houseFloorSelection || [],
     roomConditionVersion: require('../../booking-conditions').VERSION,
     ...(serviceKey === 'move' ? { movingKitchenPricingVersion: require('../../booking-moving-kitchens').VERSION } : {}) };
-  for (const key of ['propertyHasPets','propertyPetCount','propertyPetType','propertyOtherPetType','petsSecured','previousPetBuildup']) eligibility[key] = input[key] ?? saved[key];
+  for (const key of ['propertyHasPets','propertyPetCount','propertySheddingPetCount','propertyPetType','propertyOtherPetType','petsSecured','previousPetBuildup']) eligibility[key] = input[key] ?? saved[key];
   const basePackage = serviceKey === 'hourly' ? shared.calculateHourlyCleaningQuote(unitDetails[0].hours)
     : shared.calculateResidentialQuoteBundle(unitDetails, serviceKey, eligibility);
   // This is work added to an existing booking. Apply the established returning

@@ -84,7 +84,7 @@ function HomeSeoIntro() {
   return (
     <section className="home-seo-intro" aria-label="NYC cleaning services">
       <div className="ds-shell home-seo-intro-inner">
-        <p>Iman Cleaning Service LLC provides residential and commercial cleaning in Brooklyn, Queens, and Manhattan, including recurring, deep, move-in, move-out, and post-construction cleaning.</p>
+        <p>Iman Cleaning Service LLC provides residential and commercial cleaning in Brooklyn, Queens, and Manhattan, including Recurring Cleaning, Deep Cleaning/Detail Cleaning, Moving Cleaning, and Post-Construction Cleaning.</p>
       </div>
     </section>
   );
@@ -117,6 +117,10 @@ function ServiceCategoryAccordion({ category }) {
   const [isOpen, setIsOpen] = React.useState(false);
   const panelId = `service-category-${category.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   const displayPrice = () => "Request a personalized quote";
+  const displayName = (name) => {
+    const splitAt = name.search(/\/(?=\S)/) + 1;
+    return splitAt ? <>{name.slice(0, splitAt)}<wbr />{name.slice(splitAt)}</> : name;
+  };
 
   return (
     <article className={`service-category-accordion${isOpen ? " is-open" : ""}`}>
@@ -154,7 +158,7 @@ function ServiceCategoryAccordion({ category }) {
             <li key={service.name}>
               <a href={service.href || "#"}>
                 <span>
-                  <strong>{service.name}</strong>
+                  <strong>{displayName(service.name)}</strong>
                   <small>{displayPrice(service.price)}</small>
                 </span>
                 <Icon name="arrow" size={18} />
@@ -430,8 +434,8 @@ function HelpHighlights() {
                 <p>We serve Brooklyn, Queens, and Manhattan. Enter your ZIP code to confirm availability for your address.</p>
               </details>
               <details>
-                <summary>What is the difference between recurring and deep cleaning?</summary>
-                <p>Recurring cleaning covers routine upkeep for returning clients after a completed, paid visit. Deep cleaning is designed for heavier buildup and areas that require more detailed attention.</p>
+                <summary>How does Recurring Cleaning differ from Deep Cleaning/Detail Cleaning?</summary>
+                <p>Recurring cleaning covers routine upkeep for returning clients after a completed, paid visit. Deep Cleaning/Detail Cleaning targets heavier buildup and areas that require more detailed attention.</p>
               </details>
             </div>
             <a className="home-help-link" href="./faq.html">View All FAQs <span aria-hidden="true">→</span></a>

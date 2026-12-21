@@ -1,7 +1,7 @@
-const AGREEMENT_VERSION = "2026-12-19-service-agreement-v4";
+const AGREEMENT_VERSION = "2026-12-20-service-agreement-v5";
 const WALKTHROUGH_VERSION = "2026-12-19-inspection-reclean-v2";
 const PREVIOUS_VERSION = "2026-12-18-inspection-reclean-v1";
-const INSPECTION_VERSIONS = [AGREEMENT_VERSION, "2026-12-19-service-agreement-v3", WALKTHROUGH_VERSION, PREVIOUS_VERSION];
+const INSPECTION_VERSIONS = [AGREEMENT_VERSION, "2026-12-19-service-agreement-v4", "2026-12-19-service-agreement-v3", WALKTHROUGH_VERSION, PREVIOUS_VERSION];
 const WALKTHROUGH_POLICY_VERSION = "2026-12-19-walkthrough-v1";
 const POLICY_VERSION = "2026-12-19-guarantee-v1";
 const QUESTION = "Will you or a designated representative be available for a final walkthrough?";

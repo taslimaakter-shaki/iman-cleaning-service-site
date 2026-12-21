@@ -19,6 +19,7 @@ const { emptyUnitDetails, homeDetailsPage, setDetailNumber, renderDetailOptions,
   section("const setDetailNumber =", "const buildHomeNumber ="),
   "({ emptyUnitDetails, homeDetailsPage, setDetailNumber, renderDetailOptions, pricingDetailQuestions })"
 ].join("\n"), {
+  Option: function(label, value) { Object.assign(this, { label, value }); }, invalidateDownstreamAfterEdit() {},
   state, crmQuoteMode: false, window: { ImanMovingKitchens: kitchens },
   document: { querySelector() {}, createElement: tag => ({
     dataset: {}, append() {}, setAttribute(key, text) {
@@ -228,7 +229,45 @@ for (const service of ["deep", "move", "post", "recurring"]) {
   assert.deepEqual(questions.slice(questions.indexOf("propertyHasPets")), [
     "propertyHasPets", "petsSecured", "propertyPetCount", "propertyPetType"
   ]);
-  details.propertyHasPets = "no";
+  const question = key => pricingDetailQuestions(details, service, 1).find(q => q.key === key);
+  setDetailNumber(details, question("propertyPetCount"), "1");
+  assert.deepEqual(Array.from(question("propertyPetType").options, o => o.label), ["Cats", "Dogs", "Cats and Dogs", "Other"]);
+  const render = key => {
+    const options = [];
+    renderDetailOptions(details, question(key), { append(button) { options.push(button); }, replaceChildren() {}, setAttribute() {} }, () => {});
+    return options;
+  };
+  const choose = (key, value) => render(key).find(button => button.dataset.standardDetailAnswer === value).click();
+  for (const type of ["cats", "dogs", "cats-and-dogs"]) {
+    choose("propertyPetType", type);
+    assert.equal(details.propertySheddingPetCount, "1");
+    assert.ok(!keys(1).includes("propertySheddingPetCount"));
+    setDetailNumber(details, question("propertyPetCount"), "2");
+    assert.equal(details.propertySheddingPetCount, "2");
+    setDetailNumber(details, question("propertyPetCount"), "1");
+  }
+  choose("propertyPetType", "other");
+  assert.equal(details.propertySheddingPetCount, "");
+  assert.deepEqual(keys(1).slice(-2), ["propertyPetType", "propertySheddingPetCount"]);
+  assert.equal(question("propertySheddingPetCount").question, "Does it shed hair?");
+  assert.deepEqual(Array.from(question("propertySheddingPetCount").options, o => o.label), ["Yes", "No"]);
+  choose("propertySheddingPetCount", "0");
+  assert.equal(details.propertySheddingPetCount, "0");
+  setDetailNumber(details, question("propertyPetCount"), "3");
+  assert.equal(details.propertySheddingPetCount, "");
+  assert.equal(question("propertySheddingPetCount").question, "Do they shed hair?");
+  choose("propertySheddingPetCount", "3");
+  assert.equal(details.propertySheddingPetCount, "3");
+  const partial = render("propertySheddingPetCount").at(-1);
+  partial.value = "1";
+  partial.change();
+  assert.equal(details.propertySheddingPetCount, "1");
+  choose("propertyPetType", "dogs");
+  assert.equal(details.propertySheddingPetCount, "3");
+  assert.ok(!keys(1).includes("propertySheddingPetCount"));
+  choose("propertyHasPets", "no");
+  assert.equal(details.propertySheddingPetCount, "");
+  assert.ok(!keys(1).includes("propertySheddingPetCount"));
   assert.ok(!keys(1).includes("petsSecured"));
 }
 console.log("Home details progression, edits, room limits, drafts and multi-floor service branches passed.");

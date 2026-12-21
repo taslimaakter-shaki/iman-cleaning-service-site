@@ -1219,7 +1219,7 @@ window.IMAN_DATA = {
     points: ["Kitchens, baths, bedrooms & living areas", "Weekly, biweekly or monthly after a paid initial visit"],
     href: "./recurring-cleaning.html"
   }, {
-    title: "Deep Cleaning",
+    title: "Deep Cleaning/Detail Cleaning",
     price: "Personalized quote",
     image: "../../contact-kitchen-hero.jpg",
     blurb: "First-time cleanings, seasonal resets, and heavier buildup.",
@@ -1284,7 +1284,7 @@ window.IMAN_DATA = {
       price: "Request a personalized quote",
       href: "./recurring-cleaning.html"
     }, {
-      name: "Deep Cleaning",
+      name: "Deep Cleaning/Detail Cleaning",
       price: "Request a personalized quote",
       href: "./service-detail.html"
     }, {
@@ -2020,7 +2020,7 @@ window.IMAN_DATA = {
     points: ["Kitchens, baths, bedrooms & living areas", "Weekly, biweekly or monthly after a paid initial visit"],
     href: "./recurring-cleaning.html"
   }, {
-    title: "Deep Cleaning",
+    title: "Deep Cleaning/Detail Cleaning",
     price: "Personalized quote",
     image: "../../contact-kitchen-hero.jpg",
     blurb: "First-time cleanings, seasonal resets, and heavier buildup.",
@@ -2085,7 +2085,7 @@ window.IMAN_DATA = {
       price: "Request a personalized quote",
       href: "./recurring-cleaning.html"
     }, {
-      name: "Deep Cleaning",
+      name: "Deep Cleaning/Detail Cleaning",
       price: "Request a personalized quote",
       href: "./service-detail.html"
     }, {

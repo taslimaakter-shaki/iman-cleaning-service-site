@@ -26,7 +26,7 @@ const browser = vm.createContext({
   document: { querySelector: () => ({}) }, wizardDialog: null,
   qualificationCompleteOverlay: overlay, qualificationCompleteTimer: 0,
   closeQualificationComplete() { overlay.hidden = true; },
-  recurringDetailsMode: false, recurringFirstVisit: {}, repeatVerification: {},
+  recurringDetailsMode: false, recurringFirstVisit: {}, repeatVerification: {}, repeatPetQuestion: {},
   finishServiceList() { propertyShown = true; },
   revealServiceAnswer() { vm.runInContext('syncRecurringDetails()', browser); },
   resetRepeatVerification: noop, invalidateDownstreamAfterEdit: noop,
@@ -46,6 +46,7 @@ const browser = vm.createContext({
 async function run() {
   const next = vm.runInContext([
     section('  const preset =', '  const serviceAddress ='),
+    section('  const otherPetSheddingQuestion =', '  const pricingDetailQuestions ='),
     section('  const recurringServiceStep =', '  recurringManualEntry.addEventListener'),
     section('  const showQualificationComplete =', '  const showQuoteContact ='),
     section('  const enterRecurringDetails =', '  const enterServiceQuestions ='),
@@ -90,6 +91,60 @@ async function run() {
   draft.fields.recurringOrderNumber = '12345678';
   draft.fields.recurringPlan = 'weekly';
   assert.equal(normalizeDraft(draft), draft);
+  draft.state.package = { petPricingVersion: 2, propertyPets: { fee: 30 } };
+  draft.state.unitDetails[0].propertyHasPets = 'yes';
+  const review = normalizeDraft(draft);
+  assert.equal(review.view.quoteDetailsMode, true);
+  assert.equal(review.state.package, undefined, 'Review pet type before showing another price for an unsaved draft');
+  assert.equal(review.state.unitDetails[0].bedrooms, 2);
+  draft.state.savedQuoteUrl = '/book-now.html?quote=old';
+  assert.equal(normalizeDraft(draft), draft, 'A saved quote keeps its active price');
+
+  // A verified repeat visit can predate the shedding question. Collect the
+  // missing answer without sending a second verification code.
+  let petType = 'other', choose;
+  const heading = {}, options = { querySelector: noop };
+  browser.repeatPetQuestion.querySelector = selector => selector === 'h2' ? heading : options;
+  browser.renderDetailOptions = (pets, question, container, onAnswer) => {
+    assert.equal(container, options);
+    choose = value => { pets[question.key] = value; onAnswer(); };
+  };
+  fields.recurringRepeatCode = { value: '123456' };
+  browser.form.querySelectorAll = () => [];
+  let verified = 0, appointmentStep;
+  Object.assign(browser, {
+    recurringDetailsMode: true, recurringRepeatChallenge: 'test', verifiedRepeatDetails: null,
+    requireQuoteEmail: () => true, applyServiceZip: noop, syncQuotedServiceCopy: noop,
+    syncServiceList: () => vm.runInContext('syncRecurringDetails()', browser),
+    loadSchedulerSlots: noop, goToStep: step => { appointmentStep = step; },
+    fetch: async url => {
+      if (url === '/api/booking/manage') {
+        verified++;
+        return { ok: true, json: async () => ({ token: 'verified' }) };
+      }
+      return { ok: true, json: async () => ({ plan: 'weekly', customer: { zip: '11421' }, unitDetails: [{}],
+        eligibility: { propertyHasPets: 'yes', propertyPetType: petType, propertyPetCount: 1 } }) };
+    },
+    availabilityRequest: async () => ({ ok: true, json: async () => ({ slots: [], package: {} }) })
+  });
+  await next();
+  assert.equal(browser.repeatPetQuestion.hidden, false);
+  assert.equal(heading.textContent, 'Does it shed hair?');
+  await next();
+  assert.equal(appointmentStep, undefined);
+  choose('0');
+  await next();
+  assert.equal(appointmentStep, 3, message);
+  assert.equal(browser.state.eligibility.propertySheddingPetCount, '0');
+  assert.equal(verified, 1);
+  for (petType of ['cats', 'dogs', 'cats-and-dogs']) {
+    browser.recurringDetailsMode = true;
+    browser.recurringRepeatChallenge = 'repeat';
+    appointmentStep = undefined;
+    await next();
+    assert.equal(appointmentStep, 3, 'Cats and dogs go straight to appointments');
+    assert.equal(browser.state.eligibility.propertySheddingPetCount, 1);
+  }
   console.log('Recurring direct link requires a previous order and plan. Incomplete drafts return to verification.');
 }
 

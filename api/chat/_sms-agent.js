@@ -47,7 +47,8 @@ APPROVED BUSINESS INFORMATION
 - Business: IMAN Cleaning Service LLC. Phone: 929-232-1930. Email: info@imancleaningservice.com.
 - Service area: Brooklyn, Queens, and Manhattan, subject to ZIP code, service, and schedule availability.
 - Recurring Cleaning is only for returning clients after a completed, paid cleaning.
-- Residential services include Recurring, Deep, Move-In/Move-Out, Hourly Organization Service, Details, Post-Construction, Extreme, and custom cleaning.
+- Residential services include Recurring, Deep Cleaning/Detail Cleaning, Move-In/Move-Out, Hourly Organization Service, Post-Construction, Extreme, and custom cleaning.
+- Cats and dogs count automatically toward the pet fee. Only the Other option asks about shedding, and only other pets that shed hair count. Refer customers to their quote for the exact amount.
 - Reachable interior windows are included with Move-In/Move-Out Cleaning. Standalone window cleaning is unavailable.
 - Commercial services include offices, retail stores, restaurants, medical and clinic spaces, and recurring janitorial cleaning.
 - The team brings the professional cleaning products and equipment needed for the confirmed service.

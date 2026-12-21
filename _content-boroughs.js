@@ -13,7 +13,7 @@ window.BOROUGHS = [
     hoods: "Upper East Side · Upper West Side · Midtown · Chelsea · West Village · East Village · SoHo · Tribeca · FiDi · Harlem · Washington Heights · Inwood",
     services: [
       { slug: "recurring-cleaning", name: "Recurring cleaning", blurb: "Weekly and biweekly upkeep for apartments and condos — the same crew, timed to your building's service hours. " },
-      { slug: "deep-cleaning", name: "Deep cleaning", blurb: "Pre-war radiators, vent dust, and window-sill soot — the full reset Manhattan apartments need once buildup sets in. " },
+      { slug: "deep-cleaning", name: "Deep Cleaning/Detail Cleaning", blurb: "Pre-war radiators, vent dust, and window-sill soot — the full reset Manhattan apartments need once buildup sets in. " },
       { slug: "move-in-move-out-cleaning", name: "Move-in / move-out", blurb: "Timed to co-op board walkthroughs, broker photos, and month-end elevator reservations. " },
       { slug: "office-cleaning", name: "Office & commercial", blurb: "After-hours office floors from Midtown to FiDi, with COIs and freight-window scheduling handled before day one." }
     ],
@@ -31,7 +31,7 @@ window.BOROUGHS = [
     slug: "brooklyn-cleaning-service",
     borough: "Brooklyn",
     title: "Brooklyn Cleaning Service | Iman Cleaning Service NYC",
-    desc: "Insured house, apartment, and office cleaning across Brooklyn — Park Slope to Bay Ridge. Deep cleans, move-outs, and recurring visits with a clear price first.",
+    desc: "Insured house, apartment, and office cleaning across Brooklyn — Park Slope to Bay Ridge. Deep Cleaning/Detail Cleaning, move-outs, and recurring visits with a clear price first.",
     h1: "Cleaning Service in Brooklyn, NY",
     sub: "From brownstones to storefronts, across every neighborhood.",
     kicker: "Service area · Brooklyn",
@@ -39,7 +39,7 @@ window.BOROUGHS = [
     intro2: "Crews cover the borough seven days a week — walk-ups included, stairs and all.",
     hoods: "Park Slope · Williamsburg · Greenpoint · Bed-Stuy · Bushwick · Crown Heights · Prospect Heights · Fort Greene · Sunset Park · Bay Ridge · Flatbush · Brighton Beach",
     services: [
-      { slug: "deep-cleaning", name: "Deep cleaning", blurb: "Pre-war details, radiators, and years of city dust — the full reset for apartments and brownstones. " },
+      { slug: "deep-cleaning", name: "Deep Cleaning/Detail Cleaning", blurb: "Pre-war details, radiators, and years of city dust — the full reset for apartments and brownstones. " },
       { slug: "move-in-move-out-cleaning", name: "Move-in / move-out", blurb: "Empty-apartment cleans timed for lease handoffs, broker photos, and deposit walkthroughs. " },
       { slug: "airbnb-cleaning", name: "Airbnb turnover", blurb: "Same-day turnovers with linen resets and restock checks for rentals from Williamsburg to Brighton Beach." },
       { slug: "retail-store-cleaning", name: "Retail & storefront", blurb: "Pre-open cleans for boutiques and cafes along Fifth Avenue, Bedford, and every commercial strip between." }
@@ -67,7 +67,7 @@ window.BOROUGHS = [
     hoods: "Riverdale · Kingsbridge · Fordham · Belmont · Pelham Parkway · Morris Park · Parkchester · Throgs Neck · City Island · Concourse · Mott Haven",
     services: [
       { slug: "recurring-cleaning", name: "Recurring cleaning", blurb: "Reliable recurring visits for apartments and family homes — same crew, same day, every time. " },
-      { slug: "deep-cleaning", name: "Deep cleaning", blurb: "Full resets for busy households — kitchens and baths recovered, high-touch areas detailed. " },
+      { slug: "deep-cleaning", name: "Deep Cleaning/Detail Cleaning", blurb: "Full resets for busy households — kitchens and baths recovered, high-touch areas detailed. " },
       { slug: "move-in-move-out-cleaning", name: "Move-in / move-out", blurb: "Unit turnovers for tenants, landlords, and supers — empty-apartment cleans that pass the walkthrough. " }
     ],
     faqs: [
@@ -93,7 +93,7 @@ window.BOROUGHS = [
     hoods: "St. George · Stapleton · West Brighton · Todt Hill · New Dorp · Great Kills · Eltingville · Annadale · Tottenville · Port Richmond",
     services: [
       { slug: "recurring-cleaning", name: "Recurring cleaning", blurb: "Recurring whole-house upkeep — kitchens, baths, and family spaces on a schedule that holds. " },
-      { slug: "deep-cleaning", name: "Deep cleaning", blurb: "Seasonal whole-home resets including basements and mudrooms — the spaces island houses actually have. " },
+      { slug: "deep-cleaning", name: "Deep Cleaning/Detail Cleaning", blurb: "Seasonal whole-home resets including basements and mudrooms — the spaces island houses actually have. " },
       { slug: "move-in-move-out-cleaning", name: "Move-in / move-out", blurb: "Full-house handoff cleans for closings and rentals, garage to attic. " },
       { slug: "post-construction-cleaning", name: "Post-construction", blurb: "Renovation dust removal for the borough's endless kitchen and bath remodels — phased with your contractor." }
     ],

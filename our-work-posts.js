@@ -8,7 +8,7 @@
  *   id: "queens-deep-clean-2026-08",
  *   date: "August 27, 2026",
  *   location: "Queens, NY",
- *   service: "Deep Cleaning",
+ *   service: "Deep Cleaning/Detail Cleaning",
  *   title: "A refreshed kitchen and living area",
  *   description: "Project description goes here.",
  *   media: [
@@ -662,7 +662,7 @@ window.IMAN_WORK_POSTS = [
   {
     id: "first-bathroom-detail-cleaning-project",
     location: "New York City",
-    service: "Deep Cleaning",
+    service: "Deep Cleaning/Detail Cleaning",
     title: "Where our story began: our first cleaning project",
     description: "This bathroom was our company's first cleaning project. The tub, tile grout, window ledge, toilet, and surrounding surfaces had heavy buildup and visible surface mold or mildew. Our team completed detailed surface cleaning and careful scrubbing throughout the bathroom, leaving the space visibly brighter and refreshed. This was surface cleaning only—not mold inspection, testing, or remediation.",
     comparisons: [
@@ -672,7 +672,7 @@ window.IMAN_WORK_POSTS = [
           src: "./assets/our-work/first-project-shower-before.jpg?v=20261003",
           width: 1800,
           height: 1350,
-          alt: "Bathroom shower tile with heavy buildup and visible surface mold or mildew before deep cleaning"
+          alt: "Bathroom shower tile with heavy buildup and visible surface mold or mildew before cleaning"
         },
         after: {
           src: "./assets/our-work/first-project-bathroom-after.jpg?v=20261003",
@@ -704,7 +704,7 @@ window.IMAN_WORK_POSTS = [
         src: "./assets/our-work/first-project-tub-before.jpg?v=20261003",
         width: 1800,
         height: 1350,
-        alt: "Bathtub edge and grout with heavy buildup before deep cleaning",
+        alt: "Bathtub edge and grout with heavy buildup before cleaning",
         caption: "Before: tub and grout buildup"
       },
       {
@@ -712,7 +712,7 @@ window.IMAN_WORK_POSTS = [
         src: "./assets/our-work/first-project-toilet-before.jpg?v=20261003",
         width: 1800,
         height: 1350,
-        alt: "Toilet and surrounding bathroom tile before deep cleaning",
+        alt: "Toilet and surrounding bathroom tile before cleaning",
         caption: "Before: toilet and surrounding surfaces"
       }
     ]

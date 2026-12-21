@@ -9,7 +9,7 @@
   const BOOKING_DRAFT_KEY = "imanBookingDraftV3";
   const BOOKING_DRAFT_VERSION = 3;
   const BOOKING_DRAFT_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
-  const AGREEMENT_VERSION = "2026-12-19-service-agreement-v4";
+  const AGREEMENT_VERSION = "2026-12-20-service-agreement-v5";
   const AGREEMENT_ACCEPTANCE_TEXT = "I have reviewed and agree to the Service Agreement and payment terms. I authorize the 25% deposit, the remaining-balance authorization described above, any customer-caused access charge, and disclosed booking fees to the same payment method used for my deposit, as described in the agreement.";
   let persistBookingDraft = () => {};
   let saveBookingDraft = () => {};
@@ -372,10 +372,15 @@
   let repeatBookingMode = false;
   let repeatExtrasDirty = false;
   let recurringRepeatChallenge = "";
+  let verifiedRepeatDetails = null;
   const repeatVerification = form.querySelector("[data-recurring-repeat-verification]");
+  const repeatPetQuestion = form.querySelector("[data-repeat-pet-question]");
   const recurringManualEntry = form.elements.recurringManualEntry;
   const resetRepeatVerification = () => {
     recurringRepeatChallenge = "";
+    verifiedRepeatDetails = null;
+    repeatPetQuestion.hidden = true;
+    repeatPetQuestion.querySelector(".booking-answer-options").replaceChildren();
     form.elements.recurringRepeatCode.value = "";
     repeatVerification.hidden = true;
   };
@@ -384,7 +389,7 @@
   const recurringFirstVisit = form.querySelector("[data-recurring-first-visit]");
   const recurringServiceStep = () => {
     if (recurringInitialAnswer !== "yes") return "initial";
-    if (recurringRepeatChallenge && !recurringManualEntry.checked) return "code";
+    if (recurringRepeatChallenge && !recurringManualEntry.checked) return verifiedRepeatDetails ? "shedding" : "code";
     if (!recurringVerifiedOrder || recurringVerifiedOrder !== recurringOrderNumberInput.value.trim() ||
         (recurringPlanContext?.repeatBooking && recurringPlanContext.locked && !recurringManualEntry.checked)) return "order";
     return value("recurringPlan") ? "property" : "plan";
@@ -399,6 +404,7 @@
     recurringFirstVisit.hidden = recurringInitialAnswer !== "no";
     recurringReference.hidden = step === "initial";
     repeatVerification.hidden = step !== "code";
+    repeatPetQuestion.hidden = step !== "shedding";
     recurringPlanPanel.hidden = !["plan", "property"].includes(step) || Boolean(recurringPlanContext?.locked);
     recurringPlanSummary.hidden = recurringReference.hidden || !recurringPlanContext?.plan || !recurringPlanContext.locked;
     if (!recurringPlanSummary.hidden) {
@@ -481,7 +487,7 @@
   let suspendDraftSaving = false;
   let draftSaveTimer = 0;
   const serviceNames = {
-    deep: "Deep Cleaning",
+    deep: "Deep Cleaning/Detail Cleaning",
     move: "Move-In / Move-Out Cleaning",
     hourly: "Hourly Organization Service",
     recurring: "Recurring Cleaning Service",
@@ -536,7 +542,7 @@
     },
     moving_not_empty: {
       title: "Not Eligible for Moving Cleaning",
-      description: "Moving Cleaning is only available when the property will be completely empty or mostly empty at the time of service. Please choose a service for an occupied home, such as Deep Cleaning.",
+      description: "Moving Cleaning is only available when the property will be completely empty or mostly empty at the time of service. Please choose a service for an occupied home, such as Deep Cleaning/Detail Cleaning.",
       backLabel: "Choose another service",
       ineligible: true
     },
@@ -1278,6 +1284,7 @@
     additionalRoomTypes: {},
     propertyHasPets: "",
     propertyPetCount: "",
+    propertySheddingPetCount: "",
     propertyPetType: "",
     propertyOtherPetType: "",
     petsSecured: "",
@@ -1331,6 +1338,14 @@
     return "";
   };
   const MAX_ADDITIONAL_ROOMS = 30;
+  const otherPetSheddingQuestion = (count) => ({
+    key: "propertySheddingPetCount",
+    question: Number(count) === 1 ? "Does it shed hair?" : "Do they shed hair?",
+    options: [
+      { value: String(count), label: Number(count) === 1 ? "Yes" : "Yes, all of them" },
+      { value: "0", label: "No" }
+    ]
+  });
   const pricingDetailQuestions = (unit, serviceKey = value("requestedService"), unitIndex = state.currentUnitIndex) => {
     const isStandard = serviceKey === "standard" || serviceKey === "recurring";
     const isMove = serviceKey === "move";
@@ -1481,28 +1496,22 @@
     }, {
       key: "propertyPetCount",
       type: "number",
-      question: "How many pets are there in total at the entire property?",
+      question: "How many pets live at the property?",
       label: "Total number of pets",
-      helper: "Count each pet once, even if it has access to multiple units or floors.",
+      helper: "Count each pet once across all units and floors.",
       min: 1,
       max: 20
     }, {
       key: "propertyPetType",
-      question: "What type of pets are they?",
+      question: "What kind of pets do you have?",
+      helper: "Cats and dogs count automatically toward the pet fee.",
       options: [
         { value: "cats", label: "Cats" },
         { value: "dogs", label: "Dogs" },
         { value: "cats-and-dogs", label: "Cats and Dogs" },
         { value: "other", label: "Other" }
       ]
-    }, ...(unit.propertyPetType === "other" ? [{
-      key: "propertyOtherPetType",
-      type: "text",
-      question: "What type of pets are at the property?",
-      label: "Please specify the pet type",
-      placeholder: "For example: bird, rabbit, or fish",
-      maxLength: 80
-    }] : [])] : isMove ? [{
+    }, ...(unit.propertyPetType === "other" ? [otherPetSheddingQuestion(unit.propertyPetCount)] : [])] : isMove ? [{
       key: "previousPetBuildup",
       question: "Did pets previously live at the property, and is there visible pet hair, odor, litter, stains, or other pet-related buildup?",
       options: [
@@ -1575,6 +1584,7 @@
     "propertyPetCount",
     "propertyPetType",
     "propertyOtherPetType",
+    "propertySheddingPetCount",
     "previousPetBuildup"
   ]);
   const CLEANING_STAGES = [
@@ -1792,6 +1802,9 @@
     syncUnitCount();
   };
   const setDetailNumber = (current, question, answer) => {
+    if (question.key === "propertyPetCount" && current.propertyPetCount !== answer) {
+      current.propertySheddingPetCount = current.propertyPetType && current.propertyPetType !== "other" ? answer : "";
+    }
     window.ImanMovingKitchens.setAnswer(current, question, answer);
     // While a number is being retyped, preserve its dependent answers until a valid count is entered.
     if (answer === "" || !Number.isInteger(Number(answer)) || Number(answer) < question.min || Number(answer) > question.max) return;
@@ -1899,6 +1912,9 @@
       check.textContent = "✓";
       button.append(label, check);
       button.addEventListener("click", () => {
+        if (question.key === "propertyPetType" && current.propertyPetType !== option.value) {
+          current.propertySheddingPetCount = option.value === "other" ? "" : current.propertyPetCount;
+        }
         window.ImanMovingKitchens.setAnswer(current, question, option.value);
         if (question.key === "hasAdditionalRooms") syncAdditionalRoomTotal(current);
         if (question.key === "cabinets" && option.value === "no") {
@@ -1913,6 +1929,7 @@
         }
         if (question.key === "propertyHasPets" && option.value === "no") {
           current.propertyPetCount = "";
+          current.propertySheddingPetCount = "";
           current.propertyPetType = "";
           current.propertyOtherPetType = "";
           current.petsSecured = "";
@@ -1939,6 +1956,40 @@
       });
       container.append(createConditionPhotoChoice(button, option.label.split(" — ")[0] + " grease buildup", option.examplePhoto));
     });
+    if (question.key === "propertyPetType" && current.propertyPetType === "other") {
+      const label = document.createElement("label");
+      label.className = "booking-detail-number";
+      label.textContent = "Pet type";
+      const input = document.createElement("input");
+      input.type = "text";
+      input.maxLength = 80;
+      input.placeholder = "For example, rabbit or fish";
+      input.value = current.propertyOtherPetType || "";
+      input.addEventListener("input", () => {
+        current.propertyOtherPetType = input.value;
+        current.propertySheddingPetCount = "";
+        invalidateDownstreamAfterEdit();
+      });
+      label.append(input);
+      container.append(label);
+    }
+    // Mixed households can select an exact count on the same screen.
+    if (question.key === "propertySheddingPetCount" && Number(current.propertyPetCount) > 1) {
+      const select = document.createElement("select");
+      select.className = "booking-answer-choice";
+      select.setAttribute("aria-label", "Only some shed hair");
+      select.append(new Option("Only some shed hair", ""));
+      for (let n = 1; n < Number(current.propertyPetCount); n++) {
+        select.append(new Option(`Only ${n} of ${current.propertyPetCount}`, String(n)));
+      }
+      select.value = String(current.propertySheddingPetCount ?? "");
+      if (select.selectedIndex < 0) select.value = "";
+      select.addEventListener("change", () => {
+        current.propertySheddingPetCount = select.value;
+        onAnswer();
+      });
+      container.append(select);
+    }
   };
   // The public Home details page spans every selected floor. Stop at the first
   // missing answer, even when a later floor already has answers in a draft.
@@ -2396,6 +2447,8 @@
       setListContinue(Boolean(recurringOrderNumberInput.value.trim()), "Verify order");
     } else if (recurringStep === "code") {
       setListContinue(Boolean(value("recurringRepeatCode").trim()));
+    } else if (recurringStep === "shedding") {
+      setListContinue(Boolean(String(verifiedRepeatDetails.eligibility.propertySheddingPetCount ?? "").trim()));
     } else {
       setListContinue(complete);
     }
@@ -2709,10 +2762,10 @@
     if (answers.propertyStatus === "renovated") return { type: "instant", serviceKey: "post", reason: "Because the property was recently renovated or constructed, we recommend Post-Construction Cleaning." };
     if (answers.propertyStatus === "moving") return { type: "instant", serviceKey: "move", reason: "Because the property is vacant for a move, we recommend Move-In / Move-Out Cleaning." };
     if (["heavy", "average"].includes(answers.condition) || ["three_to_six_months", "over_six_months", "never"].includes(answers.lastCleaned)) {
-      return { type: "instant", serviceKey: "deep", reason: "Based on the cleaning history or buildup, Deep Cleaning is the appropriate starting service." };
+      return { type: "instant", serviceKey: "deep", reason: "Based on the cleaning history or buildup, Deep Cleaning/Detail Cleaning is the appropriate starting service." };
     }
     if (answers.requestedService === "deep") {
-      return { type: "instant", serviceKey: "deep", reason: "You selected Deep Cleaning for a more thorough top-to-bottom service." };
+      return { type: "instant", serviceKey: "deep", reason: "You selected Deep Cleaning/Detail Cleaning for a more thorough top-to-bottom service." };
     }
     return { type: "instant", serviceKey: "recurring", reason: "Recurring Cleaning is available after a completed, paid initial visit." };
   };
@@ -3125,6 +3178,10 @@
           serviceKey: state.serviceKey,
           unitDetails: state.unitDetails,
           eligibility: state.eligibility,
+          ...(state.savedQuoteUrl && state.package?.propertyPets?.fee && (state.package.petPricingVersion || 0) < 3 ? {
+            savedQuoteToken: new URL(state.savedQuoteUrl, window.location.origin).searchParams.get("quote"),
+            quoteRevision: state.quoteRevision || ""
+          } : {}),
           serviceZip: value("zip")
         })
       });
@@ -4218,7 +4275,9 @@
     const previous = JSON.parse(form.elements.houseFloorSelection.value || "[]");
     const byFloor = new Map(previous.map((floor, index) => [floor, state.unitDetails[index]]));
     const petSource = state.unitDetails[state.unitDetails.length - 1] || {};
-    const pets = { ...JSON.parse(form.elements.housePetAnswers.value || "{}"), ...Object.fromEntries(Array.from(PROPERTY_PET_KEYS).filter(key => petSource[key] !== undefined && petSource[key] !== "").map(key => [key, petSource[key]])) };
+    const pets = petSource.propertyHasPets
+      ? Object.fromEntries(Array.from(PROPERTY_PET_KEYS, key => [key, petSource[key] ?? ""]))
+      : JSON.parse(form.elements.housePetAnswers.value || "{}");
     setStatus(document.querySelector("[data-eligibility-status]"), "");
     form.elements.housePetAnswers.value = JSON.stringify(pets);
     const selected = Array.from(form.querySelectorAll('[data-house-level]:checked'), item => item.value);
@@ -4520,18 +4579,46 @@
           return;
         }
       }
-      if (step === "code") {
-        if (!value("recurringRepeatCode").trim()) return;
+      if (step === "code" || step === "shedding") {
+        if (step === "code" && !value("recurringRepeatCode").trim()) return;
         const button = document.querySelector("[data-check-eligibility]");
         button.disabled = true;
         recurringManualEntry.disabled = true;
         try {
-          const verified = await fetch("/api/booking/manage", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "verify-code", challenge: recurringRepeatChallenge, code: value("recurringRepeatCode") }) });
-          const verification = await verified.json();
-          if (!verified.ok) throw new Error(verification.error || "Please check your verification code.");
-          const response = await fetch("/api/booking/recurring-discount", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "repeat-details", previousOrderNumber, token: verification.token }) });
-          const data = await response.json();
-          if (!response.ok) throw new Error(data.error || "We could not load your previous cleaning.");
+          let data = verifiedRepeatDetails;
+          if (step === "code") {
+            const challenge = recurringRepeatChallenge;
+            const verified = await fetch("/api/booking/manage", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "verify-code", challenge, code: value("recurringRepeatCode") }) });
+            const verification = await verified.json();
+            if (!verified.ok) throw new Error(verification.error || "Please check your verification code.");
+            const response = await fetch("/api/booking/recurring-discount", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "repeat-details", previousOrderNumber, token: verification.token }) });
+            data = await response.json();
+            if (challenge !== recurringRepeatChallenge) return;
+            if (!response.ok) throw new Error(data.error || "We could not load your previous cleaning.");
+            // Only an older Other entry needs a new answer after verification.
+            const pets = data.eligibility;
+            if (pets.propertyHasPets === "yes" && pets.propertyPetType !== "other") {
+              pets.propertySheddingPetCount = pets.propertyPetCount;
+            } else if (pets.propertyHasPets === "yes" && !String(pets.propertySheddingPetCount ?? "").trim()) {
+              verifiedRepeatDetails = data;
+              const question = otherPetSheddingQuestion(pets.propertyPetCount);
+              repeatPetQuestion.querySelector("h2").textContent = question.question;
+              const options = repeatPetQuestion.querySelector(".booking-answer-options");
+              const render = () => {
+                renderDetailOptions(pets, question, options, render);
+                syncServiceList();
+              };
+              render();
+              options.querySelector("button")?.focus();
+              return;
+            }
+          } else {
+            if (!String(data.eligibility.propertySheddingPetCount ?? "").trim()) {
+              setStatus(status, "Please choose an option to continue.");
+              return;
+            }
+            verifiedRepeatDetails = null;
+          }
           recurringPlanContext = data;
           form.elements.recurringPlan.value = data.plan;
           Object.entries(data.customer).forEach(([key, val]) => { if (form.elements[key]) form.elements[key].value = val || ""; });
@@ -4685,6 +4772,11 @@
       let detailValue = detailTarget[detailQuestion.key];
       if (detailQuestion.key === "petsSecured" && detailValue === "no") {
         setStatus(status, petSafetyMessage);
+        return;
+      }
+      if (detailQuestion.key === "propertyPetType" && detailValue === "other" && !currentUnit.propertyOtherPetType?.trim()) {
+        setStatus(status, "Please specify the type of pet to continue.");
+        standardDetailOptions?.querySelector("input")?.focus();
         return;
       }
       if (["number", "text"].includes(detailQuestion.type) && standardDetailNumberInput) {
@@ -4861,7 +4953,13 @@
       enterQuoteDetailsAtStage(false, { unitIndex: selectedUnitCount() - 1, key: "petsSecured" });
       return;
     }
-    if (value("propertyType") === "house") form.elements.housePetAnswers.value = JSON.stringify(Object.fromEntries(Array.from(PROPERTY_PET_KEYS, key => [key, wholePropertyDetails[key] || ""])));
+    if (wholePropertyDetails.propertyHasPets === "yes" && wholePropertyDetails.propertyPetType !== "other") {
+      wholePropertyDetails.propertySheddingPetCount = wholePropertyDetails.propertyPetCount;
+    } else if (wholePropertyDetails.propertyHasPets === "yes" && !String(wholePropertyDetails.propertySheddingPetCount ?? "").trim()) {
+      enterQuoteDetailsAtStage(false, { unitIndex: selectedUnitCount() - 1, key: "propertySheddingPetCount" });
+      return;
+    }
+    if (value("propertyType") === "house") form.elements.housePetAnswers.value = JSON.stringify(Object.fromEntries(Array.from(PROPERTY_PET_KEYS, key => [key, wholePropertyDetails[key] ?? ""])));
     state.eligibility = {
       ...eligibilityFromForm(),
       roomConditionVersion: window.ImanBookingConditions.VERSION,
@@ -4870,6 +4968,7 @@
       ...(value("requestedService") === "move" ? { movingKitchenPricingVersion: window.ImanMovingKitchens.VERSION } : {}),
       propertyHasPets: wholePropertyDetails.propertyHasPets || "no",
       propertyPetCount: wholePropertyDetails.propertyPetCount || "",
+      propertySheddingPetCount: wholePropertyDetails.propertySheddingPetCount ?? "",
       propertyPetType: wholePropertyDetails.propertyPetType || "",
       propertyOtherPetType: wholePropertyDetails.propertyOtherPetType || "",
       petsSecured: wholePropertyDetails.petsSecured || "",
@@ -5612,24 +5711,30 @@
       draft.view?.quoteDetailsMode || draft.view?.conditionMode;
     const needsHours = draft.fields.requestedService === "hourly" &&
       (inRoomDetails || (draft.state?.package && draft.state.pricingMode !== "hourly_formula"));
+    // A local draft without a saved link has no server-side price to honor.
+    // Collect the missing answer before showing another total or taking payment.
+    const reviewDraftPets = !draft.state?.savedQuoteUrl && draft.state?.package?.propertyPets?.fee &&
+      (draft.state.package.petPricingVersion || 0) < 3;
     const needsRecurringOrder = draft.fields.requestedService === "recurring" &&
       (inRoomDetails || draft.state?.package) &&
-      (!String(draft.fields.recurringOrderNumber || "").trim() || !draft.fields.recurringPlan);
+      (!String(draft.fields.recurringOrderNumber || "").trim() || !draft.fields.recurringPlan ||
+        (reviewDraftPets && draft.view?.repeatBookingMode));
     const needsMovingCheck = draft.fields.requestedService === "move" &&
       (inRoomDetails || draft.state?.package) && !window.ImanBookingConditions.hasMovingEligibility(draft.fields);
     const needsConstructionCheck = draft.fields.requestedService === "post" &&
       (inRoomDetails || draft.state?.package) &&
       (draft.fields.propertyStatus !== "renovated" || draft.fields.constructionFinished !== "yes" ||
         draft.fields.contractorItemsRemoved !== "yes" || (draft.state?.package && draft.state.pricingMode !== "post_formula"));
-    if (needsHours || needsRecurringOrder || needsMovingCheck || needsConstructionCheck) {
+    const resumeAtPets = reviewDraftPets && !needsHours && !needsRecurringOrder && !needsMovingCheck && !needsConstructionCheck;
+    if (needsHours || needsRecurringOrder || needsMovingCheck || needsConstructionCheck || resumeAtPets) {
       draft = {
         ...draft,
         fields: { ...draft.fields, schedule: "" },
         state: {
-          step: 1, highestStageReached: 2, serviceKey: draft.fields.requestedService,
+          step: 1, highestStageReached: resumeAtPets ? 4 : 2, serviceKey: draft.fields.requestedService,
           unitDetails: needsHours ? [{}] : draft.state?.unitDetails || [{}]
         },
-        view: needsHours ? { organizationMode: true } :
+        view: resumeAtPets ? { quoteDetailsMode: true } : needsHours ? { organizationMode: true } :
           needsRecurringOrder ? { recurringDetailsMode: true } : { serviceChoiceMode: true }
       };
     }
@@ -5776,6 +5881,11 @@
       goToStep(restoredStep);
       closeZipGate();
       if (needsMovingCheck || needsConstructionCheck) enterServiceQuestions();
+      if (resumeAtPets) {
+        const unitIndex = selectedUnitCount() - 1;
+        const key = state.unitDetails[unitIndex]?.propertyHasPets === "yes" ? "propertyPetType" : "propertyHasPets";
+        enterQuoteDetailsAtStage(false, { unitIndex, key });
+      }
       const saveCopy = document.querySelector("[data-booking-save-copy]");
       if (saveCopy) saveCopy.textContent = "Saved progress restored";
       suspendDraftSaving = false;

@@ -136,7 +136,7 @@ async function checkPayDuringSave() {
       bedrooms: 2, fullBathrooms: 1, halfBathrooms: 0, hasLivingRoom: 'no', hasDiningRoom: 'no',
       hasPets: 'no', refrigerator: 'no', oven: 'no', cabinets: 'no', additionalCleaning: 'no', additionalRooms: 0
     }], 'standard', {
-      propertyHasPets: 'yes', propertyPetCount: 2, propertyPetType: 'cats', petsSecured: 'yes'
+      propertyHasPets: 'yes', propertyPetCount: 2, propertySheddingPetCount: 2, propertyPetType: 'cats', petsSecured: 'yes'
     })
   ];
   for (const original of originals) {
