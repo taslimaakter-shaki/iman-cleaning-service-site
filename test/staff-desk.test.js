@@ -12,7 +12,21 @@ async function fixture() {
   await pg.exec("create role anon; create role authenticated; create role service_role bypassrls;");
   await pg.exec(sql);
   await pg.exec(sql);
+  const numbering = fs.readFileSync(require.resolve("../supabase/migrations/20261225010000_sequential_staff_ids.sql"), "utf8");
+  // Rehearse an upgrade from one legacy ID and one manually selected ID.
+  await pg.exec(`
+    insert into staff_desk_employees (name,email) values ('First','first@example.test');
+    insert into staff_desk_employees (id,name,email,active) values ('IMAN-000002','Second','second@example.test',false);
+  `);
+  await pg.exec(numbering);
+  await pg.exec(numbering);
   await pg.exec("set role service_role");
+  const upgraded = await pg.query("insert into staff_desk_employees(name,email) values('Third','third@example.test') returning id");
+  assert.equal(upgraded.rows[0].id, "IMAN-000003");
+  assert.deepEqual((await pg.query("select id from staff_desk_employees order by id")).rows.map(row=>row.id),
+    ["IMAN-000001","IMAN-000002","IMAN-000003"]);
+  // Start the API tests with an empty in-memory roster.
+  await pg.exec("delete from staff_desk_employees; update staff_desk_employee_counter set last_number=0");
   const store = require("../api/booking/_additional-store");
   const shared = require("../api/booking/_shared");
   const messages = [];
@@ -56,10 +70,16 @@ async function fixture() {
         where.push(key + op + bind(value.slice(3)));
       }
       if (where.length) query += " where " + where.join(" and ");
+      if (params.get("order") === "id.asc") query += " order by id asc";
+      if (params.get("order") === "name.asc,id.asc") query += " order by name asc,id asc";
       if (options.method === "PATCH") query += " returning *";
     }
     try { return (await pg.query(query, args)).rows; }
-    catch (error) { if (error.code === "23505") throw store.fail("Duplicate"); throw error; }
+    catch (error) {
+      if (error.code === "23505") throw store.fail("Duplicate");
+      if (error.code === "P0001") throw store.fail(error.message);
+      throw error;
+    }
   };
   store.rpc = async (name, args) => {
     assert.ok(["save_staff_desk_assignment","consume_staff_desk_limit"].includes(name));
@@ -80,8 +100,8 @@ async function fixture() {
   }
   const admin = (body, query={}) => call("employees",query,body,{"x-admin-token":"local-admin-only"});
   const desk = (operation,body,headers,query={}) => call("staff-desk",{operation,...query},body,headers);
-  async function create(name,employeeId,role) {
-    const result = await admin({operation:"create", name, email:name+"@example.test", employeeId, role});
+  async function create(name,role) {
+    const result = await admin({operation:"create", name, email:name+"@example.test", role});
     assert.equal(result.status,200, JSON.stringify(result.body));
     assert.equal(result.body.employee.role,"employee");
     return result.body.employee.id;
@@ -100,30 +120,27 @@ async function fixture() {
 async function run() {
   const { pg, call, admin, desk, create, setup, store, latestLink } = await fixture();
   try {
-    // Preserve IDs issued before the CRM started requiring manually chosen IDs.
-    const legacy = (await pg.query("insert into staff_desk_employees(name,email,role) values('Morgan','morgan@example.test','manager') returning id")).rows[0].id;
-    const worker = await create("Drew","000042"), other = await create("Sam","iman-456789","employee");
-    assert.equal(worker,"IMAN-000042");
-    assert.equal(other,"IMAN-456789");
+    const legacy = await create("Morgan"), worker = await create("Drew"), other = await create("Sam","employee");
+    assert.deepEqual([legacy,worker,other], ["IMAN-000001","IMAN-000002","IMAN-000003"]);
+    // A previously elevated account still signs in as a cleaner only.
+    await pg.query("update staff_desk_employees set role='manager' where id=$1",[legacy]);
     const candidate = { operation:"create",name:"Taylor",email:"taylor@example.test" };
-    for (const employeeId of [undefined, "", "12345", "1234567", "IMAN-12X456", ["123456"]]) {
-      assert.equal((await admin({...candidate,employeeId})).status,400);
-    }
-    for (const employeeId of [legacy, "IMAN-000042", "456789"]) {
-      const duplicate = await admin({...candidate,employeeId});
-      assert.equal(duplicate.status,409);
-      assert.match(duplicate.body.error,/already in use/);
-    }
-    assert.equal((await admin({...candidate,employeeId:"123456",role:"manager"})).status,400);
+    assert.equal((await admin({...candidate,role:"manager"})).status,400);
     assert.equal((await admin({operation:"role",employeeId:worker,role:"manager"})).status,400);
-    assert.ok((await admin()).body.employees.every(row => row.role === "employee"));
-    for (const id of [legacy,worker,other]) assert.match(id,/^IMAN-\d{6}$/);
-    assert.equal(new Set([worker,legacy,other]).size,3);
-    assert.equal((await admin({...candidate,employeeId:"123456",role:"admin"})).status,400);
-    const duplicateEmail = await admin({...candidate,employeeId:"123456",email:"SAM@example.test"});
+    assert.equal((await admin({...candidate,role:"admin"})).status,400);
+    const duplicateEmail = await admin({...candidate,email:"SAM@example.test"});
     assert.equal(duplicateEmail.status,409);
     assert.match(duplicateEmail.body.error,/email already exists/);
-    assert.equal((await admin()).body.employees.length,3);
+    const roster = (await admin()).body.employees;
+    assert.ok(roster.every(row => row.role === "employee"));
+    assert.deepEqual(roster.map(row => row.id), [legacy,worker,other]);
+    // Stale CRM forms cannot override the next number, and rejected attempts leave no gaps.
+    const automatic = await admin({...candidate,employeeId:"123456"});
+    assert.equal(automatic.body.employee.id,"IMAN-000004");
+    const pair = await Promise.all([create("Chris"),create("Blair")]);
+    assert.deepEqual(pair.sort(),["IMAN-000005","IMAN-000006"]);
+    assert.equal((await admin({operation:"deactivate",employeeId:pair[1]})).status,200);
+    assert.equal(await create("Avery"),"IMAN-000007");
     const password = crypto.randomUUID();
     const first = await setup(legacy,password);
     await setup(worker,password + " ");
@@ -194,12 +211,15 @@ async function run() {
     assert.equal((await tasks(cleaner)).status,401);
     const fresh = await signin(worker,password+"new");
     await admin({operation:"deactivate",employeeId:worker});
-    assert.equal((await admin({...candidate,employeeId:worker})).status,409);
     assert.equal((await tasks(fresh)).status,401);
     assert.equal((await desk("login",{employeeId:worker,password:password+"new"})).status,401);
     for(let n=0;n<4;n++) assert.equal((await desk("recover",{employeeId:"IMAN-987654"})).status,200);
     assert.equal((await desk("recover",{employeeId:"IMAN-987654"})).status,429);
-    console.log("Staff Desk cleaner-only access, CRM assignments, login, independent sessions, revocation and migration passed.");
+    await pg.exec("update staff_desk_employee_counter set last_number=999999");
+    const exhausted = await admin({...candidate,email:"last@example.test"});
+    assert.equal(exhausted.status,409);
+    assert.match(exhausted.body.error,/No employee IDs remaining/);
+    console.log("Staff Desk sequential IDs, cleaner-only access, CRM assignments, login, independent sessions, revocation and migration passed.");
   } finally { await pg.close(); }
 }
 module.exports = fixture;
