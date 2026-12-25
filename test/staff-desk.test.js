@@ -32,7 +32,8 @@ async function fixture() {
   const messages = [];
   const visits = [
     { id: "visit_1", client_name: "Example Park", service_label: "Moving Cleaning", schedule: "2030-04-12T14:00:00Z", status: "Confirmed", address: "1 Fictional Ave, Queens",
-      estimate: {payment:{paidCents:1000}, teamHours:2.5, manHours:10, cleanerCount:2, calendarReservationHours:3.5, secondVisitSchedule:"2030-04-13T14:00:00Z"} },
+      notes:"Internal summary: $450 including tax", email:"example@example.test", phone:"555-555-0000",
+      estimate: {orderNumber:"Private order", payment:{paidCents:1000}, teamHours:2.5, manHours:10, cleanerCount:2, calendarReservationHours:3.5, secondVisitSchedule:"2030-04-13T14:00:00Z"} },
     { id: "visit_2", client_name: "Example Lane", service_label: "Recurring Cleaning", schedule: "2030-04-13T16:00:00Z", status: "Confirmed" },
     { id: "visit_3", status: "Cancelled" }
   ];
@@ -94,7 +95,8 @@ async function fixture() {
     const req = Object.assign(Readable.from(body ? [JSON.stringify(body)] : []), {
       method: body ? "POST" : "GET", headers: { host:"desk.test", ...headers }, query: { ...query, action }
     });
-    const res = { headers:{}, setHeader(k,v) { this.headers[k.toLowerCase()] = v; }, end(text) { this.body = JSON.parse(text); } };
+    const res = { headers:{}, setHeader(k,v) { this.headers[k.toLowerCase()] = v; },
+      end(text) { this.body = this.headers["content-type"] === "application/pdf" ? text : JSON.parse(text); } };
     await handler(req,res);
     if (action === "staff-desk" || res.statusCode === 200) assert.equal(res.headers["cache-control"], "no-store");
     return { status:res.statusCode, headers:res.headers, body:res.body };
@@ -168,6 +170,9 @@ async function run() {
     assert.equal((await tasks({...web,"x-employee-id":worker})).status,401);
     assert.equal((await tasks({...web,origin:"https://different.test"})).status,403);
     const job = { kind:"booking", taskId:"visit_1" }, walk = { kind:"walkthrough", taskId:"walk_1" };
+    const pdf = (session, taskId = job.taskId, visit = "1") => desk("visit-pdf",null,session,{taskId,visit});
+    assert.equal((await pdf({})).status,401);
+    assert.equal((await pdf(web)).status,404);
     for (const session of [web,native,cleaner]) {
       const empty = await tasks(session);
       assert.equal(empty.status,200);
@@ -197,6 +202,37 @@ async function run() {
     assert.equal(own.bookings[0].estimate.secondVisitSchedule,"2030-04-13T14:00:00Z");
     assert.equal(own.bookings[0].estimate.manHours,undefined);
     const original = await require("../api/booking/_shared").getBooking("visit_1");
+    for (const key of ["status","orderNumber","notes","email","phone"]) assert.ok(!(key in own.bookings[0]));
+    for (const session of [web,native,cleaner]) {
+      const copy = await pdf(session,job.taskId,"2");
+      assert.equal(copy.status,200);
+      assert.equal(copy.headers["content-type"],"application/pdf");
+      assert.match(copy.headers["content-disposition"],/^inline; filename="IMAN-Cleaning-Visit\.pdf"$/);
+      assert.equal(copy.body.subarray(0,5).toString(),"%PDF-");
+      assert.equal((await pdf(session,"visit_2")).status,404);
+    }
+    assert.equal((await pdf(cleaner,walk.taskId)).status,404);
+    assert.equal((await pdf(web,"bad&id=1")).status,400);
+    assert.equal((await pdf(web,job.taskId,"3")).status,400);
+    assert.equal((await pdf({...web,"x-employee-id":worker})).status,401);
+    original.status = "Cancelled";
+    assert.equal((await pdf(web)).status,404);
+    original.status = "Confirmed";
+    original.deletedAt = new Date().toISOString();
+    assert.equal((await pdf(web)).status,404);
+    delete original.deletedAt;
+    // Revoke between the initial assignment check and delivery.
+    const builder = require("../api/booking/_cleaner-pdf");
+    const build = builder.buildCleanerPdf;
+    builder.buildCleanerPdf = async (...args) => {
+      const data = await build(...args);
+      await admin({operation:"assign",...job,employeeIds:[worker]});
+      return data;
+    };
+    try { assert.equal((await pdf(web)).status,404); }
+    finally { builder.buildCleanerPdf = build; }
+    assert.equal((await pdf(native)).status,404);
+    await admin({operation:"assign",...job,employeeIds:[worker,legacy]});
     const saved = original.estimate;
     for (const [estimate, expected] of [
       [{hours:"1.75"},105], [{laborHours:5,cleanerCount:2},150],
@@ -204,6 +240,7 @@ async function run() {
       [{calendarReservationHours:4},null], [{teamHours:"invalid"},null]
     ]) {
       original.estimate = estimate;
+      if (!estimate.secondVisitSchedule) assert.equal((await pdf(web, job.taskId, "2")).status,404);
       assert.equal((await tasks(cleaner)).body.bookings[0].durationMinutes,expected);
     }
     original.estimate = saved;
@@ -219,6 +256,8 @@ async function run() {
     assert.equal((await tasks(secondWeb)).status,200);
     assert.equal((await admin({operation:"deactivate",employeeId:legacy})).status,200);
     assert.equal((await tasks(secondWeb)).status,401);
+    assert.equal((await pdf(secondWeb)).status,401);
+    assert.equal((await pdf(native)).status,401);
     assert.equal((await tasks(native)).status,401);
     assert.equal((await store.rpc("save_staff_desk_assignment", {p_kind:"booking",p_task_id:"visit_1",p_employee_ids:[],p_manager_session:"revoked"})),false);
     assert.equal((await desk("recover",{employeeId:worker})).status,200);

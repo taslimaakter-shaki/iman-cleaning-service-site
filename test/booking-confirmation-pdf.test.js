@@ -11,6 +11,7 @@ Module._load = function patchedLoad(request, parent, isMain) {
 };
 
 const { buildBookingConfirmationPdf, buildSections } = require("../api/booking/_confirmation-pdf");
+const { cleanerSections, buildCleanerPdf } = require("../api/booking/_cleaner-pdf");
 const { buildPaymentReceiptPdf, pricingRows } = require("../api/booking/_payment-receipt-pdf");
 const { AGREEMENT_VERSION } = require("../api/booking/_inspection-policy");
 const { buildCustomerEmail, selectedServiceDetailsUrl } = require("../api/quote/_payment-record");
@@ -92,6 +93,44 @@ const record = {
 };
 
 (async () => {
+  const example = {
+    ...booking, addons: ["Kitchen", "Floors"], notes: "Private - $355.91 including tax",
+    estimate: {
+      ...booking.estimate, orderNumber: "Private-order", externalPaymentTerms: { text: "Private" },
+      agreementAcceptance: { version: AGREEMENT_VERSION, signedName: "Private signature",
+        inspectionAcknowledgment: { policyVersion: require("../api/booking/_inspection-policy").POLICY_VERSION } }
+    }
+  };
+  const customer = buildSections({booking:example,record});
+  const cleaner = cleanerSections(example);
+  assert.deepEqual(cleaner[0].rows, customer[0].rows.slice(3,10));
+  assert.deepEqual(cleaner[0].rows.map(row=>row[0]), ["Customer","Email","Phone","Service address","Service","Service date","Estimated arrival time"]);
+  assert.match(JSON.stringify(customer), /100% Satisfaction Guarantee/);
+  assert.deepEqual(cleaner.slice(1), customer.slice(
+    customer.findIndex(s=>s.title.startsWith("Eligibility")),
+    customer.findIndex(s=>s.tone==="caution")+1
+  ).filter(s=>s.title!=="100% Satisfaction Guarantee"));
+  const sensitive = /Private|order number|booking|status.*Confirmed|maximum time|team members|payment|price|fee|tax|labor|discount|agreement|policy|guarantee|reclean|refund|\$/i;
+  assert.doesNotMatch(JSON.stringify(cleaner), sensitive);
+  const extra = {
+    ...example, addons: ["Kitchen", "Private $50"], estimate: {
+      ...example.estimate, eligibility: {...example.estimate.eligibility, propertySheddingPetCount: 2, secret:"Private"},
+      units: [{...example.estimate.units[0], kitchenDiscount:25, internalMemo:"Private", additionalRoomTypes:{office:1,hidden:"Private"}}],
+      secondVisitSchedule: "2026-08-25T17:00:00Z",
+      addedServices:[{confirmedAt:"2026-08-24",status:"captured",quote:{pkg:{serviceLabel:"Moving Cleaning",price:450},notes:"Private"}}]
+    }
+  };
+  const second = cleanerSections(extra, extra.estimate.secondVisitSchedule);
+  assert.doesNotMatch(JSON.stringify(second),sensitive);
+  assert.deepEqual(second[0].rows.slice(-2),[["Service date","Tuesday, August 25, 2026"],["Estimated arrival time","1:00 PM"]]);
+  assert.match(JSON.stringify(second), /Shedding pets/);
+  const legacy = cleanerSections({...booking,estimate:{},notes:"Private\nCustomer notes: Use side gate.\nProperty type: apartment\nUnit 1: $400"});
+  assert.deepEqual(legacy.at(-1).rows,[["Customer instructions","Use side gate."]]);
+  assert.doesNotMatch(JSON.stringify(cleanerSections({...booking,estimate:{}})), /Maximum labor/);
+  const visitPdf = await buildCleanerPdf(example);
+  assert.equal(visitPdf.subarray(0,5).toString(),"%PDF-");
+  assert.doesNotMatch(visitPdf.toString("latin1"),/BK-PDF-TEST|Booking confirmation|Private signature/);
+
   const serviceLinkCases = [
     ["standard", "Standard Cleaning", "recurring-cleaning.html"],
     ["recurring", "Recurring Cleaning Service", "recurring-cleaning.html"],

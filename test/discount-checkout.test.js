@@ -44,7 +44,11 @@ async function verifyStaffInstructions(booking) {
   assignments = [true, true];
   const { bookings } = await tasks();
   assert.equal(bookings.length, 1);
-  assert.equal(bookings[0].notes, booking.notes);
+  assert.equal(bookings[0].notes, undefined, "Generated notes include prices and labor details");
+  assert.equal(bookings[0].orderNumber, undefined);
+  const sections = require("../api/booking/_cleaner-pdf").cleanerSections(booking);
+  assert.deepEqual(sections.at(-1).rows, [["Customer instructions", booking.estimate.customerNotes]]);
+  assert.doesNotMatch(JSON.stringify(sections), /including tax|maximum labor|package:|guarantee|reclean|refund/i);
   assert.equal(bookings[0].estimate.agreementAcceptance, undefined);
   for (const assigned of [[false, false], [true, false]]) {
     assignments = assigned;

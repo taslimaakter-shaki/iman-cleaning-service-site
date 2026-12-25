@@ -14,7 +14,8 @@
   function duration(minutes) {
     if (!minutes) return "Duration not set";
     const hours = Math.floor(minutes / 60), rest = minutes % 60;
-    return [hours && hours + " hr", rest && rest + " min"].filter(Boolean).join(" ");
+    const parts = [hours && hours + (hours === 1 ? " hour" : " hours"), rest && rest + " min"];
+    return parts.filter(Boolean).join(" and ") + " (work hours)";
   }
   // Do month arithmetic on date-only values, independent of the device's time zone.
   const calendarDate = key => new Date(key + "T12:00:00Z");
@@ -24,12 +25,17 @@
   const checklist = new Map();
   let employeeId = "", generation = 0, requestNumber = 0, recovery = false;
   let kind = "booking", current = null, tasks = [];
-  let selected = "";
+  let selected = "", recordURL = "";
+  function clearRecord() {
+    if (recordURL) URL.revokeObjectURL(recordURL);
+    recordURL = "";
+  }
   function notice(id, message = "", error = false) {
     $(id).textContent = message;
     $(id).classList.toggle("error", error);
   }
   function closeTask() {
+    clearRecord();
     current = null;
     $("detail").close();
     $("info").replaceChildren();
@@ -54,9 +60,9 @@
     setMode(false);
     notice("loginStatus", message, !!message);
   }
-  async function api(operation, body) {
+  async function api(operation, body, query = {}) {
     const attempt = generation;
-    const params = new URLSearchParams({ operation });
+    const params = new URLSearchParams({ operation, ...query });
     const options = {
       method: body ? "POST" : "GET", credentials: "same-origin", cache: "no-store", redirect: "error",
       headers: { "X-Staff-Desk": "web", "X-Employee-Id": employeeId }
@@ -68,7 +74,10 @@
     let response, result;
     try {
       response = await fetch("/api/crm/staff-desk?" + params, options);
-      result = await response.json();
+      if (response.ok && operation === "visit-pdf") {
+        if (response.headers.get("content-type")?.split(";")[0] !== "application/pdf") throw Error();
+        result = await response.blob();
+      } else result = await response.json();
     } catch { throw Error("Couldn’t reach Staff Desk. Check your connection and try again."); }
     if (attempt !== generation && operation !== "logout") throw Error("Session changed.");
     if (!response.ok) {
@@ -144,21 +153,16 @@
       if (!time) return [];
       const day = new Date(time);
       if (isNaN(day.getTime())) return [];
-      const preference = booking.estimate?.arrivalPreference;
-      const flexible = preference?.flexible && preference.confirmationStatus !== "confirmed";
-      const minutes = booking.durationMinutes;
-      const end = minutes && !flexible ? new Date(day.getTime() + minutes * 60000) : null;
-      const endDate = end && dateKey(end) !== dateKey(day)
-        ? " (" + end.toLocaleDateString("en-US",{timeZone:zone,month:"short",day:"numeric"}) + ")" : "";
+      const arrival = booking.estimate?.arrivalPreference;
+      const flexible = arrival?.flexible && arrival.confirmationStatus !== "confirmed";
       return [{
         kind: "booking", taskId: booking.id, name: booking.clientName || "Customer",
         service: (booking.serviceLabel || booking.service || "Cleaning") + (times[1] ? " · Visit " + (i + 1) + " of 2" : ""),
-        date: dateKey(day), minutes,
-        time: flexible ? (preference.windowLabel || "Flexible arrival") :
-          timeLabel(day) + (end ? " – " + timeLabel(end) + endDate : ""),
+        date: dateKey(day), minutes: booking.durationMinutes,
+        time: flexible ? "Flexible arrival" : timeLabel(day),
         sort: day.toLocaleTimeString("en-GB", { timeZone: zone, hour:"2-digit", minute:"2-digit" }),
-        address: booking.address, status: booking.status, notes: booking.notes,
-        order: booking.orderNumber, key: booking.id + "/" + (i + 1)
+        address: booking.address, status: booking.status,
+        visit: i + 1, key: booking.id + "/" + (i + 1)
       }];
     });
   }
@@ -247,7 +251,7 @@
     const summary = $("daySummary"), items = byDay.get(selected) || [];
     const total = items.reduce((sum,item) => sum + (item.minutes || 0),0);
     const meta = items.length + (items.length === 1 ? " appointment" : " appointments");
-    summary.replaceChildren(node("h2",fullDay(selected)), node("p",meta + (total ? " · " + duration(total) + " cleaning" : "")));
+    summary.replaceChildren(node("h2",fullDay(selected)), node("p",meta + (total ? " · " + duration(total) : "")));
   }
   function dayLabel(task) {
     const day = new Date(task.date + "T12:00:00Z");
@@ -273,16 +277,16 @@
     for (const task of tasks) {
       if (calendar ? task.date !== selected : task.kind !== kind) continue;
       if (kind === "booking" && $("dates").value === "upcoming" && (task.date < today || task.status === "Completed")) continue;
-      if (!calendar && ![task.name, task.address, task.service, task.order].some(text => clean(text).includes(term))) continue;
+      if (!calendar && ![task.name, task.address, task.service].some(text => clean(text).includes(term))) continue;
       const item = node("button", null, "task");
       const when = node("span", calendar ? task.time : dayLabel(task), "when");
-      if (!calendar) when.append(node("small", task.time));
+      if (!calendar && task.time) when.append(node("small", task.time));
       when.append(node("small", duration(task.minutes), "duration"));
       const info = node("span");
       info.append(node("strong", task.name), node("small", task.kind === "walkthrough" ? "Walkthrough" : task.service));
       if (task.kind === "walkthrough" && task.service !== "Walkthrough") info.append(node("small",task.service));
       if (calendar && task.address) info.append(node("small", task.address));
-      if (task.status) info.append(node("span", task.status, "tag"));
+      if (task.status && (task.kind === "walkthrough" || task.status === "Completed")) info.append(node("span", task.status, "tag"));
       item.append(when, info, node("span", "→"));
       item.onclick = () => showTask(task);
       list.append(item);
@@ -298,14 +302,53 @@
       }
     }
   }
+  function visitRecord(task) {
+    const panel = node("div", null, "visitRecord");
+    const button = node("button", "View cleaner PDF", "primary");
+    const message = node("small", "", "error");
+    message.setAttribute("role", "alert");
+    panel.append(button, message);
+    button.onclick = async () => {
+      button.disabled = true;
+      button.textContent = "Opening PDF…";
+      message.textContent = "";
+      // Open from the tap itself so mobile browsers allow the new tab.
+      const preview = window.open("about:blank", "_blank");
+      if (preview) preview.opener = null;
+      try {
+        const pdf = await api("visit-pdf", null, { taskId: task.taskId, visit: task.visit });
+        if (current !== task || !panel.isConnected) return preview?.close();
+        clearRecord();
+        recordURL = URL.createObjectURL(pdf);
+        if (preview && !preview.closed) preview.location.replace(recordURL);
+        else {
+          const link = node("a", "Open PDF", "primary");
+          link.href = recordURL;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          button.replaceWith(link);
+          link.focus();
+        }
+      } catch (error) {
+        preview?.close();
+        message.textContent = error.message;
+      } finally {
+        button.disabled = false;
+        button.textContent = "View cleaner PDF";
+      }
+    };
+    return panel;
+  }
   function showTask(task) {
+    clearRecord();
     current = task;
     $("taskTitle").textContent = task.name;
     $("taskType").textContent = task.kind === "booking" ? "Visit details" : "Walkthrough";
     const info = $("info");
     info.replaceChildren(node("p", [dayLabel(task), task.time, "New York time"].filter(Boolean).join(" · ")));
     info.append(node("p",duration(task.minutes),"duration"));
-    for (const text of [task.service,task.status,task.order && "Order " + task.order,task.notes]) if (text) info.append(node("p", text));
+    if (task.service) info.append(node("p", task.service));
+    if (task.kind === "walkthrough" && task.status) info.append(node("p", task.status));
     if (task.address) {
       const link = node("a",task.address);
       link.href = "https://maps.apple.com/?daddr=" + encodeURIComponent(task.address);
@@ -314,7 +357,7 @@
       info.append(link);
     }
     if (task.kind === "booking") {
-      info.append(node("h3","Visit preparation"));
+      info.append(visitRecord(task), node("h3","Visit preparation"));
       const done = checklist.get(task.key) || new Set();
       checklist.set(task.key, done);
       for (const step of ["Review access instructions","Check supplies and equipment","Review the arrival plan"]) {

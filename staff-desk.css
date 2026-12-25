@@ -56,7 +56,7 @@ nav button { padding: 0 20px; border-radius: 10px; color: var(--muted); }
 nav [aria-pressed=true] { color: var(--teal); background: white; box-shadow: 0 1px 4px #16434518; }
 .search select { flex-shrink: 0; }
 #list { border-radius: 18px; background: white; margin-top: 22px; overflow: hidden; }
-.task { display: grid; width: 100%; text-align: left; padding: 22px; gap: 22px; grid-template-columns: 190px 1fr auto; align-items: center; color: var(--ink); }
+.task { display: grid; width: 100%; text-align: left; padding: 22px; gap: 22px; grid-template-columns: 245px 1fr auto; align-items: center; color: var(--ink); }
 .task + .task { border-top: 1px solid var(--line); }
 .task:hover { background: #fafffb; }
 .task:focus-visible { outline-offset: -3px; }
@@ -104,6 +104,8 @@ body:has(dialog[open]) { overflow: hidden; }
 #info p { margin-bottom: 10px; white-space: pre-line; }
 #info h3 { border-top: 1px solid var(--line); padding-top: 18px; margin-top: 18px; }
 dialog h3 { margin-bottom: 12px; font-size: 1.07rem; }
+.visitRecord .primary { margin-top: 16px; }
+.visitRecord .error:not(:empty) { display: block; margin-top: 8px; }
 dialog label { display: flex; gap: 12px; align-items: center; padding: 10px 0; cursor: pointer; }
 input[type=checkbox] { flex-shrink: 0; accent-color: var(--teal); width: 21px; height: 21px; }
 @media(max-width:760px) {

@@ -238,24 +238,9 @@ function formatAppointmentParts(booking, record) {
   return { date: record?.serviceDate || "", time: record?.arrivalWindow ? `${record.arrivalWindow} estimated arrival window` : record?.serviceTime || "" };
 }
 
-function buildSections({ booking, record }) {
-  const estimate = booking?.estimate || {};
-  const addedModel = require('./_added-services-model');
-  const addedOrders = addedModel.confirmed(booking);
-  const units = unitsFor(estimate);
-  const roomAnswers = hasRoomAnswers(estimate);
-  const selectedService = safeText(
-    estimate.eligibility?.requestedService || booking?.service || booking?.service_label || record?.service
-  ).toLowerCase();
-  const isMovingCleaning = selectedService === "move" || /move[ -]?(in|out)|moving cleaning/.test(selectedService);
-  const agreementAcceptance = estimate.agreementAcceptance || {};
-  const agreementVersion = inspection.agreementVersion(estimate, record);
-  const inspectionNotice = inspection.inspectionNotice(estimate, record);
+function customerInformation(booking, record, addedOrders) {
   const appointment = formatAppointmentParts(booking, record);
-  const customerRows = [
-    ["Order number", booking?.estimate?.orderNumber || record.orderNumber],
-    ["Booking reference", booking?.id || record.quoteId],
-    ["Booking status", "Confirmed"],
+  return [
     ["Customer", booking?.client_name || record.customerName],
     ["Email", booking?.email || record.customerEmail],
     ["Phone", booking?.phone || record.customerPhone],
@@ -263,15 +248,18 @@ function buildSections({ booking, record }) {
     ["Service", [booking?.service_label || record.service, ...new Set(addedOrders.map(order => order.quote.pkg.serviceLabel))].filter(Boolean).join(" + ")],
     ["Service date", appointment.date],
     ["Estimated arrival time", appointment.time],
-    ["Team and maximum time", formatTeamTime(estimate)]
-  ].filter(([, value]) => value);
+  ];
+}
 
-  const sections = [{ title: "Booking and customer information", rows: customerRows }];
-  if (estimate.externalPaymentTerms) sections.push({ title: "External payment terms", rows: [
-    ["Terms", estimate.externalPaymentTerms.text],
-    ["Customer acceptance evidence recorded by staff", estimate.externalPaymentTerms.acceptedEvidence],
-    ["Recorded at", estimate.externalPaymentTerms.recordedAt]
-  ] });
+function serviceSections(booking, record) {
+  const sections = [];
+  const estimate = booking?.estimate || {};
+  const units = unitsFor(estimate);
+  const roomAnswers = hasRoomAnswers(estimate);
+  const selectedService = safeText(
+    estimate.eligibility?.requestedService || booking?.service || booking?.service_label || record?.service
+  ).toLowerCase();
+  const isMovingCleaning = selectedService === "move" || /move[ -]?(in|out)|moving cleaning/.test(selectedService);
   const omittedEligibility = new Set(["units", "movingKitchenPricingVersion", "kitchenPricingVersion", "roomConditionVersion"]);
   if (roomAnswers) ["clutter", "buildup", "grease", "dust", "roomConditions", "unitCount"].forEach(key => omittedEligibility.add(key));
   const eligibilityRows = answerRows(estimate.eligibility, omittedEligibility);
@@ -343,18 +331,12 @@ function buildSections({ booking, record }) {
     if (otherRows.length) sections.push({ title: `Additional service details${suffix}`, rows: otherRows });
   });
   if (roomAnswers) sections.push(...conditionSections(estimate));
+  return sections;
+}
 
-  if (inspection.guaranteeOnly(estimate) && inspectionNotice) {
-    sections.push({ title: inspection.inspectionHeading(estimate), rows: [["Reclean policy", inspectionNotice]] });
-  } else if (inspectionNotice) {
-    const answer = { yes: "Yes", no: "No", unsure: "I'm not sure yet" }[estimate.inspectionAvailable];
-    const question = estimate.agreementAcceptance?.inspectionAcknowledgment?.policyVersion === inspection.WALKTHROUGH_POLICY_VERSION
-      ? inspection.QUESTION : inspection.ORIGINAL_QUESTION;
-    sections.push({ title: "Final inspection", rows: [
-      ...(answer ? [[question, answer]] : []),
-      ["Inspection instructions", inspectionNotice]
-    ] });
-  }
+function visitInstructions(booking) {
+  const sections = [];
+  const estimate = booking?.estimate || {};
   if ((booking?.addons || []).length) {
     sections.push({ title: "Selected priorities", rows: [["Priorities and extras", booking.addons.join(", ")]] });
   }
@@ -371,6 +353,44 @@ function buildSections({ booking, record }) {
       tone: "caution"
     });
   }
+  return sections;
+}
+
+function buildSections({ booking, record }) {
+  const estimate = booking?.estimate || {};
+  const addedModel = require('./_added-services-model');
+  const addedOrders = addedModel.confirmed(booking);
+  const agreementAcceptance = estimate.agreementAcceptance || {};
+  const agreementVersion = inspection.agreementVersion(estimate, record);
+  const inspectionNotice = inspection.inspectionNotice(estimate, record);
+  const customerRows = [
+    ["Order number", booking?.estimate?.orderNumber || record.orderNumber],
+    ["Booking reference", booking?.id || record.quoteId],
+    ["Booking status", "Confirmed"],
+    ...customerInformation(booking, record, addedOrders),
+    ["Team and maximum time", formatTeamTime(estimate)]
+  ].filter(([, value]) => value);
+
+  const sections = [{ title: "Booking and customer information", rows: customerRows }];
+  if (estimate.externalPaymentTerms) sections.push({ title: "External payment terms", rows: [
+    ["Terms", estimate.externalPaymentTerms.text],
+    ["Customer acceptance evidence recorded by staff", estimate.externalPaymentTerms.acceptedEvidence],
+    ["Recorded at", estimate.externalPaymentTerms.recordedAt]
+  ] });
+  sections.push(...serviceSections(booking, record));
+
+  if (inspection.guaranteeOnly(estimate) && inspectionNotice) {
+    sections.push({ title: inspection.inspectionHeading(estimate), rows: [["Reclean policy", inspectionNotice]] });
+  } else if (inspectionNotice) {
+    const answer = { yes: "Yes", no: "No", unsure: "I'm not sure yet" }[estimate.inspectionAvailable];
+    const question = estimate.agreementAcceptance?.inspectionAcknowledgment?.policyVersion === inspection.WALKTHROUGH_POLICY_VERSION
+      ? inspection.QUESTION : inspection.ORIGINAL_QUESTION;
+    sections.push({ title: "Final inspection", rows: [
+      ...(answer ? [[question, answer]] : []),
+      ["Inspection instructions", inspectionNotice]
+    ] });
+  }
+  sections.push(...visitInstructions(booking));
 
   for (const order of addedOrders) {
     sections.push({title:`Added service - ${order.quote.pkg.serviceLabel}`, rows:[
@@ -432,11 +452,20 @@ function buildSections({ booking, record }) {
 }
 
 function buildBookingConfirmationPdf({ booking = null, record }) {
+  return renderBookingPdf(buildSections({ booking, record }), {
+    title: `Booking confirmation ${safeText(booking?.id || record?.quoteId || "")}`,
+    subject: "Customer booking answers, agreement, and payment confirmation",
+    heading: "Complete Booking Record",
+    eyebrow: "BOOKING CONFIRMED"
+  });
+}
+
+function renderBookingPdf(sections, { title, subject, heading, eyebrow }) {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: "LETTER", margin: 54, bufferPages: true, info: {
-      Title: `Booking confirmation ${safeText(booking?.id || record?.quoteId || "")}`,
+      Title: title,
       Author: "Iman Cleaning Service LLC",
-      Subject: "Customer booking answers, agreement, and payment confirmation"
+      Subject: subject
     } });
     const chunks = [];
     doc.on("data", (chunk) => chunks.push(chunk));
@@ -445,9 +474,9 @@ function buildBookingConfirmationPdf({ booking = null, record }) {
 
     const pageWidth = doc.page.width - doc.page.margins.left - doc.page.margins.right;
     doc.rect(0, 0, doc.page.width, 12).fill(COLORS.teal);
-    doc.fillColor(COLORS.green).font("Helvetica-Bold").fontSize(8).text("BOOKING CONFIRMED");
+    doc.fillColor(COLORS.green).font("Helvetica-Bold").fontSize(8).text(eyebrow);
     doc.moveDown(0.35);
-    doc.fillColor(COLORS.ink).font("Helvetica-Bold").fontSize(19).text("Complete Booking Record");
+    doc.fillColor(COLORS.ink).font("Helvetica-Bold").fontSize(19).text(heading);
     doc.moveDown(0.75);
 
     const ensureSpace = (height = 90) => {
@@ -513,7 +542,7 @@ function buildBookingConfirmationPdf({ booking = null, record }) {
       doc.moveDown(0.4);
     };
 
-    buildSections({ booking, record }).forEach(({ title, rows, tone }) => section(title, rows, tone));
+    sections.forEach(({ title, rows, tone }) => section(title, rows, tone));
 
     const range = doc.bufferedPageRange();
     for (let index = range.start; index < range.start + range.count; index += 1) {
@@ -530,6 +559,10 @@ function buildBookingConfirmationPdf({ booking = null, record }) {
 module.exports = {
   buildBookingConfirmationPdf,
   buildSections,
+  customerInformation,
+  serviceSections,
+  visitInstructions,
+  renderBookingPdf,
   friendlyLabel,
   friendlyValue
 };

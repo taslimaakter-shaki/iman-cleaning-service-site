@@ -123,10 +123,13 @@ function visitMinutes(estimate = {}) {
 }
 
 function bookingView(row) {
-  const { arrivalPreference, secondVisitSchedule, orderNumber } = row.estimate || {};
+  const { arrivalPreference, secondVisitSchedule } = row.estimate || {};
+  // Never send the CRM notes summary. It contains pricing and labor details.
+  // Older apps use Completed to exclude finished visits from Upcoming.
   return {
-    id: row.id, orderNumber, clientName: row.client_name, service: row.service, serviceLabel: row.service_label,
-    status: row.status, schedule: row.schedule, durationMinutes: visitMinutes(row.estimate || {}), address: row.address, notes: row.notes,
+    id: row.id, clientName: row.client_name, service: row.service, serviceLabel: row.service_label,
+    ...(row.status === "Completed" ? { status: "Completed" } : {}),
+    schedule: row.schedule, durationMinutes: visitMinutes(row.estimate || {}), address: row.address,
     estimate: { arrivalPreference: arrivalPreference && {
       windowLabel: arrivalPreference.windowLabel, flexible: arrivalPreference.flexible,
       confirmationStatus: arrivalPreference.confirmationStatus
@@ -179,7 +182,33 @@ async function assignmentDetails(query) {
   return { employees: rows.map(publicEmployee), employeeIds: assignment?.employee_ids || [] };
 }
 
-const available = task => task && !task.deletedAt && !["Cancelled", "Deleted"].includes(task.status);
+const available = task => task && !task.deletedAt && !task.deleted_at && !/^(cancelled|canceled|deleted)$/i.test(task.status);
+
+async function visitPdf(request, response) {
+  const employee = await currentEmployee(request);
+  const { taskId, visit = "1" } = request.query;
+  checkTask({ kind: "booking", taskId });
+  if (!["1", "2"].includes(visit)) throw db.fail("Invalid visit.", 400);
+  const assigned = () => first(`${assignments}?kind=eq.booking&${eq("task_id", taskId)}&employee_ids=cs.{${employee.id}}&select=task_id`);
+  const unavailable = () => db.fail("This visit is unavailable. Refresh your assignments.", 404);
+  if (!await assigned()) throw unavailable();
+  const booking = await getBooking(taskId);
+  if (!available(booking) || booking.id !== taskId) throw unavailable();
+  const schedule = visit === "2" ? booking.estimate?.secondVisitSchedule : booking.schedule;
+  if (!schedule || !Number.isFinite(Date.parse(schedule))) throw unavailable();
+  const { buildCleanerPdf } = require("../booking/_cleaner-pdf");
+  const pdf = await buildCleanerPdf(booking, schedule);
+  // Permissions can change while loading the booking and rendering the PDF.
+  const [current, stillAssigned] = await Promise.all([currentEmployee(request), assigned()]);
+  if (current.id !== employee.id) throw denied();
+  if (!stillAssigned) throw unavailable();
+  response.statusCode = 200;
+  response.setHeader("Content-Type", "application/pdf");
+  response.setHeader("Content-Disposition", 'inline; filename="IMAN-Cleaning-Visit.pdf"');
+  response.setHeader("X-Content-Type-Options", "nosniff");
+  return response.end(pdf);
+}
+
 async function saveAssignment(body) {
   checkTask(body);
   const { kind, taskId, employeeIds } = body;
@@ -205,6 +234,7 @@ async function staffDesk(request, response) {
       await currentEmployee(request);
       throw db.fail("Only CRM administrators can manage assignments.", 403);
     }
+    if (request.method === "GET" && operation === "visit-pdf") return await visitPdf(request, response);
     if (request.method === "GET" && operation === "tasks") {
       const row = await currentEmployee(request);
       const selected = await assignedRows(row.id);

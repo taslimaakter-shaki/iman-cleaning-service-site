@@ -491,7 +491,7 @@ module.exports = async function handler(request, response) {
       email,
       address: fullAddress,
       notes: [
-        // Staff Desk shows these visit notes to assigned cleaners.
+        // Internal summary only. Staff Desk uses structured service answers and customerNotes.
         inspectionAcknowledgment.answer ? STAFF_INSTRUCTIONS[inspectionAcknowledgment.answer] : "",
         priorities.length ? `Priorities: ${priorities.join(", ")}.` : "",
         notes ? `Customer notes: ${notes}` : "",
