@@ -23,6 +23,18 @@ assert(shared.planBookingDay(shared.toZonedIso('2030-11-20','08:00'),maximum.tea
 assert.equal(shared.planBookingDay(shared.toZonedIso('2030-11-20','08:30'),maximum.teamHours+1,[]),null);
 assert.throws(()=>shared.calculateHourlyCleaningQuote(24),/4 to 23 work-hours/);
 const fs=require('node:fs'),vm=require('node:vm');
+const detailsPage = "hourly-organization-service.html";
+const detailsHtml = fs.readFileSync(detailsPage, "utf8");
+assert.match(detailsHtml, /<h1[^>]*>Hourly Organization Service<\/h1>/);
+assert.ok(detailsHtml.includes('href="./book-now.html?service=hourly"'));
+assert.ok(detailsHtml.includes("4 work-hour minimum"));
+assert.ok(fs.readFileSync("book-now.html", "utf8").includes('data-service-preview-url="./' + detailsPage + '"'));
+for (const file of ["index.html", "data.js", "services.html", "sitemap.xml"]) {
+  assert.ok(fs.readFileSync(file, "utf8").includes("/" + detailsPage), file);
+}
+const routes = JSON.parse(fs.readFileSync("vercel.json", "utf8"));
+assert.ok(routes.redirects.some(rule =>
+  rule.source === "/organization-services.html" && rule.destination === "/" + detailsPage));
 const source=fs.readFileSync('book-now.js','utf8');
 const controls={value:'24',max:'23',focus(){}};
 let message,continued=false;

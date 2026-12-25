@@ -392,7 +392,7 @@ function selectedServiceDetailsUrl(record, booking) {
     move: "/move-in-move-out-cleaning.html",
     post: "/post-construction-cleaning.html",
     post_construction: "/post-construction-cleaning.html",
-    hourly: "/services-hub.html",
+    hourly: "/hourly-organization-service.html",
     organization: "/services-hub.html"
   };
   if (pagesByServiceKey[serviceKey]) return `${site}${pagesByServiceKey[serviceKey]}`;
@@ -415,7 +415,7 @@ function selectedServiceDetailsUrl(record, booking) {
   if (/commercial/.test(service)) return `${site}/commercial-cleaning.html`;
   if (/recurring/.test(service)) return `${site}/recurring-cleaning.html`;
   if (/standard/.test(service)) return `${site}/recurring-cleaning.html`;
-  if (/hourly/.test(service)) return `${site}/services-hub.html`;
+  if (/hourly organization/.test(service)) return `${site}/hourly-organization-service.html`;
   return `${site}/services-hub.html`;
 }
 

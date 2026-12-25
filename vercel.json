@@ -20,6 +20,11 @@
   ],
   "redirects": [
     {
+      "source": "/organization-services.html",
+      "destination": "/hourly-organization-service.html",
+      "permanent": true
+    },
+    {
       "source": "/standard-cleaning.html",
       "destination": "/recurring-cleaning.html",
       "permanent": true
@@ -49,10 +54,6 @@
     {
       "source": "/quote.html",
       "destination": "/api/gone?path=quote.html"
-    },
-    {
-      "source": "/organization-services.html",
-      "destination": "/api/gone?path=organization-services.html"
     },
     {
       "source": "/q/:code",

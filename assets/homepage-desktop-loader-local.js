@@ -13,7 +13,7 @@
       crossOrigin: "anonymous"
     },
     { src: "./assets/homepage-design-system.min.js?v=20260726-why-seo" },
-    { src: "./data.js?v=20261220-detail-cleaning" },
+    { src: "./data.js?v=hourly-organization" },
     { src: "./assets/homepage-chrome.min.js?v=20261001-no-why-us-menu" },
     { src: "./assets/homepage-sections.min.js?v=20261220-detail-cleaning" }
   ];

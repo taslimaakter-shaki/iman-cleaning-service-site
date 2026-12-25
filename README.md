@@ -202,7 +202,7 @@ When changing the navigation or footer, inspect the homepage and several support
 - `move-in-move-out-cleaning.html`
 - `details-cleaning.html`
 - `extreme-cleaning.html`
-- `organization-services.html`
+- `hourly-organization-service.html`
 - `post-construction-cleaning.html`
 - `airbnb-cleaning.html`
 
