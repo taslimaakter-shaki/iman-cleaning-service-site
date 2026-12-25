@@ -184,7 +184,7 @@ async function assignmentDetails(query) {
 
 const available = task => task && !task.deletedAt && !task.deleted_at && !/^(cancelled|canceled|deleted)$/i.test(task.status);
 
-async function visitPdf(request, response) {
+async function assignedVisit(request, response) {
   const employee = await currentEmployee(request);
   const { taskId, visit = "1" } = request.query;
   checkTask({ kind: "booking", taskId });
@@ -196,12 +196,19 @@ async function visitPdf(request, response) {
   if (!available(booking) || booking.id !== taskId) throw unavailable();
   const schedule = visit === "2" ? booking.estimate?.secondVisitSchedule : booking.schedule;
   if (!schedule || !Number.isFinite(Date.parse(schedule))) throw unavailable();
+  async function verify() {
+    const [current, stillAssigned] = await Promise.all([currentEmployee(request), assigned()]);
+    if (current.id !== employee.id) throw denied();
+    if (!stillAssigned) throw unavailable();
+  }
+  if (request.query.operation !== "visit-pdf") {
+    const context = { taskId, visit, booking, employeeId:employee.id, session:sessionHash(request), web:isWeb(request) };
+    return require("./_staff-work").cleaner(request, response, context, verify);
+  }
   const { buildCleanerPdf } = require("../booking/_cleaner-pdf");
   const pdf = await buildCleanerPdf(booking, schedule);
   // Permissions can change while loading the booking and rendering the PDF.
-  const [current, stillAssigned] = await Promise.all([currentEmployee(request), assigned()]);
-  if (current.id !== employee.id) throw denied();
-  if (!stillAssigned) throw unavailable();
+  await verify();
   response.statusCode = 200;
   response.setHeader("Content-Type", "application/pdf");
   response.setHeader("Content-Disposition", 'inline; filename="IMAN-Cleaning-Visit.pdf"');
@@ -234,7 +241,10 @@ async function staffDesk(request, response) {
       await currentEmployee(request);
       throw db.fail("Only CRM administrators can manage assignments.", 403);
     }
-    if (request.method === "GET" && operation === "visit-pdf") return await visitPdf(request, response);
+    if ((request.method === "GET" && ["visit-pdf","visit-work","visit-photo"].includes(operation)) ||
+        (request.method === "POST" && operation === "visit-work")) {
+      return await assignedVisit(request, response);
+    }
     if (request.method === "GET" && operation === "tasks") {
       const row = await currentEmployee(request);
       const selected = await assignedRows(row.id);
@@ -314,6 +324,10 @@ async function staffDesk(request, response) {
 async function adminStaffDesk(request, response) {
   response.setHeader("Cache-Control", "no-store");
   if (request.method === "GET") {
+    if (["visit-work", "visit-photo"].includes(request.query?.operation)) {
+      checkTask({ kind:"booking", taskId: request.query.taskId });
+      return require("./_staff-work").admin(request, response);
+    }
     return json(response, 200, await assignmentDetails(request.query || {}));
   }
   if (request.method !== "POST") return json(response, 405, { error: "Method not allowed." });

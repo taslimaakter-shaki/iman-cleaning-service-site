@@ -74,7 +74,10 @@
     let response, result;
     try {
       response = await fetch("/api/crm/staff-desk?" + params, options);
-      if (response.ok && operation === "visit-pdf") {
+      if (response.ok && operation === "visit-photo") {
+        if (response.headers.get("content-type")?.split(";")[0] !== "image/jpeg") throw Error();
+        result = await response.blob();
+      } else if (response.ok && operation === "visit-pdf") {
         if (response.headers.get("content-type")?.split(";")[0] !== "application/pdf") throw Error();
         result = await response.blob();
       } else result = await response.json();
@@ -191,8 +194,9 @@
       $("identity").textContent = employeeId + " · Cleaner";
       if (current) {
         const updated = tasks.find(task => taskKey(current) === taskKey(task));
-        if (updated) showTask(updated);
-        else closeTask();
+        if (!updated) closeTask();
+        else if (JSON.stringify(current) !== JSON.stringify(updated)) showTask(updated);
+        else $("info").querySelector(".myWork")?.dispatchEvent(new Event("sync"));
       }
       notice("status");
       render();
@@ -339,6 +343,174 @@
     };
     return panel;
   }
+  // Render a fresh JPEG so a phone's full-size file and location metadata stay on the device.
+  async function photoData(file) {
+    const image = new Image();
+    image.src = URL.createObjectURL(file);
+    try {
+      await image.decode();
+      const scale = Math.min(1, 1800 / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = node("canvas");
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const ctx = canvas.getContext("2d", {alpha:false});
+      ctx.fillStyle = "white";
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(image, 0,0,canvas.width,canvas.height);
+      for (const quality of [0.82,0.65,0.45]) {
+        const value = canvas.toDataURL("image/jpeg", quality).split(",")[1];
+        if (value && value.length <= 3495252) return value;
+      }
+      throw Error();
+    } catch {
+      throw Error("Couldn’t read this image. Try a smaller photo or a JPEG.");
+    } finally { URL.revokeObjectURL(image.src); }
+  }
+  function workPanel(task) {
+    const query = { taskId:task.taskId, visit:task.visit };
+    const panel = node("section",null,"myWork");
+    const status = node("strong","Loading your clock…");
+    const message = node("small");
+    message.setAttribute("role","status");
+    const actions = node("div", null, "workActions");
+    const tools = node("div");
+    const photos = node("div",null,"workActions");
+    const notes = node("textarea");
+    notes.setAttribute("aria-label","Work note");
+    notes.placeholder = "Add a work note…";
+    notes.maxLength = 2000;
+    notes.rows = 2;
+    const log = node("div", null, "workLog");
+    const active = () => current === task && panel.isConnected;
+    const button = (title, run, primary = false) => {
+      const b = node("button",title,primary ? "primary" : "workButton");
+      b.type = "button";
+      b.onclick = run;
+      return b;
+    };
+    const report = (text, error = false) => {
+      message.textContent = text;
+      message.classList.toggle("error",error);
+    };
+    const labels = {on_the_way:"On the way",clock_in:"Clocked in",break_in:"Break started",
+      break_out:"Break ended",clock_out:"Clocked out",note:"Work note",before:"Before photo",after:"After photo"};
+    let work, saving = false, version = 0;
+    const refreshClock = button("Refresh", () => load());
+    const head = node("div",null,"workHead");
+    head.append(status,refreshClock);
+    const save = button("Save note", () => {
+      if (!notes.value.trim()) { notes.focus(); return report("Enter a note first.",true); }
+      send("note");
+    });
+    for (const action of ["before","after"]) {
+      const input = node("input");
+      input.hidden = true;
+      input.type = "file";
+      input.accept = "image/*";
+      input.multiple = true;
+      input.onchange = () => {
+        const files = Array.from(input.files);
+        input.value = "";
+        if (files.length) send(action,files);
+      };
+      photos.append(input,button(action === "before" ? "Before photos" : "After photos", () => input.click()));
+    }
+    tools.hidden = true;
+    tools.append(photos,notes,save);
+    panel.append(node("h3","My work"),head,actions,tools,message,log);
+    async function togglePhoto(b, item, event) {
+      const old = item.querySelector("img");
+      const title = labels[event.action];
+      if (old) { old.remove(); b.textContent = "View " + title.toLowerCase(); return; }
+      b.disabled = true;
+      try {
+        const blob = await api("visit-photo",null,{ ...query,eventId:event.id });
+        if (!active() || !item.isConnected) return;
+        const img = node("img");
+        img.alt = title;
+        img.src = URL.createObjectURL(blob);
+        img.onload = img.onerror = () => URL.revokeObjectURL(img.src);
+        item.append(img);
+        b.textContent = "Hide photo";
+      } catch (err) { report(err.message,true); }
+      finally { b.disabled = false; }
+    }
+    function draw(value) {
+      work = value;
+      const phase = {ready:"Not clocked in",traveling:"On the way",working:"Clocked in",break:"On break",done:"Clocked out"};
+      status.textContent = (work.closed ? "Visit complete" : phase[work.phase]) +
+        (["working","break","done"].includes(work.phase) ? " · " + work.workedMinutes + " min worked" : "");
+      actions.replaceChildren();
+      const action = (title,key,primary) => actions.append(button(title, () => send(key), primary));
+      if (!work.closed) {
+        if (work.phase === "ready") action("On the way","on_the_way");
+        if (["ready","traveling"].includes(work.phase)) action("Clock in","clock_in",true);
+        if (work.phase === "working") {
+          action("Start break","break_in",true);
+          action("Clock out","clock_out");
+        }
+        if (work.phase === "break") action("End break","break_out",true);
+      }
+      tools.hidden = work.closed;
+      log.replaceChildren();
+      for (const event of [...work.events].reverse()) {
+        const item = node("div");
+        const at = new Date(event.at);
+        const when = at.toLocaleDateString("en-US",{timeZone:zone,month:"short",day:"numeric"}) + " · " + timeLabel(at);
+        if (["before","after"].includes(event.action)) {
+          const b = button("View " + labels[event.action].toLowerCase(), () => togglePhoto(b,item,event));
+          item.append(b);
+        } else item.append(node("strong",labels[event.action]));
+        item.append(node("small",when));
+        if (event.action === "note") item.append(node("p",event.note));
+        log.append(item);
+      }
+    }
+    async function load(quiet = false) {
+      if (saving) return;
+      const attempt = ++version;
+      refreshClock.disabled = true;
+      try {
+        const value = await api("visit-work", null, query);
+        if (attempt !== version || !active()) return;
+        if (!quiet) report("");
+        if (!work || JSON.stringify(value) !== JSON.stringify(work)) draw(value);
+      } catch (error) {
+        if (attempt === version && active()) report(error.message,true);
+      } finally { if (attempt === version) refreshClock.disabled = false; }
+    }
+    async function send(action, files) {
+      if (!active() || saving || !work || work.closed) return;
+      if (action === "clock_out" && !confirm("Clock out for this visit? This ends your shift for this visit.")) return;
+      saving = true;
+      ++version;
+      const disable = value => panel.querySelectorAll("button,textarea").forEach(el => el.disabled = value);
+      disable(true);
+      let count = 0;
+      try {
+        for (const file of files || [null]) {
+          report(file ? "Uploading photo " + (count+1) + " of " + files.length + "…" : "Saving…");
+          const body = {id:crypto.randomUUID(), action, lastClock:work.lastClock};
+          if (file) body.image = await photoData(file);
+          if (action === "note") body.note = notes.value.trim();
+          if (!active()) return;
+          const value = await api("visit-work",body,query);
+          if (!active()) return;
+          count++;
+          if (action === "note") notes.value = "";
+          draw(value);
+          disable(true);
+        }
+        report(files ? count + (count === 1 ? " photo saved." : " photos saved.") : "Saved.");
+      } catch (err) {
+        report((files ? count + " of " + files.length + " saved. " : "") + err.message,true);
+        if (active()) { saving = false; await load(true); }
+      } finally { saving = false; disable(false); }
+    }
+    panel.addEventListener("sync", () => load(true));
+    load();
+    return panel;
+  }
   function showTask(task) {
     clearRecord();
     current = task;
@@ -357,7 +529,7 @@
       info.append(link);
     }
     if (task.kind === "booking") {
-      info.append(visitRecord(task), node("h3","Visit preparation"));
+      info.append(visitRecord(task), workPanel(task), node("h3","Visit preparation"));
       const done = checklist.get(task.key) || new Set();
       checklist.set(task.key, done);
       for (const step of ["Review access instructions","Check supplies and equipment","Review the arrival plan"]) {

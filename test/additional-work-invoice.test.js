@@ -8,6 +8,7 @@ const { actualWork, buildAdditionalWorkInvoicePdf } = require('../api/booking/_a
     time_tracking:{entries:[{clockInAt:'2026-11-08T17:00:00.000Z',clockOutAt:'2026-11-08T18:35:00.000Z',seconds:5700}]}
   };
   assert.deepEqual(actualWork(order),{entries:order.time_tracking.entries,minutes:95,laborMinutes:190});
+  Object.defineProperty(order, 'time_tracking', { get() { throw new Error("Clock records must stay out of the customer invoice"); } });
   const pdf=await buildAdditionalWorkInvoicePdf({booking:{id:'BOOKING-1',client_name:'Test Customer',estimate:{orderNumber:'ORDER-1'}},order});
   assert.equal(pdf.subarray(0,4).toString(),'%PDF');
   assert(pdf.length>1000);

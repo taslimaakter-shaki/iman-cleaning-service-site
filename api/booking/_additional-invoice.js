@@ -1,6 +1,6 @@
 const PDFDocument = require('pdfkit');
 const { cleanText } = require('./_shared');
-const { cardLabel, duration, teamDescription } = require('./_additional-approval');
+const { cardLabel, teamDescription } = require('./_additional-approval');
 
 const COLORS={ink:'#16363d',muted:'#607579',teal:'#0b7285',green:'#639b38',paleGreen:'#f1f7ec',line:'#d7e5e3',pale:'#f2f8f7'};
 const safeText=value=>String(value ?? '').replace(/\u00d7/g,'x').replace(/[\u2010-\u2015]/g,'-').replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/[^\x09\x0A\x0D\x20-\x7E]/g,'');
@@ -20,7 +20,6 @@ function buildAdditionalWorkInvoicePdf({booking,order}) {
   return new Promise((resolve,reject)=>{
     const doc=new PDFDocument({size:'LETTER',margin:45,bufferPages:true,info:{Title:`Additional Work Invoice ${safeText(order.id)}`,Author:'IMAN Cleaning Service LLC',Subject:'Paid additional-work invoice'}}),chunks=[];
     doc.on('data',chunk=>chunks.push(chunk));doc.on('end',()=>resolve(Buffer.concat(chunks)));doc.on('error',reject);
-    const worked=actualWork(order);
     const left=doc.page.margins.left,right=doc.page.width-doc.page.margins.right,width=right-left,bottomLimit=doc.page.height-64;
     const drawPageBrand=()=>{doc.rect(0,0,doc.page.width,8).fill(COLORS.teal);doc.fillColor(COLORS.ink).font('Helvetica-Bold').fontSize(10).text('IMAN CLEANING SERVICE LLC',left,25,{lineBreak:false});doc.y=48;};
     const ensureSpace=height=>{if(doc.y+height>bottomLimit){doc.addPage();drawPageBrand();}};
@@ -52,11 +51,6 @@ function buildAdditionalWorkInvoicePdf({booking,order}) {
     sectionTitle('Additional Work Details');
     detailRow('Approved additional labor',teamDescription(order));
     detailRow('Hourly rate per worker',`${money(order.hourly_rate_cents || 8000)} (tax included)`);
-    infoGrid([
-      ['Actual on-site time',duration(worked.minutes)],
-      ['Actual total labor time',duration(worked.laborMinutes)]
-    ]);
-
     sectionTitle('Payment Summary');
     moneyRows([
       ['Additional-work total',money(order.amount_cents)],

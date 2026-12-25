@@ -1,11 +1,21 @@
 const assert = require("assert");
+const { Readable } = require("node:stream");
+const shared = require("../api/booking/_shared");
+const messages = [];
+const visit = { id:"test-visit",status:"Confirmed",estimate:{payment:{status:"deposit_paid",paidCents:10000}} };
+shared.getBooking = async () => visit;
+shared.updateBooking = async (_, patch) => Object.assign(visit, patch);
+shared.updateBookingEstimate = async (_, estimate) => { visit.estimate = estimate; };
+require("../api/crm/_communications").sendCustomerMessage = async data => { messages.push(data); return {}; };
+require("../api/booking/_additional-approval").clockOrder = async () => ({
+  transitionApplied:true, timeTracking:{ entries:[{clockInAt:"2026-09-02T13:00:00Z",clockOutAt:"2026-09-02T14:00:00Z",seconds:3600}] }
+});
+const handler = require("../api/crm/[action]");
 const {
-  buildAdditionalWorkCompletionSms,
-  buildTimeTrackingSms,
   buildTimeTracking,
   hasPaidDeposit,
   shouldResetAuthorizationForReschedule
-} = require("../api/crm/[action]")._test;
+} = handler._test;
 
 const paidBooking = {
   estimate: {
@@ -45,41 +55,8 @@ assert.throws(() => buildTimeTracking({}, "clock_out"), /Clock in before/i);
 assert.throws(() => buildTimeTracking({}, "break_in"), /Clock in before/i);
 assert.throws(() => buildTimeTracking(clockedIn, "break_out"), /Start a break before/i);
 
-const smsBooking = { service_label: "Deep Cleaning" };
-assert.match(buildTimeTrackingSms(smsBooking, "clock_in", new Date("2026-09-02T13:00:00.000Z")), /clocked in at 9:00 AM/i);
-assert.match(buildTimeTrackingSms(smsBooking, "break_in", new Date("2026-09-02T14:00:00.000Z")), /started a break at 10:00 AM/i);
-assert.match(buildTimeTrackingSms(smsBooking, "break_out", new Date("2026-09-02T14:20:00.000Z")), /resumed cleaning/i);
-const clockOutSms = buildTimeTrackingSms(smsBooking, "clock_out", new Date("2026-09-02T15:35:00.000Z"), clockedOut);
-assert.match(clockOutSms, /clocked out at 11:35 AM/i);
-assert.match(clockOutSms, /Total cleaning time: 2 hrs 15 min \(2 hrs 35 min on site minus 20 min of breaks\)/i);
-assert.match(clockOutSms, /Reply STOP/i);
-
 const noBreakClockOut = buildTimeTracking(clockedIn, "clock_out", new Date("2026-09-02T14:00:00.000Z"));
 assert.strictEqual(noBreakClockOut.workedMinutes, 60, "breaks should remain optional");
-assert.match(
-  buildTimeTrackingSms(smsBooking, "clock_out", new Date("2026-09-02T14:00:00.000Z"), noBreakClockOut),
-  /Total cleaning time: 1 hr\./i
-);
-assert.doesNotMatch(
-  buildTimeTrackingSms(smsBooking, "clock_out", new Date("2026-09-02T14:00:00.000Z"), noBreakClockOut),
-  /break/i
-);
-
-const additionalWorkSms = buildAdditionalWorkCompletionSms({
-  timeTracking: {
-    entries: [{
-      clockInAt: "2026-09-02T17:00:00.000Z",
-      clockOutAt: "2026-09-02T18:35:00.000Z",
-      seconds: 5700
-    }]
-  }
-});
-assert.match(additionalWorkSms, /Your additional work is complete/i);
-assert.match(additionalWorkSms, /Additional work clock in: 1:00 PM/i);
-assert.match(additionalWorkSms, /Clock out: 2:35 PM/i);
-assert.match(additionalWorkSms, /Total time: 1 hr 35 min/i);
-assert.match(additionalWorkSms, /Reply STOP/i);
-
 const rescheduleNow = new Date("2026-09-23T12:00:00.000Z");
 assert.strictEqual(shouldResetAuthorizationForReschedule(
   "2026-09-24T12:00:00.000Z",
@@ -97,4 +74,24 @@ assert.strictEqual(shouldResetAuthorizationForReschedule(
   rescheduleNow
 ), false);
 
-console.log("CRM time tracking tests passed");
+async function record(action,clockAction) {
+  const body = {id:visit.id,bookingId:visit.id,orderId:"order",clockAction};
+  const req = Object.assign(Readable.from([JSON.stringify(body)]),{
+    method:action === "bookings" ? "PATCH" : "POST",query:{action},
+    headers:{"x-admin-token":process.env.ADMIN_TOKEN}
+  });
+  const res = {setHeader(){},end(data){this.body=JSON.parse(data);}};
+  await handler(req,res);
+  assert.strictEqual(res.statusCode,200,JSON.stringify(res.body));
+  assert.ok(!res.body.customerNotification);
+}
+
+(async () => {
+  process.env.ADMIN_TOKEN = "local-test-only";
+  for (const event of ["clock_in","break_in","break_out","clock_out"]) await record("bookings",event);
+  for (const event of ["clock_in","clock_out"]) await record("additional-work",event);
+  assert.ok(visit.estimate.timeTracking.entries[0].clockOutAt);
+  assert.ok(visit.estimate.timeTracking.entries[0].breaks[0].breakOutAt);
+  assert.deepStrictEqual(messages,[]);
+  console.log("CRM time tracking stays internal for team clocks, breaks and additional work.");
+})().catch(error => {console.error(error);process.exitCode=1;});

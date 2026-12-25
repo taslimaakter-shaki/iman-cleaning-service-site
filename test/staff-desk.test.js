@@ -20,6 +20,18 @@ async function fixture() {
   `);
   await pg.exec(numbering);
   await pg.exec(numbering);
+  await pg.exec(`
+    create schema storage;
+    create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+    create table public.bookings(id text primary key, status text, estimate jsonb);
+    insert into public.bookings values ('visit_1','Confirmed','{"secondVisitSchedule":"2030-04-13T14:00:00Z"}'),('visit_2','Confirmed','{}');
+    grant select,update on public.bookings to service_role;
+  `);
+  const workMigration = fs.readFileSync(require.resolve("../supabase/migrations/20261225020000_staff_visit_work.sql"), "utf8");
+  await pg.exec(workMigration);
+  await pg.exec(workMigration);
+  assert.equal((await pg.query("select public from storage.buckets where id='staff-visit-photos'")).rows[0].public,false);
+  assert.equal((await pg.query("select has_table_privilege('authenticated', 'staff_desk_visit_work', 'select') as ok")).rows[0].ok,false);
   await pg.exec("set role service_role");
   const upgraded = await pg.query("insert into staff_desk_employees(name,email) values('Third','third@example.test') returning id");
   assert.equal(upgraded.rows[0].id, "IMAN-000003");
@@ -46,13 +58,22 @@ async function fixture() {
     gmail:{ users:{ messages:{ send: async ({ requestBody }) => messages.push(Buffer.from(requestBody.raw,"base64url").toString()) } } },
     config:{ emailFrom:"sample@example.test" }
   });
-  global.fetch = async url => {
+  const photos = new Map();
+  process.env.SUPABASE_URL = "https://storage.example.test";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "local-test";
+  global.fetch = async (url,options) => {
+    if (url.startsWith("https://storage.example.test/storage/v1/object/staff-visit-photos/")) {
+      assert.equal(options.headers.Authorization, "Bearer local-test");
+      if (options.method === "POST") photos.set(url,options.body);
+      if (options.method === "DELETE") photos.delete(url);
+      return {ok:true,arrayBuffer:async () => photos.get(url)};
+    }
     assert.match(url, /^https:\/\/api\.pwnedpasswords\.com\/range\/[0-9A-F]{5}$/);
     return { ok:true, text:async () => "" };
   };
   store.request = async (path, options={}) => {
     const [table,qs] = path.split("?");
-    assert.ok(["staff_desk_employees","staff_desk_assignments"].includes(table));
+    assert.ok(["staff_desk_employees","staff_desk_assignments","staff_desk_visit_work"].includes(table));
     const params = new URLSearchParams(qs);
     const args = [];
     const bind = value => "$" + args.push(value);
@@ -63,7 +84,9 @@ async function fixture() {
       query = "insert into " + table + "(" + fields.join() + ") values(" + Object.values(data).map(bind).join() + ") returning *";
     } else {
       query = options.method === "PATCH" ? "update " + table + " set " + fields.map(k => k + "=" + bind(data[k])).join() :
-        "select " + (params.get("select") || "*") + " from " + table;
+        "select " + (params.get("select") === "*,staff_desk_employees(name)" ?
+          "*,(select json_build_object('name',name) from staff_desk_employees where id=employee_id) as staff_desk_employees" :
+          params.get("select") || "*") + " from " + table;
       const where = [];
       for (const [key,value] of params) {
         if (["select","order","offset","limit"].includes(key)) continue;
@@ -84,7 +107,7 @@ async function fixture() {
     }
   };
   store.rpc = async (name, args) => {
-    assert.ok(["save_staff_desk_assignment","consume_staff_desk_limit"].includes(name));
+    assert.ok(["save_staff_desk_assignment","consume_staff_desk_limit","staff_desk_log_work"].includes(name));
     const keys = Object.keys(args).map((key,i) => key + " => $" + (i+1)).join();
     try { return (await pg.query("select " + name + "(" + keys + ") as result",Object.values(args))).rows[0].result; }
     catch (error) { if (error.code === "P0001") throw store.fail(error.message); throw error; }
@@ -96,7 +119,7 @@ async function fixture() {
       method: body ? "POST" : "GET", headers: { host:"desk.test", ...headers }, query: { ...query, action }
     });
     const res = { headers:{}, setHeader(k,v) { this.headers[k.toLowerCase()] = v; },
-      end(text) { this.body = this.headers["content-type"] === "application/pdf" ? text : JSON.parse(text); } };
+      end(text) { this.body = ["application/pdf","image/jpeg"].includes(this.headers["content-type"]) ? text : JSON.parse(text); } };
     await handler(req,res);
     if (action === "staff-desk" || res.statusCode === 200) assert.equal(res.headers["cache-control"], "no-store");
     return { status:res.statusCode, headers:res.headers, body:res.body };
@@ -215,6 +238,64 @@ async function run() {
     assert.equal((await pdf(web,"bad&id=1")).status,400);
     assert.equal((await pdf(web,job.taskId,"3")).status,400);
     assert.equal((await pdf({...web,"x-employee-id":worker})).status,401);
+    // Two employees work on the same visit. A web/native login pair represents one employee.
+    const work = (session,body=null,visit="1",taskId=job.taskId) => desk("visit-work",body,session,{taskId,visit});
+    const act = async (session,action,lastClock,extra={}) => {
+      const response = await work(session,{id:crypto.randomUUID(),action,lastClock,...extra});
+      assert.equal(response.status,200,JSON.stringify(response.body));
+      return response.body;
+    };
+    assert.equal((await work({})).status,401);
+    assert.equal((await work(web,null,"1","visit_2")).status,404);
+    assert.equal((await work(web)).body.phase,"ready");
+    const leaving = await act(web,"on_the_way");
+    const active = await act(native,"clock_in",leaving.lastClock);
+    assert.equal(active.phase,"working");
+    const partner = await act(cleaner,"clock_in");
+    assert.equal(partner.events.length,1);
+    assert.equal((await work(web,{id:crypto.randomUUID(),action:"break_in",lastClock:null})).status,409);
+    const paused = await act(web,"break_in",active.lastClock);
+    assert.equal(paused.phase,"break");
+    assert.equal((await work(cleaner)).body.phase,"working");
+    assert.equal((await work(native,{id:crypto.randomUUID(),action:"clock_out",lastClock:paused.lastClock})).status,409);
+    const note = {id:crypto.randomUUID(),action:"note",note:"Locker is empty"};
+    await work(native,note);
+    const retry = await work(web,note);
+    assert.equal(retry.body.events.filter(e=>e.note).length,1);
+    assert.equal(retry.body.lastClock,paused.lastClock);
+    assert.equal((await work(cleaner)).body.events.length,1);
+    assert.equal((await work(web,null,"2")).body.phase,"ready");
+    assert.equal((await work(web,{...note,note:" "})).status,400);
+    assert.equal((await work(web,{...note,action:"before",image:"abc"})).status,400);
+    // Small JPEG with a frame and a scan for the private object store double.
+    const image = Buffer.concat([Buffer.from("ffd8ffc0000b080001000101011100ffda0008010100003f00","hex"),Buffer.alloc(100),Buffer.from("ffd9","hex")]);
+    const before = await act(web,"before",null,{image:image.toString("base64")});
+    assert.ok(!("photo" in before.events.at(-1)));
+    const photo = {taskId:job.taskId,visit:"1",eventId:before.events.at(-1).id};
+    assert.equal((await desk("visit-photo",null,cleaner,photo)).status,404);
+    assert.deepEqual((await desk("visit-photo",null,native,photo)).body,image);
+    assert.deepEqual((await admin(null,{operation:"visit-photo",...photo,employeeId:legacy})).body,image);
+    const resumed = await act(web,"break_out",paused.lastClock);
+    assert.equal(resumed.phase,"working");
+    await act(native,"after",null,{image:image.toString("base64")});
+    assert.equal((await act(native,"clock_out",resumed.lastClock)).phase,"done");
+    assert.equal((await work(cleaner)).body.phase,"working");
+    // Set deterministic work and break lengths to check the totals independent of test speed.
+    await pg.query(`update staff_desk_visit_work set events = (
+      select jsonb_agg(jsonb_set(event, '{at}',to_jsonb('2030-04-12 14:00:00+00'::timestamptz +
+        case event->>'action' when 'break_in' then interval '1 hour' when 'break_out' then interval '1 hour 20 minutes'
+          when 'clock_out' then interval '2 hours' else interval '0' end)) order by pos)
+      from jsonb_array_elements(events) with ordinality as a(event,pos)
+    ) where employee_id=$1`, [legacy]);
+    assert.equal((await work(native)).body.workedMinutes,100);
+    const adminLog = await admin(null,{operation:"visit-work",taskId:job.taskId});
+    assert.equal(adminLog.body.work.length,2);
+    assert.equal(adminLog.body.work.find(e=>e.employeeId===legacy).employeeName,"Morgan");
+    assert.equal((await call("employees",{operation:"visit-work",taskId:job.taskId},null,web)).status,401);
+    assert.doesNotMatch(JSON.stringify(adminLog.body),/storage\.example|session_hash|password_hash/);
+    original.status = "Completed";
+    assert.equal((await work(web)).body.closed,true);
+    assert.equal((await work(web,note)).status,409);
     original.status = "Cancelled";
     assert.equal((await pdf(web)).status,404);
     original.status = "Confirmed";
@@ -232,6 +313,8 @@ async function run() {
     try { assert.equal((await pdf(web)).status,404); }
     finally { builder.buildCleanerPdf = build; }
     assert.equal((await pdf(native)).status,404);
+    assert.equal((await work(native)).status,404);
+    assert.equal((await desk("visit-photo",null,web,photo)).status,404);
     await admin({operation:"assign",...job,employeeIds:[worker,legacy]});
     const saved = original.estimate;
     for (const [estimate, expected] of [

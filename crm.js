@@ -2208,6 +2208,13 @@
         </form>
       </section>
       ${staffAssignmentsMarkup("booking", booking.id)}
+      <section class="crm-detail-section" data-visit-work="${escapeHtml(booking.id)}">
+        <div class="crm-section-heading">
+          <div><h3>Cleaner activity</h3><p>Private work times, notes and photos from Staff Desk.</p></div>
+          <button type="button" class="crm-row-button" data-work-load>View activity</button>
+        </div>
+        <div data-work-result role="status"></div>
+      </section>
       <section class="crm-detail-section crm-assignment-section">
         <div class="crm-section-heading"><div><h3>Assigned cleaners</h3><p>Add the cleaner or team members scheduled for this customer.</p></div>${assignment.cleanerNames.length ? `<span class="crm-assignment-count">${assignment.cleanerNames.length} assigned</span>` : ""}</div>
         ${assignment.cleanerNames.length ? `<div class="crm-cleaner-chips">${assignment.cleanerNames.map((name) => `<span>${escapeHtml(name)}</span>`).join("")}</div>` : '<p class="crm-additional-copy">No cleaners have been assigned yet.</p>'}
@@ -2221,7 +2228,7 @@
         <p class="crm-action-status" data-assignment-status role="status"></p>
       </section>
       <section class="crm-detail-section crm-time-section">
-        <div class="crm-section-heading"><div><h3>Work time</h3><p>Record work and break times. Each event sends the customer a text update.</p></div><span class="crm-clock-state${tracking.activeEntry ? " is-active" : ""}">${tracking.activeBreak ? "On break" : tracking.activeEntry ? "Clocked in" : "Not clocked in"}</span></div>
+        <div class="crm-section-heading"><div><h3>Work time</h3><p>Team work and break times are private.</p></div><span class="crm-clock-state${tracking.activeEntry ? " is-active" : ""}">${tracking.activeBreak ? "On break" : tracking.activeEntry ? "Clocked in" : "Not clocked in"}</span></div>
         <div class="crm-time-summary">
           <div><span>Last clock in</span><strong>${escapeHtml(clockTime(tracking.lastClockInAt))}</strong></div>
           <div><span>Last break in</span><strong>${escapeHtml(clockTime(tracking.lastBreakInAt))}</strong></div>
@@ -2315,7 +2322,7 @@
             ? `<button type="button" class="crm-primary" data-additional-complete data-order-id="${escapeHtml(order.id)}">Retry additional-work invoice</button>`
             : `<div class="crm-additional-completion-controls"><label class="crm-offer-option"><input type="checkbox" data-additional-review><span><strong>Send review request 24 hours after completion</strong><small>Email and text. Leave unchecked to send nothing.</small></span></label><button type="button" class="crm-primary" data-additional-complete data-order-id="${escapeHtml(order.id)}">Mark additional work completed</button></div>`
       : '';
-    return `<div class="crm-detail-section"><h4>Additional-work timer</h4><p>Approved per team member: ${escapeHtml(durationLabel(t.approvedMinutes))}. Team members: ${escapeHtml(String(order.teamMembers || 1))}.</p><p data-additional-timer data-started="${Date.now()}" data-elapsed="${Number(t.elapsedMinutes || 0)}" data-team="${Number(order.teamMembers || 1)}" data-approved="${Number(t.approvedMinutes || 0)}" data-running="${t.active ? 'yes' : 'no'}">${additionalClockText(t.elapsedMinutes, order.teamMembers || 1, t.approvedMinutes)}</p>${clockControl}${completionControl}<p class="fine">Tracks this additional order only. Clocking out sends one time summary but does not charge the customer. ${order.approvalSource === 'staff' ? 'The combined invoice is emailed after successful payment. Marking completed does not send another invoice.' : 'Marking completed emails the paid additional-work invoice.'}</p>${entries.map(e => `<p>In: ${escapeHtml(clockTime(e.clockInAt))} · Out: ${e.clockOutAt ? escapeHtml(clockTime(e.clockOutAt)) : 'Running'}</p>`).join('')}</div>`;
+    return `<div class="crm-detail-section"><h4>Additional-work timer</h4><p>Approved per team member: ${escapeHtml(durationLabel(t.approvedMinutes))}. Team members: ${escapeHtml(String(order.teamMembers || 1))}.</p><p data-additional-timer data-started="${Date.now()}" data-elapsed="${Number(t.elapsedMinutes || 0)}" data-team="${Number(order.teamMembers || 1)}" data-approved="${Number(t.approvedMinutes || 0)}" data-running="${t.active ? 'yes' : 'no'}">${additionalClockText(t.elapsedMinutes, order.teamMembers || 1, t.approvedMinutes)}</p>${clockControl}${completionControl}<p class="fine">Tracks this additional order only. Clock times stay private. Stopping the timer does not charge the customer. ${order.approvalSource === 'staff' ? 'The combined invoice is emailed after successful payment. Marking completed does not send another invoice.' : 'Marking completed emails the paid additional-work invoice.'}</p>${entries.map(e => `<p>In: ${escapeHtml(clockTime(e.clockInAt))} · Out: ${e.clockOutAt ? escapeHtml(clockTime(e.clockOutAt)) : 'Running'}</p>`).join('')}</div>`;
   }
   function additionalClockText(minutes, team, approved) {
     return `Worked per team member: ${durationLabel(Math.floor(Number(minutes || 0)))} · Total labor: ${durationLabel(Math.floor(Number(minutes || 0) * Number(team || 1)))} · ${Number(minutes || 0) > Number(approved || 0) ? 'Over approved time' : 'Approved time remaining'}: ${durationLabel(Math.ceil(Math.abs(Number(approved || 0) - Number(minutes || 0))))}`;
@@ -2330,12 +2337,9 @@
     button.disabled = true;
     try {
       const action = button.dataset.additionalClock;
-      const data = await api('/api/crm/additional-work', { method: 'POST', body: JSON.stringify({ bookingId: booking.id, orderId: button.dataset.orderId, clockAction: action }) });
+      await api('/api/crm/additional-work', { method: 'POST', body: JSON.stringify({ bookingId: booking.id, orderId: button.dataset.orderId, clockAction: action }) });
       await loadAdditionalApprovals(booking);
-      if (action === 'clock_in') toast('Additional-work timer started. No customer text was sent.');
-      else if (data.customerNotification?.status === 'sent') toast('Additional work completed. The customer received one summary text.');
-      else if (data.customerNotification?.status === 'failed') toast('Additional work completed, but the customer summary text failed.', 'error');
-      else toast('Additional-work timer was already stopped. No duplicate text was sent.');
+      toast(action === 'clock_in' ? 'Additional-work timer started.' : 'Additional-work timer stopped.');
     } catch (error) { toast(error.message, 'error'); }
     finally { button.disabled = false; }
   }
@@ -2762,7 +2766,7 @@
     actionStatus.className = "crm-action-status";
     actionStatus.textContent = label.progress;
     try {
-      const data = await api("/api/crm/bookings", {
+      await api("/api/crm/bookings", {
         method: "PATCH",
         body: JSON.stringify({ id: booking.id, clockAction })
       });
@@ -2771,19 +2775,11 @@
       if (refreshed) {
         $("[data-booking-detail]").innerHTML = detailMarkup(refreshed);
         await loadAdditionalApprovals(refreshed);
-        if (status === 'Completed' && sendAdditionalWork) {
-          const additionalForm = $('[data-additional-staff-form]', dialog);
-          additionalForm?.scrollIntoView({ behavior:'smooth', block:'start' });
-          additionalForm?.elements.teamMembers.focus({preventScroll:true});
-        }
         const refreshedStatus = $("[data-clock-status]", dialog);
-        const textSent = data.customerNotification?.status === "sent";
-        refreshedStatus.className = `crm-action-status ${textSent ? "is-success" : "is-error"}`;
-        refreshedStatus.textContent = textSent
-          ? `${label.success}. The customer was texted.`
-          : `${label.success}, but the customer text failed. The time was still saved.`;
+        refreshedStatus.className = "crm-action-status is-success";
+        refreshedStatus.textContent = label.success + ". Saved internally.";
       }
-      toast(data.customerNotification?.status === "sent" ? label.toast : `${label.success}; customer text failed.`, data.customerNotification?.status === "sent" ? undefined : "error");
+      toast(label.toast);
     } catch (error) {
       actionStatus.className = "crm-action-status is-error";
       actionStatus.textContent = error.message;
@@ -3014,6 +3010,77 @@
     }
   }
 
+  async function loadCleanerActivity(button) {
+    const section = button.closest("[data-visit-work]");
+    const taskId = section.dataset.visitWork;
+    const result = section.querySelector("[data-work-result]");
+    const token = state.token;
+    button.disabled = true;
+    result.textContent = "Loading activity…";
+    try {
+      const {work} = await api("/api/crm/employees?" + new URLSearchParams({operation:"visit-work",taskId}),{cache:"no-store"});
+      if (!result.isConnected || token !== state.token) return;
+      result.textContent = work.length ? "" : "No cleaner activity yet.";
+      button.textContent = "Refresh activity";
+      const phases = {ready:"Not clocked in",traveling:"On the way",working:"Clocked in",break:"On break",done:"Clocked out"};
+      const labels = {on_the_way:"On the way",clock_in:"Clock in",clock_out:"Clock out",break_in:"Break started",
+        break_out:"Break ended",note:"Work note",before:"Before photo",after:"After photo"};
+      for (const person of work) {
+        const {employeeId,employeeName,visit} = person;
+        const group = document.createElement("article");
+        const title = document.createElement("h4");
+        title.textContent = [employeeName,employeeId,"Visit " + visit].join(" · ");
+        const summary = document.createElement("p");
+        summary.textContent = phases[person.phase] + " · " + durationLabel(person.workedMinutes) + " worked, excluding breaks";
+        group.append(title,summary);
+        for (const event of [...person.events].reverse()) {
+          const item = document.createElement("div");
+          const label = document.createElement("strong");
+          label.textContent = labels[event.action] + " · " + clockTime(event.at);
+          item.append(label);
+          if (event.action === "note") {
+            const note = document.createElement("p");
+            note.textContent = event.note;
+            item.append(note);
+          }
+          if (["before","after"].includes(event.action)) {
+            const view = document.createElement("button");
+            view.type = "button";
+            view.className = "crm-row-button";
+            view.textContent = "View photo";
+            const message = document.createElement("span");
+            view.onclick = async () => {
+              const old = item.querySelector("img");
+              if (old) { old.remove(); view.textContent = "View photo"; return; }
+              view.disabled = true;
+              message.textContent = "";
+              try {
+                const params = new URLSearchParams({operation:"visit-photo",taskId,visit,employeeId,eventId:event.id});
+                const res = await fetch("/api/crm/employees?" + params,{
+                  headers:{"x-admin-token":state.token},cache:"no-store",redirect:"error"
+                });
+                if (!res.ok || res.headers.get("content-type")?.split(";")[0] !== "image/jpeg") throw Error();
+                const blob = await res.blob();
+                if (!item.isConnected || token !== state.token) return;
+                const img = new Image();
+                img.alt = labels[event.action];
+                img.src = URL.createObjectURL(blob);
+                img.onload = img.onerror = () => URL.revokeObjectURL(img.src);
+                item.append(img);
+                view.textContent = "Hide photo";
+              } catch { message.textContent = "Couldn’t load the photo. Try again."; }
+              finally { view.disabled = false; }
+            };
+            item.append(view,message);
+          }
+          group.append(item);
+        }
+        result.append(group);
+      }
+    } catch (error) { result.textContent = error.message; }
+    finally { button.disabled = false; }
+  }
+
   function staffAssignmentsMarkup(kind, id) {
     return `<section class="crm-detail-section" data-staff-assignment data-kind="${kind}" data-task-id="${escapeHtml(id)}">
       <h3>Staff Desk assignments</h3>
@@ -3064,6 +3131,8 @@
   }
 
   document.addEventListener("click", async event => {
+    const activity = event.target.closest("[data-work-load]");
+    if (activity) return loadCleanerActivity(activity);
     const load = event.target.closest("[data-staff-load]");
     if (load) return loadStaffAssignments(load);
     const button = event.target.closest("[data-staff-operation]");

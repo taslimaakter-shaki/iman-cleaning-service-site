@@ -494,3 +494,9 @@ a { color: inherit; }
 [data-staff-assign] label:not([hidden]) { display: flex; gap: 10px; align-items: center; padding: 12px 4px; border-bottom: 1px solid var(--line); font-size: .9rem; }
 [data-staff-assign] [type="checkbox"] { width: 20px; height: 20px; accent-color: var(--teal-2); }
 [data-staff-assign] .crm-primary { margin-top: 14px; }
+
+[data-work-result] article { border-radius: 14px; padding: 14px; background: #f4f9f7; margin-top: 14px; overflow-wrap: anywhere; }
+[data-work-result] h4 { margin: 0; }
+[data-work-result] article > div { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 0; border-top: 1px solid #d7e5e2; font-size: .88rem; }
+[data-work-result] article > div p { width: 100%; margin: 0; white-space: pre-wrap; }
+[data-work-result] img { width: 100%; height: auto; border-radius: 10px; }

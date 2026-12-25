@@ -241,27 +241,10 @@ function buildDirectRescheduleSms(booking, { schedule, secondStart = "", service
   ].filter(Boolean).join(" ");
 }
 
-function notificationTime(value) {
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/New_York",
-    hour: "numeric",
-    minute: "2-digit"
-  }).format(new Date(value));
-}
-
 function cleanerNamesLabel(cleanerNames = []) {
   if (cleanerNames.length < 2) return cleanerNames[0] || "your assigned cleaning professional";
   if (cleanerNames.length === 2) return `${cleanerNames[0]} and ${cleanerNames[1]}`;
   return `${cleanerNames.slice(0, -1).join(", ")}, and ${cleanerNames.at(-1)}`;
-}
-
-function smsDurationLabel(value) {
-  const minutes = Math.max(0, Math.round(Number(value || 0)));
-  const hours = Math.floor(minutes / 60);
-  const remainder = minutes % 60;
-  if (!hours) return `${remainder} min`;
-  if (!remainder) return `${hours} hr${hours === 1 ? "" : "s"}`;
-  return `${hours} hr${hours === 1 ? "" : "s"} ${remainder} min`;
 }
 
 function buildCleanerAssignmentSms(booking, cleanerNames) {
@@ -275,43 +258,6 @@ function buildCleanerAssignmentSms(booking, cleanerNames) {
     appointment,
     "Questions? Call (929) 232-1930. Reply STOP to opt out."
   ].filter(Boolean).join(" ");
-}
-
-function buildTimeTrackingSms(booking, clockAction, occurredAt, timeTracking = {}) {
-  const at = notificationTime(occurredAt);
-  const totalMinutes = Math.max(0, Number(timeTracking.totalMinutes || 0));
-  const breakMinutes = Math.max(0, Number(timeTracking.totalBreakMinutes || 0));
-  const workedMinutes = Math.max(0, Number(timeTracking.workedMinutes ?? totalMinutes - breakMinutes));
-  const clockOutTotal = clockAction === "clock_out"
-    ? breakMinutes > 0
-      ? ` Total cleaning time: ${smsDurationLabel(workedMinutes)} (${smsDurationLabel(totalMinutes)} on site minus ${smsDurationLabel(breakMinutes)} of breaks).`
-      : ` Total cleaning time: ${smsDurationLabel(workedMinutes)}.`
-    : "";
-  const messages = {
-    clock_in: `Your cleaning team clocked in at ${at} and has started your service.`,
-    break_in: `Your cleaning team started a break at ${at}. Cleaning work is temporarily paused.`,
-    break_out: `Your cleaning team ended their break at ${at} and has resumed cleaning.`,
-    clock_out: `Your cleaning team clocked out at ${at}.${clockOutTotal}`
-  };
-  return [
-    `IMAN Cleaning Service: ${messages[clockAction] || "Your service time was updated."}`,
-    (booking.service_label || booking.service) ? `Service: ${booking.service_label || booking.service}.` : "",
-    "Questions? Call (929) 232-1930. Reply STOP to opt out."
-  ].filter(Boolean).join(" ");
-}
-
-function buildAdditionalWorkCompletionSms(order) {
-  const entries = Array.isArray(order?.timeTracking?.entries) ? order.timeTracking.entries : [];
-  const completed = [...entries].reverse().find((entry) => entry.clockInAt && entry.clockOutAt);
-  if (!completed) throw new Error("The completed additional-work interval is missing.");
-  const minutes = Math.max(0, Number(completed.seconds || 0) / 60);
-  return [
-    "IMAN Cleaning Service: Your additional work is complete.",
-    `Additional work clock in: ${notificationTime(completed.clockInAt)}.`,
-    `Clock out: ${notificationTime(completed.clockOutAt)}.`,
-    `Total time: ${smsDurationLabel(minutes)}.`,
-    "Questions? Call (929) 232-1930. Reply STOP to opt out."
-  ].join(" ");
 }
 
 function localScheduleParts(schedule) {
@@ -942,25 +888,11 @@ async function updateClock(body, response) {
     await updateBooking(id, { status: "In progress" });
   }
 
-  let customerNotification;
-  try {
-    const sent = await sendCustomerMessage({
-      phone: booking.phone,
-      customerName: booking.client_name,
-      message: buildTimeTrackingSms(booking, clockAction, occurredAt, timeTracking)
-    });
-    customerNotification = { status: "sent", action: clockAction, sentAt: new Date().toISOString(), messageId: sent.messageId || "" };
-  } catch (error) {
-    customerNotification = { status: "failed", action: clockAction, attemptedAt: new Date().toISOString(), error: error.message || "Customer text could not be sent." };
-  }
-  timeTracking.notifications = [...(Array.isArray(timeTracking.notifications) ? timeTracking.notifications : []), customerNotification].slice(-100);
-  await updateBookingEstimate(id, { ...estimate, timeTracking });
-
+  // Keep team time internal. Saving a clock event must never contact the customer.
   return json(response, 200, {
     ok: true,
     status: clockAction === "clock_in" ? "In progress" : booking.status,
-    timeTracking,
-    customerNotification
+    timeTracking
   });
 }
 
@@ -1144,22 +1076,7 @@ async function handler(request, response) {
           });
         }
         const order = await additional.clockOrder(id, body.orderId, body.clockAction);
-        let customerNotification = { status: 'not_applicable' };
-        if (body.clockAction === 'clock_out' && order.transitionApplied) {
-          try {
-            const sent = await sendCustomerMessage({
-              phone: booking.phone,
-              customerName: booking.client_name,
-              message: buildAdditionalWorkCompletionSms(order)
-            });
-            customerNotification = { status: 'sent', sentAt: new Date().toISOString(), messageId: sent.messageId || '' };
-          } catch (error) {
-            customerNotification = { status: 'failed', attemptedAt: new Date().toISOString(), error: error.message || 'Customer text could not be sent.' };
-          }
-        } else if (body.clockAction === 'clock_out') {
-          customerNotification = { status: 'already_completed' };
-        }
-        return json(response, 200, { order, customerNotification });
+        return json(response, 200, { order });
       }
       if (request.method !== 'GET') return json(response, 405, { error: 'Method not allowed.' });
       const id = String(request.query?.bookingId || '').trim();
@@ -1371,9 +1288,7 @@ async function handler(request, response) {
 
 module.exports = handler;
 module.exports._test = {
-  buildAdditionalWorkCompletionSms,
   buildCleanerAssignmentSms,
-  buildTimeTrackingSms,
   buildTimeTracking,
   completionReviewChoice,
   cancellationAmountsForSource,
