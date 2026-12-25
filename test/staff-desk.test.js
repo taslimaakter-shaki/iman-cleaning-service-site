@@ -38,7 +38,8 @@ async function fixture() {
   await pg.exec(`
     create schema storage;
     create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
-    create table public.bookings(id text primary key, status text, estimate jsonb);
+    create table public.bookings(id text primary key, status text, estimate jsonb, schedule text, service text,
+      client_name text, phone text, email text, address text);
     insert into public.bookings values ('visit_1','Confirmed','{"secondVisitSchedule":"2030-04-13T14:00:00Z"}'),('visit_2','Confirmed','{}');
     grant select,update on public.bookings to service_role;
   `);
@@ -48,6 +49,12 @@ async function fixture() {
   const mediaSql = fs.readFileSync(require.resolve("../supabase/migrations/20261225030000_staff_visit_media.sql"), "utf8");
   await pg.exec(mediaSql);
   await pg.exec(mediaSql);
+  for (const migration of ["20261225040000_staff_visit_quotes","20261225050000_staff_walkthrough_clock"]) {
+    const code = fs.readFileSync(require.resolve("../supabase/migrations/" + migration + ".sql"),"utf8");
+    await pg.exec(code);
+    await pg.exec(code);
+  }
+  assert.equal((await pg.query("select has_function_privilege('authenticated', 'staff_desk_walkthrough(text,integer,text,boolean,jsonb)', 'execute') as ok")).rows[0].ok,false);
   assert.equal((await pg.query("select public from storage.buckets where id='staff-visit-videos'")).rows[0].public,false);
   assert.equal((await pg.query("select public from storage.buckets where id='staff-visit-photos'")).rows[0].public,false);
   assert.equal((await pg.query("select has_table_privilege('authenticated', 'staff_desk_visit_work', 'select') as ok")).rows[0].ok,false);
@@ -71,6 +78,9 @@ async function fixture() {
   const walk = { id: "walk_1", businessName: "Sample Gallery", email: "hidden@example.test", status: "Requested",
     walkthrough: { preferredDate:"2030-04-11", preferredTime:"10:00", fields: { secret: true } } };
   shared.getBooking = async id => visits.find(item => item.id === id);
+  const visit = visits[0];
+  await pg.query("update bookings set estimate=$1,schedule=$2,client_name=$3,phone=$4,email=$5,address=$6 where id='visit_1'",
+    [visit.estimate,visit.schedule,visit.client_name,visit.phone,visit.email,visit.address]);
   require("../api/crm/_quote-admin").load = async (_, id) => ({ record: { id, formFields: { "Request Type":"Commercial walkthrough" } } });
   require("../api/crm/_walkthroughs").hydrate = async (_, record) => record.id === walk.id ? walk : null;
   require("../api/quote/_shared").getGoogleClients = () => ({
@@ -133,7 +143,7 @@ async function fixture() {
     }
   };
   store.rpc = async (name, args) => {
-    assert.ok(["save_staff_desk_assignment","consume_staff_desk_limit","staff_desk_log_work"].includes(name));
+    assert.ok(["save_staff_desk_assignment","consume_staff_desk_limit","staff_desk_log_work","staff_desk_walkthrough"].includes(name));
     const keys = Object.keys(args).map((key,i) => key + " => $" + (i+1)).join();
     try { return (await pg.query("select " + name + "(" + keys + ") as result",Object.values(args))).rows[0].result; }
     catch (error) { if (error.code === "P0001") throw store.fail(error.message); throw error; }
@@ -277,6 +287,26 @@ async function run() {
     assert.equal((await work({})).status,401);
     assert.equal((await work(web,null,"1","visit_2")).status,404);
     assert.equal((await work(web)).body.phase,"ready");
+    assert.equal((await work(web)).body.walkthrough.status,"exempt");
+    assert.equal((await work(native,null,"2")).body.walkthrough.canStart,true);
+    const editable = {...require("../scripts/visit-quote-sample")(), id:job.taskId};
+    const originalVisit = {...original};
+    Object.assign(original,editable);
+    await pg.query("update bookings set estimate=$1,schedule=$2,client_name=$3,phone=$4,email=$5,address=$6,service=$7 where id='visit_1'",
+      [editable.estimate,editable.schedule,editable.client_name,editable.phone,editable.email,editable.address,editable.service]);
+    for (const session of [web,native,cleaner]) {
+      const ready = (await work(session)).body;
+      assert.equal(ready.walkthrough.status,"required");
+      assert.equal(ready.walkthrough.canStart,false);
+      const blocked = await work(session,{action:"clock_in",id:crypto.randomUUID(),walkthrough:{canStart:true},editable:false});
+      assert.equal(blocked.status,409);
+      assert.match(blocked.body.error,/walkthrough/);
+      assert.equal((await work(session)).body.events.length,0);
+    }
+    delete original.service;
+    Object.assign(original,originalVisit);
+    await pg.query("update bookings set estimate=$1,schedule=$2,client_name=$3,phone=$4,email=$5,address=$6,service=null where id='visit_1'",
+      [original.estimate,original.schedule,original.client_name,original.phone,original.email,original.address]);
     const leaving = await act(web,"on_the_way");
     const active = await act(native,"clock_in",leaving.lastClock);
     assert.equal(active.phase,"working");

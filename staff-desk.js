@@ -201,6 +201,14 @@
         if (!updated) closeTask();
         else if (JSON.stringify(current) !== JSON.stringify(updated)) showTask(updated);
         else $("info").querySelector(".myWork")?.dispatchEvent(new Event("sync"));
+      } else {
+        const params = new URLSearchParams(location.search);
+        if (params.has("taskId")) {
+          const visit = tasks.find(t => t.kind === "booking" && t.taskId === params.get("taskId") &&
+            String(t.visit) === (params.get("visit") || "1"));
+          history.replaceState(null, "", location.pathname);
+          if (visit) showTask(visit);
+        }
       }
       notice("status");
       render();
@@ -365,6 +373,10 @@
     };
     review.showModal();
   }
+  function openWalkthrough(task) {
+    const query = new URLSearchParams({taskId:task.taskId, visit:task.visit});
+    location.assign("/visit-quote.html?" + query);
+  }
   function visitRecord(task) {
     const panel = node("div", null, "visitRecord");
     const button = node("button", "View cleaner PDF", "visitLink");
@@ -372,10 +384,6 @@
     const message = node("small", "", "error");
     message.setAttribute("role", "alert");
     panel.append(button, message);
-    const check = node("button", "Verify quote", "visitLink");
-    check.prepend(symbol("verify"));
-    check.onclick = () => location.assign("/visit-quote.html?" + new URLSearchParams({taskId:task.taskId, visit:task.visit}));
-    if (task.status !== "Completed" && task.visit === 1) panel.append(check);
     button.onclick = async () => {
       button.disabled = true;
       button.textContent = "Opening PDF…";
@@ -420,8 +428,13 @@
       }
     }
   });
-  function workPanel(task) {
+  function workPanel(task, record) {
     const query = { taskId:task.taskId, visit:task.visit };
+    const view = node("button", "View walkthrough", "visitLink");
+    view.prepend(symbol("verify"));
+    view.onclick = () => openWalkthrough(task);
+    view.hidden = true;
+    record.append(view);
     const panel = node("section",null,"myWork");
     const clock = node("div",null,"clockCard");
     const status = node("strong","Loading your clock…");
@@ -533,18 +546,25 @@
       finally { b.disabled = false; }
     }
     function draw(value) {
-      if (review.open && (work?.lastClock !== value.lastClock || value.closed)) {
+      const step = value.walkthrough;
+      if (review.open && (work?.lastClock !== value.lastClock || value.closed ||
+        work?.walkthrough?.status !== step?.status)) {
         dismissReview();
         report("Your clock has changed. Review its current status before continuing.",true);
       }
+      // A teammate can finish the walkthrough while this cleaner is on the calendar.
+      const newlyApproved = step?.status === "approved" && work?.walkthrough?.status !== "approved";
       work = value;
       // Visits marked as traveling in an older version still allow a normal clock-in.
       const phase = work.closed ? "closed" : work.phase === "traveling" ? "ready" : work.phase;
       const captions = {ready:"Not clocked in",working:"Clocked in",break:"On break",done:"Clocked out",closed:"Visit complete"};
       const icons = {ready:"clock",working:"start",break:"pause",done:"check",closed:"check"};
-      icon.replaceChildren(symbol(icons[phase]));
+      view.hidden = !(work.canViewWalkthrough || (step?.canStart && step.status !== "exempt"));
+      icon.replaceChildren(symbol(step?.status === "required" ? "verify" :
+        step?.canStart && step.status !== "exempt" ? "check" : icons[phase]));
       clock.dataset.phase = phase;
-      status.textContent = captions[phase];
+      clock.classList.toggle("waiting", !!step && !step.canStart && step.status !== "required");
+      status.textContent = step?.title || captions[phase];
       const last = work.events.find(event => event.id === work.lastClock);
       const since = last ? "Since " + timeLabel(new Date(last.at)) + " · " : "";
       const received = Date.now();
@@ -553,13 +573,18 @@
         const minutes = value.workedMinutes + extra;
         const hours = Math.floor(minutes / 60);
         const elapsed = (hours ? hours + " hr " : "") + minutes % 60 + " min worked";
-        timing.textContent = phase === "ready" ? "Start your timer when you arrive." :
+        timing.textContent = phase === "ready" ? (step?.detail || "Refresh to check walkthrough status.") :
           ["working","break"].includes(phase) ? since + elapsed :
           phase === "closed" && !minutes ? "" : elapsed + " · Breaks excluded";
       }
       clearInterval(clockTick);
       showTime();
       if (phase === "working") clockTick = setInterval(showTime,60000);
+      if (["required","pending","processing","failed"].includes(step?.status)) {
+        clockTick = setInterval(() => {
+          if (active() && !document.hidden && !refreshClock.disabled) load(true);
+        },15000);
+      }
       actions.replaceChildren();
       function action(key) {
         const [title,mark] = clockChoices[key];
@@ -572,7 +597,14 @@
         control.prepend(symbol(mark));
         actions.append(control);
       }
-      if (phase === "ready") action("clock_in");
+      if (phase === "ready" && step?.canStart) action("clock_in");
+      if (phase === "ready" && step && !step.canStart && step.status !== "outdated") {
+        const check = button(step.status === "required" ? "Start walkthrough" : "View walkthrough",
+          () => openWalkthrough(task), true);
+        check.prepend(symbol("verify"));
+        actions.append(check);
+      }
+      if (newlyApproved) refresh();
       if (phase === "working") { action("break_in"); action("clock_out"); }
       if (phase === "break") action("break_out");
       tools.hidden = work.closed;
@@ -668,7 +700,8 @@
     }
     info.append(appointment);
     if (task.kind === "booking") {
-      info.append(visitRecord(task), workPanel(task), node("h3","Visit preparation"));
+      const record = visitRecord(task);
+      info.append(record, workPanel(task,record), node("h3","Visit preparation"));
       const done = checklist.get(task.key) || new Set();
       checklist.set(task.key, done);
       for (const step of ["Review access instructions","Check supplies and equipment","Review the arrival plan"]) {

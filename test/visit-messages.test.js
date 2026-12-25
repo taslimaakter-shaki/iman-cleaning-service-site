@@ -1,0 +1,60 @@
+const assert = require("node:assert/strict");
+const {buildMessages,notify} = require("../api/crm/_visit-messages");
+const texts = require("../api/booking/_notifications");
+const google = require("../api/quote/_shared");
+const booking = {client_name:"Avery R",email:"avery@example.test",phone:"+12125550128"};
+const token = "test_visit_decision", url = "https://www.imancleaningservice.com/visit-quote.html#" + token;
+const offer = buildMessages(url,booking.client_name);
+assert.equal(offer.sms,"Hi Avery, our team has completed the initial walkthrough and prepared a few recommendations for your cleaning. " +
+  "Before we begin, please review your options and confirm whether you'd like to proceed with the recommended cleaning plan or your original booking.\n\n" +
+  url + "\n\nThank you for choosing IMAN Cleaning Service!");
+assert.equal(offer.subject,"Your Cleaning Plan – Ready for Review");
+assert.match(offer.text,/^Hi Avery,\n\nFollowing our initial walkthrough/);
+assert.ok(offer.text.includes("Before our team begins the service, please take a moment to review your options and confirm your preferred cleaning plan. You are welcome to approve the recommended plan or continue with your original booking."));
+assert.ok(offer.text.includes("Once we receive your confirmation, our team can proceed with your cleaning service."));
+assert.ok(offer.text.endsWith("Warm regards,\nIMAN Cleaning Service LLC\n\nReview My Cleaning Plan\n" + url));
+for (const message of [offer.sms,offer.text,offer.html]) {
+  assert.doesNotMatch(message,/Avery R|\$|minutes|hours|bedroom|pet fee|payment|card|hold|grease/i);
+}
+assert.match(buildMessages(url,"  Ana-María Rose  ").sms,/^Hi Ana-María,/);
+assert.match(buildMessages(url).text,/^Hi there,/);
+assert.doesNotMatch(buildMessages(url,"<img> Example").html,/<img>/);
+assert.ok(offer.html.includes('href="' + url + '"'));
+assert.equal(offer.html.split(url).length,2);
+assert.equal(offer.html.replace(/<[^>]+>/g," ").trim().replace(/\s+/g," "),
+  "IMAN Cleaning Service LLC " + offer.text.replace(url,"").trim().replace(/\s+/g," "));
+assert.ok(buildMessages("https://example.test/?a=1&b=2").html.includes('href="https://example.test/?a=1&amp;b=2"'));
+
+(async () => {
+  const send = texts.sendCustomerSms, get = google.getGoogleClients;
+  try {
+    // Both providers must start without waiting for either provider to finish.
+    let release, raw, sms, to;
+    const pending = new Promise(resolve => {release = resolve;});
+    texts.sendCustomerSms = async (phone,body) => {sms = body; to = phone; await pending; return {status:"sent"};};
+    const mock = send => () => ({config:{emailFrom:"office@example.test"}, gmail:{users:{messages:{send}}}});
+    google.getGoogleClients = mock(async args => {raw = Buffer.from(args.requestBody.raw,"base64url").toString();});
+    const delivery = notify(booking,token);
+    assert.equal(to,booking.phone);
+    assert.equal(sms,offer.sms);
+    const subject = raw.match(/To: avery@example.test\r\nSubject: =\?UTF-8\?B\?([^?]+)\?=/);
+    assert.equal(Buffer.from(subject[1],"base64").toString(),offer.subject);
+    const parts = [...raw.matchAll(/Content-Transfer-Encoding: base64\r\n\r\n([A-Za-z0-9+\/=\r\n]+)/g)]
+      .map(m => Buffer.from(m[1],"base64").toString().replace(/\r\n/g,"\n"));
+    assert.deepEqual(parts,[offer.text,offer.html]);
+    release();
+    assert.equal(await delivery,"both");
+    texts.sendCustomerSms = async () => {throw Error("Text unavailable");};
+    assert.equal(await notify(booking,token),"email");
+    google.getGoogleClients = mock(async () => {throw Error("Email unavailable");});
+    assert.equal(await notify(booking,token),"failed");
+    texts.sendCustomerSms = async () => ({status:"sent"});
+    assert.equal(await notify(booking,token),"sms");
+    google.getGoogleClients = mock(async () => {throw Error("Unexpected email");});
+    assert.equal(await notify({...booking,email:""},token),"sms");
+    console.log("Walkthrough messages passed. Both channels share one decision. All sends mocked.");
+  } finally {
+    texts.sendCustomerSms = send;
+    google.getGoogleClients = get;
+  }
+})().catch(error => {console.error(error);process.exitCode=1;});

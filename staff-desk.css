@@ -162,11 +162,11 @@ input[type=checkbox] { flex-shrink: 0; accent-color: var(--teal); width: 21px; h
 
 .myWork { min-width: 0; }
 .clockCard { margin:8px 0 18px; border:1px solid #cbe5dd; border-radius:18px; background:#eef8f4; padding:16px; }
-.clockCard[data-phase="break"] { background:#fff8eb; border-color:#f2dfb9; }
+.clockCard[data-phase="break"],.clockCard.waiting { background:#fff8eb; border-color:#f2dfb9; }
 .workHead,.workActions,.workLog > div { display:flex; align-items:center; gap:10px; justify-content:space-between; }
 .clockSymbol { display:grid; place-items:center; flex:none; background:#d7eee7; color:#076455; width:42px; height:42px; border-radius:50%; }
 [data-phase="working"] .clockSymbol { background:#096655; color:white; }
-[data-phase="break"] .clockSymbol { background:#ffebc3; color:#8e5b0a; }
+[data-phase="break"] .clockSymbol,.waiting .clockSymbol { background:#ffebc3; color:#8e5b0a; }
 .clockStatus { flex:1; line-height:1.35; }
 .clockStatus strong { display:block; font-size:1.12rem; }
 .clockStatus small { margin-top:3px; font-size:.855rem; }

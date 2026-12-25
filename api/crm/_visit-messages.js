@@ -1,0 +1,72 @@
+const escapeHtml = value => String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+
+// The review page alone receives the walkthrough, pricing and payment details.
+function buildMessages(link, clientName) {
+  const first = String(clientName || "").trim().split(/\s+/)[0];
+  const greeting = "Hi " + (/^\p{L}[\p{L}\p{M}'’.\-]{0,79}$/u.test(first) ? first : "there") + ",";
+  const sms = greeting + " our team has completed the initial walkthrough and prepared a few recommendations for your cleaning. " +
+    "Before we begin, please review your options and confirm whether you'd like to proceed with the recommended cleaning plan or your original booking.\n\n" +
+    link + "\n\nThank you for choosing IMAN Cleaning Service!";
+  const subject = "Your Cleaning Plan – Ready for Review";
+  const paragraphs = [
+    greeting,
+    "Following our initial walkthrough, our team has prepared a few recommendations to help deliver the best possible cleaning experience.",
+    "Before our team begins the service, please take a moment to review your options and confirm your preferred cleaning plan. You are welcome to approve the recommended plan or continue with your original booking.",
+    "Once we receive your confirmation, our team can proceed with your cleaning service.",
+    "We appreciate your trust in us and look forward to taking care of your home.",
+    "Warm regards,\nIMAN Cleaning Service LLC"
+  ];
+  const action = "Review My Cleaning Plan";
+  const text = [...paragraphs, action + "\n" + link].join("\n\n");
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;background:#f4f8f7;font:16px/1.5 Arial,sans-serif;color:#28494e">
+<div style="max-width:480px;margin:0 auto;padding:20px 10px">
+  <div style="background:#fff;border:1px solid #dbe8e5;border-radius:16px;overflow:hidden">
+    <div style="padding:16px 22px;background:#073f49;color:#fff;font-size:15px"><strong style="letter-spacing:1px">IMAN</strong> Cleaning Service LLC</div>
+    <div style="padding:22px">
+      ${paragraphs.map(p => '<p style="margin:0 0 16px">' + escapeHtml(p).replace(/\n/g,"<br>") + '</p>').join("\n")}
+      <a href="${escapeHtml(link)}" style="display:block;background:#006873;border-radius:10px;padding:13px 10px;text-align:center;color:white;font-weight:bold;text-decoration:none">${action}</a>
+    </div>
+  </div>
+</div></body></html>`;
+  return {sms,subject,text,html};
+}
+
+function rawEmail(to, from, {subject, text, html}) {
+  const boundary = "iman_visit_review";
+  const part = (type, content) => [
+    "--" + boundary, 'Content-Type: text/' + type + '; charset="UTF-8"', "Content-Transfer-Encoding: base64", "",
+    Buffer.from(content.replace(/\r?\n/g,"\r\n")).toString("base64").match(/.{1,76}/g).join("\r\n")
+  ];
+  return Buffer.from([
+    "From: IMAN Cleaning Service LLC <" + from + ">", "To: " + to,
+    "Subject: =?UTF-8?B?" + Buffer.from(subject).toString("base64") + "?=", "MIME-Version: 1.0",
+    'Content-Type: multipart/alternative; boundary="' + boundary + '"', "",
+    ...part("plain",text), ...part("html",html), "--" + boundary + "--", ""
+  ].join("\r\n")).toString("base64url");
+}
+
+async function sendEmail(to, messages) {
+  if (!/^[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+$/.test(to || "")) return false;
+  const {gmail,config} = require("../quote/_shared").getGoogleClients();
+  const raw = rawEmail(to, config.emailFrom, messages);
+  await gmail.users.messages.send({userId:"me",requestBody:{raw}});
+  return true;
+}
+
+async function sendText(phone, body) {
+  const result = await require("../booking/_notifications").sendCustomerSms(phone,body);
+  return result.status === "sent";
+}
+
+async function notify({phone, email:recipient, client_name}, token) {
+  const link = "https://www.imancleaningservice.com/visit-quote.html#" + token;
+  const messages = buildMessages(link,client_name);
+  const [sms, email] = await Promise.allSettled([
+    sendText(phone, messages.sms), sendEmail(recipient, messages)
+  ]);
+  if (sms.value && email.value) return "both";
+  return sms.value ? "sms" : email.value ? "email" : "failed";
+}
+
+module.exports = {buildMessages, notify};

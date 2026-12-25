@@ -83,11 +83,8 @@ dialog h2 { margin:10px 0 }
 input:not([type=checkbox]),textarea { width:100%; padding:12px; border:1px solid #a3bfbd; border-radius:10px; background:white; margin:10px 0 }
 input[type=checkbox] { accent-color:var(--teal); width:19px; height:19px; vertical-align:middle }
 #notice { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:#722b1a; color:white; padding:12px 16px; border-radius:10px; width:min(94%,520px); z-index:20 }
-.customer { max-width:820px }
-.customer-total b { display:block; font-size:20px; margin-top:3px; font-variant-numeric:tabular-nums }
-.customer .grid { grid-template-columns:1fr 1fr; gap:16px }
 @media(max-width:820px) {
-  .grid,.customer .grid { display:flex; flex-direction:column; gap:0; margin-top:15px }
+  .grid { display:flex; flex-direction:column; gap:0; margin-top:15px }
   .grid > * { width:100% }
   aside { position:static; max-height:none; overflow:visible }
   .card { padding:17px }
@@ -119,3 +116,135 @@ input[type=checkbox] { accent-color:var(--teal); width:19px; height:19px; vertic
 .preview button,.preview select { padding:6px 8px; min-height:34px; border:0; border-radius:7px; font-size:14px }
 .preview a { color:#cef2a7 }
 @media(max-width:600px) { .preview .wrap { gap:7px } .preview strong { width:100% } .preview select { max-width:35% } }
+
+/* Customer link */
+.plan-page { --ink:#10343b; --teal:#006a72; --faint:#50696e; background:#f5f9f8; -webkit-font-smoothing:antialiased }
+.plan-page .wrap { width:min(91%,900px) }
+.plan-page header .wrap { min-height:76px }
+.plan-page .brand { display:grid; grid-template-columns:auto 1fr; gap:2px 9px; line-height:1.1; font-size:21px; letter-spacing:.6px }
+.plan-page .brand img { grid-row:span 2; width:44px; height:44px; margin:0 }
+.plan-page .brand span { font-size:12px; letter-spacing:.05px; color:var(--faint) }
+.plan-icon { flex:none; display:block; width:20px; height:20px }
+.call-iman { display:inline-flex; align-items:center; justify-content:center; gap:9px; text-decoration:none; font-size:15px; border:1px solid #c9dedc; padding:10px 18px; border-radius:24px; min-height:44px }
+.call-iman .plan-icon { width:17px; height:17px }
+.call-iman:hover { background:#ecf8f6 }
+.plan-page main { padding:22px 0 56px }
+.plan-page .sr-only { position:absolute; height:1px; width:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+.plan-page :is(h1,h2)[tabindex]:focus { outline:none }
+.plan-intro { display:grid; align-content:center; min-height:190px; padding:16px 34% 20px 1px; margin-bottom:20px; background:url("/assets/visit-living-room.svg") no-repeat right center/32% auto }
+.plan-intro .eyebrow { font-size:12px; letter-spacing:1.3px; font-weight:700 }
+.plan-intro h1 { font-size:clamp(35px,5vw,47px); font-weight:750; letter-spacing:-1.8px; line-height:1.1; margin:10px 0 13px; text-wrap:balance }
+.plan-intro p { margin:0; font-size:18px; color:#415d61; line-height:1.55; text-wrap:balance; max-width:46ch }
+.plan-intro strong { color:var(--teal); white-space:nowrap }
+.plan-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px }
+.plan-option,.update-list { border-radius:20px; background:#fff; border:1px solid #d9e5e2; box-shadow:0 5px 20px #133e3710 }
+.plan-option { display:flex; flex-direction:column; padding:26px }
+.plan-option.recommended { background:linear-gradient(120deg,#f0fcf6,#f8fffd); border-color:#34968c; box-shadow:inset 0 0 0 .5px #34968c,0 6px 18px #105b540c }
+.plan-page h2 { font-weight:700; letter-spacing:-.55px; line-height:1.25 }
+.plan-option h2 { display:flex; align-items:center; gap:10px; font-size:20px }
+.plan-option h2 .plan-icon { color:#56747b; width:23px; height:23px }
+.recommended h2,.recommended h2 .plan-icon,.result h2 .plan-icon { color:var(--teal) }
+.plan-figures { display:flex; flex-wrap:wrap; align-items:center; gap:6px 17px; color:var(--ink); margin:17px 0 9px }
+.plan-figures strong { font-weight:730; font-size:34px; line-height:1.12; letter-spacing:-1.25px; font-variant-numeric:tabular-nums }
+.plan-figures span { display:inline-flex; align-items:center; gap:7px; font-size:16px; font-weight:550; padding-left:16px; border-left:1px solid #c6d9d6 }
+.plan-figures .plan-icon { color:#587679; width:18px; height:18px }
+.plan-option p { font-size:15px; margin:0 0 22px }
+.plan-page button,.plan-option .call-iman { display:flex; justify-content:center; gap:10px; align-items:center; font-weight:650; line-height:1.25; min-height:50px; border-radius:12px; transition:background-color .15s,border-color .15s }
+.plan-page .primary:hover { background:#00555e }
+.plan-option button,.plan-option .call-iman { margin-top:auto }
+.plan-option button:not(.primary) { border-color:#9abcb9 }
+.plan-tax { text-align:center; margin:14px 0 0; font-size:14px }
+.plan-updates { margin-top:30px }
+.plan-updates h2 { font-size:22px; margin:0 0 15px }
+.update-list { box-shadow:0 3px 10px #133e3706; overflow:hidden }
+.update-list > * + * { border-top:1px solid var(--edge) }
+.plan-update { display:flex; align-items:center; padding:17px 22px; gap:14px; color:var(--ink); font-size:16px; list-style:none; line-height:1.4; font-weight:550 }
+.plan-update::-webkit-details-marker { display:none }
+.plan-update:focus-visible { outline-offset:-4px }
+summary.plan-update:hover,.update-list details[open] summary { background:#f5fbfa; margin:0 }
+.plan-update > .plan-icon:first-child { width:21px; height:21px; color:var(--teal) }
+.plan-update .plan-icon-down { color:#517679; margin-left:5px }
+details[open] .plan-update .plan-icon-down { transform:rotate(180deg) }
+.plan-label { flex:1; min-width:0 }
+.plan-values { display:inline-flex; align-items:center; justify-content:flex-end; gap:6px 12px; text-align:right; flex-wrap:wrap; max-width:54%; font-weight:450; color:var(--faint) }
+.plan-values strong,.plan-count { font-weight:650; color:var(--teal) }
+.plan-values svg { width:17px; height:17px; color:#749191 }
+.update-list dl { margin:0; padding:0 22px 8px 57px }
+.update-list dl div { align-items:center; padding:12px 0 }
+.update-list dl div:last-child { border:0 }
+.update-list dd .plan-values { max-width:100% }
+.plan-option.result { flex-direction:row; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px }
+.result .plan-figures { margin:0 }
+.result .plan-priorities { flex-basis:100%; white-space:pre-wrap; margin:6px 0 0; padding-top:16px; border-top:1px solid var(--edge) }
+.plan-priorities b { display:block; color:var(--ink); margin-bottom:6px }
+.plan-page:has(dialog[open]) { overflow:hidden }
+.plan-page dialog { width:min(480px,94vw); padding:26px; border:0; overscroll-behavior:contain }
+.plan-page dialog::backdrop { background:#0b293b70; backdrop-filter:blur(3px) }
+.plan-page dialog .between { align-items:flex-start }
+.plan-page dialog h2 { font-size:25px; margin:0; text-wrap:balance }
+.plan-page dialog #dismiss { border:0; background:#edf5f3; padding:10px; min-height:42px; border-radius:50% }
+.plan-page dialog .plan-figures { padding:16px 0; margin:18px 0; border-block:1px solid var(--edge) }
+.plan-page dialog .plan-figures strong { font-size:28px }
+.plan-page #terms { display:flex; align-items:flex-start; gap:10px; line-height:1.55; margin:0 0 20px; color:#35565c }
+.plan-page #terms p { margin:0; color:inherit }
+.plan-page #terms svg { margin-top:2px; color:var(--teal) }
+.plan-page dialog .primary,.plan-page #cancel { width:100% }
+.plan-page #cancel { border:0; margin:6px 0 -9px }
+.plan-page dialog label { font-weight:650; font-size:15px }
+.plan-page dialog label span { font-weight:400; color:var(--faint) }
+.plan-page dialog textarea { display:block; resize:vertical; margin:8px 0 20px; min-height:82px }
+.plan-page .grease-note { background:#fff7e9; padding:15px; border-radius:12px; color:#60401a; font-size:14px; margin:16px 0 }
+.grease-note p { color:inherit }
+.grease-note label { display:flex; gap:10px; align-items:flex-start; cursor:pointer; margin:12px 0 0 }
+.grease-note input { flex:none; margin:2px 0 }
+#decision-error { color:#982a18; margin:8px 0 16px; font-size:15px }
+.preview details > summary { color:white; text-align:center; font-weight:500; font-size:12px; padding:6px }
+.preview details[open] > summary { margin:0 }
+@media(max-width:820px) {
+  .plan-page .wrap { width:92% }
+  .plan-options { gap:14px }
+  .plan-option { padding:20px }
+  .plan-figures { gap:6px 12px }
+  .plan-figures strong { font-size:29px }
+  .plan-figures span { padding-left:12px; font-size:15px }
+  .plan-intro { min-height:158px }
+  .plan-intro p { font-size:16px }
+}
+@media(max-width:680px) {
+  .plan-page .wrap { width:min(92%,520px) }
+  .plan-page header .wrap { min-height:64px }
+  .plan-page .brand { font-size:18px; gap:1px 6px }
+  .plan-page .brand img { width:37px; height:37px }
+  .plan-page .brand span { font-size:11px }
+  .plan-page main { padding-top:20px }
+  .call-iman { padding:8px 13px; font-size:14px; min-height:40px }
+  .plan-intro { min-height:0; padding:0; margin-bottom:20px; background-size:min(29%,128px) auto; background-position:right top }
+  .plan-intro .eyebrow,.plan-intro h1 { width:70% }
+  .plan-intro .eyebrow { font-size:10.5px; letter-spacing:.7px }
+  .plan-intro h1 { font-size:clamp(28px,7vw,34px); letter-spacing:-1.1px; margin:6px 0 12px }
+  .plan-intro p { font-size:16px; line-height:1.45; max-width:none; padding-top:3px }
+  .plan-options { grid-template-columns:1fr; gap:12px }
+  .plan-option { padding:17px 18px; border-radius:16px }
+  .plan-option h2 { font-size:18px; gap:8px }
+  .plan-option h2 .plan-icon { width:21px; height:21px }
+  .plan-figures { margin:10px 0 6px }
+  .plan-figures strong { font-size:28px }
+  .plan-option p { font-size:14px; margin-bottom:14px }
+  .plan-option button,.plan-option .call-iman { min-height:46px; font-size:15px }
+  .plan-tax { font-size:13px; margin-top:12px }
+  .plan-updates { margin-top:25px }
+  .plan-updates h2 { font-size:20px; margin-bottom:12px }
+  .update-list { border-radius:16px }
+  .plan-update { padding:16px 14px; font-size:15px; gap:9px }
+  .plan-values { gap:5px 7px }
+  .plan-update .plan-icon-down { margin-left:0; width:17px }
+  .update-list dl { padding:0 15px 4px }
+  .plan-page dialog { width:100%; max-width:100%; margin:auto 0 0; padding:22px 20px max(22px,env(safe-area-inset-bottom)); border-radius:22px 22px 0 0 }
+  .plan-page dialog h2 { font-size:23px }
+}
+@media(max-width:370px) {
+  .plan-intro { background:none }
+  .plan-intro .eyebrow,.plan-intro h1 { width:auto }
+  .plan-figures strong { font-size:24px }
+  .plan-option { padding:16px 14px }
+}

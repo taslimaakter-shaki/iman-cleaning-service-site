@@ -1,6 +1,7 @@
 const { createHmac, randomUUID } = require("node:crypto");
 const db = require("../booking/_additional-store");
 const { json, readJsonBody } = require("../booking/_shared");
+const pricing = require("./_visit-pricing");
 
 const table = "staff_desk_visit_work";
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
@@ -11,6 +12,44 @@ const videoActions = new Set(["before_video", "after_video"]);
 const rows = taskId => table + "?booking_id=eq." + encodeURIComponent(taskId);
 const ownRow = async ({taskId, visit, employeeId}) =>
   (await db.request(rows(taskId) + "&visit=eq." + visit + "&employee_id=eq." + employeeId))[0];
+
+const steps = {
+  required:["Arrival walkthrough", "Check the home, extras and conditions against the quote before clocking in."],
+  pending:["Waiting for the customer", "Clock-in unlocks when the customer approves the revision or keeps the original plan."],
+  processing:["Confirming approval", "Wait for the customer’s approval to finish processing."],
+  failed:["Review link undelivered", "Contact the office before clocking in."],
+  expired:["Review link expired", "No customer decision was received. Contact the office before clocking in."],
+  outdated:["Booking changed", "The previous walkthrough is out of date. Contact the office before clocking in."],
+  matched:["Walkthrough complete", "Everything matches the booked plan."],
+  approved:["Revised plan approved", "Follow the updated scope and work time."],
+  kept:["Original plan confirmed", "Follow the booked time and the customer’s priorities."],
+  exempt:["Not clocked in", "Start your timer when you arrive."]
+};
+
+// The clock and the display use the same decision. Never accept a status,
+// exemption, or booking snapshot supplied by a phone or browser.
+async function walkthrough(context, start = null) {
+  const {booking, visit, employeeId, session, web} = context;
+  const {schedule, service, estimate, phone, email, client_name, address} = booking;
+  const result = await db.rpc("staff_desk_walkthrough", {
+    p_booking:booking.id, p_visit:Number(visit), p_version:pricing.fingerprint(booking),
+    p_editable:visit === "1" && pricing.editable(booking),
+    p_start:start && {employee:employeeId, session, web, id:start.id, lastClock:start.lastClock,
+      expected:{schedule, service, estimate, phone, email, client_name, address}}
+  });
+  if (start) return result;
+  const [title, detail] = steps[result.status];
+  return {status:result.status, canStart:result.canStart, title, detail};
+}
+
+async function withWalkthrough(context, work) {
+  if (!work.closed && ["ready","traveling"].includes(work.phase)) {
+    work.walkthrough = await walkthrough(context);
+  } else if (!work.closed && context.visit === "1" && pricing.eligible(context.booking)) {
+    work.canViewWalkthrough = true;
+  }
+  return work;
+}
 
 // Activity lists include no file references. Media access is authorized on demand.
 function summary(row, closed = false) {
@@ -180,6 +219,7 @@ async function save(context, body) {
   if (!isId(body.id) || (lastClock !== null && !isId(lastClock)) ||
     !(clockActions.has(action) || action === "note" || photoActions.has(action))) throw db.fail("Invalid visit update.",400);
   const id = body.id.toLowerCase();
+  if (action === "clock_in") return summary(await walkthrough(context,{id,lastClock}));
   const note = action === "note" && typeof body.note === "string" ? body.note.trim() : null;
   if (action === "note" && (!note || note.length > 2000 || note.includes("\0"))) {
     throw db.fail("Enter a note of up to 2,000 characters.",400);
@@ -213,7 +253,7 @@ async function cleaner(request, response, context, verify) {
   if (request.method === "POST") {
     if (closed) throw db.fail("This visit is complete.");
     const body = await readJsonBody(request,3600000);
-    const data = body?.media ? await media(context,body) : await save(context, body || {});
+    const data = body?.media ? await media(context,body) : await withWalkthrough(context,await save(context, body || {}));
     await verify();
     return json(response,200,data);
   }
@@ -224,8 +264,9 @@ async function cleaner(request, response, context, verify) {
     return json(response,200,video);
   }
   const image = request.query.operation === "visit-photo" ? await readPhoto(row,request.query.eventId) : null;
+  const data = image ? null : await withWalkthrough(context,summary(row,closed));
   await verify();
-  return image ? showPhoto(response,image) : json(response,200,summary(row,closed));
+  return image ? showPhoto(response,image) : json(response,200,data);
 }
 
 async function admin(request, response) {

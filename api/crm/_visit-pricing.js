@@ -15,7 +15,9 @@ const answers = require("../../visit-answers");
 
 const hash = value => crypto.createHash("sha256").update(JSON.stringify(value, (_, v) =>
   v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(k => [k, v[k]])) : v)).digest("hex");
-const unsupported = () => fail("This booking needs an office review. Use the cleaner PDF and keep the booked time and price.");
+const unsupported = () => Object.assign(
+  fail("This booking needs an office review. Use the cleaner PDF and keep the booked time and price."),
+  {code:"NON_EDITABLE_QUOTE"});
 // Instant Quote saves the same fixed-dollar adjustment under both names.
 // A separately priced custom job or rush fee needs the office's own quote.
 function supportedPricing(e) {
@@ -48,11 +50,22 @@ function inputs(booking) {
 // The original price, appointment and customer must still match at submission
 // and decision time. Clock activity and unrelated CRM notes do not invalidate a link.
 function fingerprint(booking) {
-  const e = booking.estimate;
+  const e = booking.estimate || {};
   return hash([booking.id, booking.schedule, booking.service, booking.address, booking.client_name,
     booking.phone, booking.email, e.eligibility, e.units, e.total, e.teamHours, e.payment?.totalCents,
     e.recurringDiscount, e.promoDiscount, e.arrivalDiscount, e.manualDiscount, e.secondVisitSchedule,
     active(booking).filter(x => x.kind !== "visit_revision" || x.confirmedAt).map(x => x.id)]);
+}
+
+// Use the same checks as opening the walkthrough, including the original
+// total and duration. Unexpected errors must never bypass the walkthrough.
+function editable(booking) {
+  if (!eligible(booking)) return false;
+  try { prepare(booking); return true; }
+  catch (error) {
+    if (error.code === "NON_EDITABLE_QUOTE") return false;
+    throw error;
+  }
 }
 
 function calculate(booking, result) {
@@ -123,4 +136,4 @@ function effective(booking, row) {
   return { ...booking, estimate:{ ...booking.estimate, units, teamHours:revised.minutes / 60,
     eligibility:{...booking.estimate.eligibility, ...pets} } };
 }
-module.exports = { hash, prepare, fingerprint, eligible, effective };
+module.exports = { hash, prepare, fingerprint, eligible, editable, effective };

@@ -1,6 +1,7 @@
 const { PGlite } = require("@electric-sql/pglite");
 const fs = require("node:fs");
-const {create, message} = require("../api/crm/_visit-quote");
+const {create} = require("../api/crm/_visit-quote");
+const {buildMessages} = require("../api/crm/_visit-messages");
 const sample = require("./visit-quote-sample");
 const { applyPromotion, PROMOTIONS } = require("../api/booking/_promo");
 
@@ -63,9 +64,10 @@ async function fixture({call, deliver, calendar = false} = {}) {
     async delivered(id, delivery) { await pg.query("update staff_visit_quotes set delivery=$2 where booking_id=$1",[id,delivery]); }
   };
   const lookup = async id => bookings.get(id);
-  const send = async (booking, comparison, token, plan) => {
-    sent.set(booking.id,{token, message:message(comparison,"[preview link]",plan)});
-    return "sms";
+  const send = async ({id,client_name}, token) => {
+    const {sms:message, text:emailText} = buildMessages("[preview link]",client_name);
+    sent.set(id,{token, message, emailText});
+    return "both";
   };
   async function stripe(path, options) {
     if (path !== "payment_intents") throw Error("Unexpected test payment");
@@ -94,7 +96,10 @@ async function fixture({call, deliver, calendar = false} = {}) {
     });
     if (id === "sample-review" || id === "sample-discount") {
       const {version} = await staff(id);
-      const edits = {"0/kitchens:1/grease":"some"};
+      const edits = id === "sample-review" ? {
+        "0/bedrooms":"2","0/bedrooms:2/clutter":"low","0/bedrooms:2/dust":"none",
+        "0/propertyHasPets":"yes","0/petsSecured":"yes","0/propertyPetCount":"1","0/propertyPetType":"cats"
+      } : {"0/kitchens:1/grease":"some"};
       const {digest} = await staff(id,{action:"calculate",edits,version});
       await staff(id,{action:"confirm",edits,version,digest});
     }

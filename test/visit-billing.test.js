@@ -54,7 +54,8 @@ const db = require("../api/booking/_additional-store");
     const initial = structuredClone(booking.estimate);
     const original = initial.payment;
     assert.equal((await customer("view")).plan,"hold");
-    assert.match(sent.get(id).message,/temporary hold of \$103\.43/);
+    assert.doesNotMatch(sent.get(id).message,/hold|card|\$/i);
+    assert.doesNotMatch(sent.get(id).emailText,/hold|card|\$/i);
     await assert.rejects(customer("approved",id,{grease:true}),/temporary card hold/);
     assert.equal(calls.length,0);
     // A later visit fits the original reservation but conflicts with the extension.

@@ -2,7 +2,7 @@ const crypto = require("node:crypto");
 const db = require("../booking/_additional-store");
 const { json, readJsonBody, getBooking } = require("../booking/_shared");
 const { cleanerSections } = require("../booking/_cleaner-pdf");
-const { money } = require("../booking/_added-services-model");
+const { notify } = require("./_visit-messages");
 const pricing = require("./_visit-pricing");
 const billing = require("./_visit-billing");
 const table = "staff_visit_quotes";
@@ -32,33 +32,6 @@ function transition(booking, version, operation, data) {
   const {schedule, service, estimate, phone, email, client_name, address} = booking;
   return {p_booking:booking.id, p_expected:{schedule, service, estimate, phone, email, client_name, address},
     p_version:version, p_operation:operation, p_data:data};
-}
-
-function message(comparison, link, plan) {
-  const describe = item => money(item.total) + " for " + Math.floor(item.minutes / 60) + "h " + (item.minutes % 60) + "m";
-  return "IMAN Cleaning: Our team checked your booking. Original " + describe(comparison.original) +
-    ". Suggested " + describe(comparison.revised) + ". Review the changes and choose within 2 hours: " +
-    link + (plan === "hold" ? " Approval places a temporary hold of " +
-      money(comparison.revised.total - comparison.original.total) + " on your saved card, collected at completion." : "") +
-      " Without your approval, the original time and price stay in place.";
-}
-
-// A random, single-proposal capability travels in the URL fragment. Only its
-// digest is stored, and an automatic link preview can never make a decision.
-async function notify(booking, comparison, token, plan) {
-  const body = message(comparison, "https://www.imancleaningservice.com/visit-quote.html#" + token, plan);
-  try {
-    const sms = await require("../booking/_notifications").sendCustomerSms(booking.phone, body);
-    if (sms.status === "sent") return "sms";
-  } catch { /* Try the booking email if the text provider was unavailable. */ }
-  if (!/^[^\s<>@]+@[^\s<>@]+$/.test(booking.email || "")) return "failed";
-  try {
-    const { gmail } = require("../quote/_shared").getGoogleClients();
-    const raw = Buffer.from(["To: " + booking.email, "Subject: Review your IMAN cleaning quote",
-      "Content-Type: text/plain; charset=UTF-8", "", body].join("\r\n")).toString("base64url");
-    await gmail.users.messages.send({ userId:"me", requestBody:{raw} });
-    return "email";
-  } catch { return "failed"; }
 }
 
 function statusFor(row) {
@@ -110,7 +83,15 @@ function create({store = repository, send = notify, lookup = getBooking, stripe,
     if (result.status === "processing") throw db.fail("Authorization still unconfirmed. Check Stripe before retrying this operation.");
     return {order:(await lookup(booking.id)).estimate.addedServices.find(o => o.id === order.id)};
   }
+  // Keep the itemized snapshot for CRM and billing only. Apply the same
+  // projection to initial views, live recalculations and saved decisions.
   async function staff(context, body, verify) {
+    const result = await staffReview(context, body, verify);
+    const {original, revised, changes, grease} = result.comparison;
+    const totals = ({total, minutes, cleaners}) => ({total, minutes, cleaners});
+    return {...result, comparison:{original:totals(original), revised:totals(revised), changes, grease}};
+  }
+  async function staffReview(context, body, verify) {
     const { booking, employeeId, session, web } = context;
     if (context.visit !== "1" || !open(booking)) throw unavailable();
     const current = await store.find("booking_id", booking.id);
@@ -134,7 +115,8 @@ function create({store = repository, send = notify, lookup = getBooking, stripe,
     const row = await store.write(transition(booking, result.version, pending ? "pending" : "matched",
       {employee:employeeId, session, web, snapshot:result.snapshot, tokenHash:token && pricing.hash(token)}));
     if (pending) {
-      row.delivery = await send(booking, result.comparison, token, billing.plan(booking, row));
+      const {id, phone, email, client_name} = booking;
+      row.delivery = await send({id, phone, email, client_name}, token);
       await store.delivered(booking.id, row.delivery);
     }
     return { ...detail(row), edits:result.snapshot.edits, sections:sections() };
@@ -213,4 +195,4 @@ async function applied(bookings) {
   }
   return bookings.map(b => pricing.effective(b, rows.find(row => row.booking_id === b.id)));
 }
-module.exports = { create, cleaner, customer, admin, applied, message, resume:service.resume };
+module.exports = { create, cleaner, customer, admin, applied, resume:service.resume };

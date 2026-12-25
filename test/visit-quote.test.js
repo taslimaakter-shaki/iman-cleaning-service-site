@@ -74,7 +74,14 @@ petBooking.estimate.payment.totalCents = petBooking.estimate.priceCents;
 assert.equal(prepare(petBooking,cats).comparison.revised.total,36000);
 
 (async () => {
-  const {service, pg, ctx, staff, store, bookings, reset, sent} = await fixture();
+  const {service, pg, ctx, staff:review, store, bookings, reset, sent} = await fixture();
+  async function staff(...args) {
+    const result = await review(...args);
+    for (const side of ["original","revised"]) {
+      assert.deepEqual(Object.keys(result.comparison[side]).sort(),["cleaners","minutes","total"]);
+    }
+    return result;
+  }
   const id = base.id;
   try {
     const view = await staff(id);
@@ -82,6 +89,10 @@ assert.equal(prepare(petBooking,cats).comparison.revised.total,36000);
     assert(!/payment|secret|guarantee|reclean|orderNumber|token_hash/i.test(JSON.stringify(view)));
     const calculate = {action:"calculate",edits:grease,version:view.version};
     const preview = await staff(id,calculate);
+    assert.equal(preview.comparison.original.total,36000);
+    assert.equal(preview.comparison.revised.total,46888);
+    assert.equal(preview.comparison.revised.minutes,180);
+    assert.equal(preview.comparison.changes[0].after,"Moderate");
     const confirm = {...calculate,action:"confirm",digest:preview.digest};
     await assert.rejects(staff(id,{...confirm,edits:{}}),/latest changes/);
     await assert.rejects(staff(id,{...confirm,version:"stale"}),/booking changed/);
@@ -107,7 +118,8 @@ assert.equal(prepare(petBooking,cats).comparison.revised.total,36000);
     assert.deepEqual(page.comparison.original,{total:36000,minutes:135});
     assert.deepEqual(page.comparison.revised,{total:46888,minutes:180});
     assert.equal(page.comparison.changes[0].after,"Moderate");
-    assert((await staff(id)).comparison.original.items.length > 0);
+    const saved = (await store.find("booking_id",id)).snapshot.comparison;
+    assert(saved.original.items.length > 0 && saved.revised.items.length > 0);
     assert(!JSON.stringify(page).includes("avery@example.test"));
     assert.equal(page.status,"pending");
     await assert.rejects(customer({action:"approved"}),/grease removal/);
@@ -151,7 +163,11 @@ assert.equal(prepare(petBooking,cats).comparison.revised.total,36000);
     const customerQuote = await service.customer({action:"view",token:discountLink.token});
     assert.deepEqual(customerQuote.comparison.original,{total:34200,minutes:135});
     assert.deepEqual(customerQuote.comparison.revised,{total:44543,minutes:180});
-    assert.match(discountLink.message,/\$342\.00.*\$445\.43/);
+    for (const notice of [discountLink.message,discountLink.emailText]) {
+      assert.match(notice,/^Hi Avery,/);
+      assert.match(notice,/your original booking/);
+      assert.doesNotMatch(notice,/\$|minutes|hours|grease/i);
+    }
     console.log("Visit quotes passed with real Instant Quote pricing and temporary PostgreSQL. No live messages, bookings or payments.");
   } finally { await pg.close(); }
 })().catch(e => { console.error(e); process.exitCode=1; });
