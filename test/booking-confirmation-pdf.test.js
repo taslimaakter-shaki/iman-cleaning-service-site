@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { createHash } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const Module = require("node:module");
@@ -11,6 +12,7 @@ Module._load = function patchedLoad(request, parent, isMain) {
 
 const { buildBookingConfirmationPdf, buildSections } = require("../api/booking/_confirmation-pdf");
 const { buildPaymentReceiptPdf, pricingRows } = require("../api/booking/_payment-receipt-pdf");
+const { AGREEMENT_VERSION } = require("../api/booking/_inspection-policy");
 const { buildCustomerEmail, selectedServiceDetailsUrl } = require("../api/quote/_payment-record");
 
 const booking = {
@@ -288,6 +290,7 @@ const record = {
     service_label: "Move-In Cleaning",
     estimate: {
       ...booking.estimate,
+      agreementVersion: AGREEMENT_VERSION,
       buildupAdjustment: { amount: 138, amountCents: 13800, percentage: 60 },
       units: [{
         bedrooms: 1,
@@ -348,7 +351,38 @@ const record = {
   assert.match(decoded, /Your booking covers only the services listed in your service details and attached booking record/);
   assert.match(decoded, /Any work outside that scope requires approval before it begins and may result in an additional charge/);
   assert.match(decoded, /Manage Your Appointment/);
-  assert.match(decoded, /Your booking record and payment receipt are attached/);
+  const notice = "Your booking record, payment receipt, and service agreement are attached for your reference.";
+  assert.equal(decoded.split(notice).length - 1, 2, "Both plain text and HTML list the attachments");
+  assert.equal(email.agreementPdfAttached, true);
+  const attachments = decoded.split("--customer_payment_mixed\r\n")
+    .filter(part => part.startsWith("Content-Type: application/pdf;"));
+  assert.equal(attachments.length, 3);
+  const agreement = fs.readFileSync(path.join(__dirname, "../assets/agreements", AGREEMENT_VERSION + ".pdf"));
+  assert.equal(agreement.subarray(0, 5).toString(), "%PDF-");
+  const article = fs.readFileSync(path.join(__dirname, "../agreement.html"), "utf8").match(/<article\b[\s\S]*?<\/article>/)[0];
+  assert.ok(article.includes(`data-agreement-version="${AGREEMENT_VERSION}"`));
+  const hash = data => createHash("sha256").update(data).digest("hex");
+  assert.equal(hash(article.replace(/\s+/g, " ")), "14c14f626560126db9eda894ef20c99a9c4bf4b57aa964075300cc5a7a326134",
+    "The online agreement changed. Refresh and verify the PDF before updating the fingerprints.");
+  assert.equal(hash(agreement), "c87682086f773f4502b19c862890f29476144d71001d3bac2e0007d7403be3e5");
+  for (const [filename, expected] of [
+    ["Iman-Cleaning-Booking-Record-BK-PDF-TEST.pdf", pdf],
+    ["Iman-Cleaning-Payment-Receipt.pdf", receiptPdf],
+    ["IMAN-Service-Agreement.pdf", agreement]
+  ]) {
+    const part = attachments.find(value => value.includes(`Content-Disposition: attachment; filename="${filename}"`));
+    assert.ok(part, filename);
+    assert.match(part, /Content-Transfer-Encoding: base64/);
+    const body = part.split("\r\n\r\n")[1];
+    assert.ok(Buffer.from(body, "base64").equals(expected), filename);
+  }
+  const quoteRecord = { ...emailRecord, agreementVersion: AGREEMENT_VERSION };
+  assert.equal(buildCustomerEmail({ record: quoteRecord }).agreementPdfAttached, true);
+  const legacyEmail = buildCustomerEmail({ record: quoteRecord, booking, invoicePdf: receiptPdf, confirmationPdf: pdf });
+  const legacyBody = Buffer.from(legacyEmail.raw, "base64url").toString();
+  assert.equal(legacyEmail.agreementPdfAttached, false);
+  assert.doesNotMatch(legacyBody, /IMAN-Service-Agreement\.pdf/);
+  assert.match(legacyBody, /Your booking record and payment receipt are attached/);
   console.log("booking confirmation PDF tests passed");
 })().catch((error) => {
   console.error(error);

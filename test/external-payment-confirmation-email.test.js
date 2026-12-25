@@ -19,6 +19,7 @@ const payment = {operationId:'mock-operation-001',method:'zelle',reference:'MOCK
   for(const expected of ['multipart/alternative','Appointment Details','Your Payment Summary','Before Our Team Arrives',
     'Payment method: Zelle','Fall Cleaning Discount: -$10.52','Anytime that day arrival discount: -$10.52','Deposit paid: -$51.52',
     'Remaining balance: $154.57','Iman-Cleaning-Payment-Receipt.pdf','Iman-Cleaning-Booking-Record-BK-MOCK.pdf',
+    'IMAN-Service-Agreement.pdf','Your booking record, payment receipt, and service agreement are attached',
     'No automatic card hold or charge will be made.']) assert(raw.includes(expected),expected);
   assert(!raw.includes('temporarily authorized approximately 48 hours'),'Zelle must not promise a card hold');
   assert(!raw.includes('Manage Your Appointment'),'Do not link to unsupported automatic fee/refund flow');
@@ -27,5 +28,8 @@ const payment = {operationId:'mock-operation-001',method:'zelle',reference:'MOCK
   assert.equal(record.manualDiscountAmount,'-$10.00');assert.equal(record.discountAmount,'-$10.52');
   await send(booking,{...payment,newlyConfirmed:false,confirms:false,amountCents:1000,cumulativePaidCents:1000,remainingCents:19609},'email');
   assert(!messages[1].includes('Iman-Cleaning-Booking-Record'),'Partial payment must not send confirmation');
-  console.log('External confirmation uses standard branded email and both PDF attachments, preserves discounts and Zelle terms; partial deposits stay unconfirmed. Gmail mocked.');
+  assert(!messages[1].includes('IMAN-Service-Agreement.pdf'),'Partial deposits do not trigger agreement delivery');
+  await send(booking,{...payment,newlyConfirmed:false,amountCents:1000,cumulativePaidCents:6152,remainingCents:14457},'email');
+  assert(!messages[2].includes('IMAN-Service-Agreement.pdf'),'Later receipts do not repeat the agreement');
+  console.log('External booking confirmation includes all three PDFs and preserves discounts and Zelle terms. Gmail mocked.');
 })().catch(e=>{console.error(e);process.exitCode=1});

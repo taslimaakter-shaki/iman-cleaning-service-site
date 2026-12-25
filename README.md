@@ -391,13 +391,15 @@ The customer’s Stripe invoice, PDF invoice, or receipt link is stored with the
 
 After successful payment, the system can send:
 
-- Booking confirmation.
+- Booking confirmation with the booking record, payment receipt, and service agreement as separate PDFs.
 - Appointment details by email.
 - Booking-related text messages when the customer consented.
 - A reminder approximately 6 hours before the appointment.
 - A reminder approximately 1 hour before the appointment.
 
 Reminder wording is built in `api/booking/_notifications.js`. Email uses Gmail API. Text messages use Twilio.
+
+Online and manually confirmed bookings share `buildCustomerEmail` in `api/quote/_payment-record.js`. When the agreement changes, export the approved `agreement.html` as `assets/agreements/<agreement-version>.pdf`, update the file path in `serviceAgreementPdf`, and verify the PDF against the page before updating the fingerprints in `test/booking-confirmation-pdf.test.js`. Confirmations with no version use the current copy. A booking with a different recorded version never receives the newer terms in its place.
 
 The reminder job is protected by `CRON_SECRET`. This prevents an unauthorized visitor from manually triggering reminders.
 

@@ -1,3 +1,5 @@
+const fs = require("node:fs");
+const path = require("node:path");
 const { staffingOptions } = require("../booking/_staffing-options");
 const inspection = require("../booking/_inspection-policy");
 const bookingDiscountName = require("../../booking-discount-names");
@@ -422,6 +424,19 @@ function selectedServiceDetailsUrl(record, booking) {
   return `${site}/services-hub.html`;
 }
 
+function serviceAgreementPdf(version) {
+  // Manual confirmations may have no recorded version. Never substitute newer terms for a known older agreement.
+  const file = path.join(__dirname, "../../assets/agreements/2026-12-20-service-agreement-v5.pdf");
+  if ((version || inspection.AGREEMENT_VERSION) !== path.basename(file, ".pdf")) return null;
+  try {
+    return fs.readFileSync(file);
+  } catch (error) {
+    // A packaging error must not block the booking confirmation or receipt.
+    console.error("Could not attach the service agreement PDF", error.code);
+    return null;
+  }
+}
+
 function buildCustomerEmail({ record, booking = null, invoicePdf, confirmationPdf, managementUrl }) {
   if (!record.customerEmail) return null;
   const inspectionNotice = inspection.inspectionNotice(booking?.estimate, record);
@@ -470,13 +485,16 @@ function buildCustomerEmail({ record, booking = null, invoicePdf, confirmationPd
     : hasRemainingBalance
       ? externalPayment ? "The remaining balance is payable separately after service. No automatic card hold or charge will be made." : "The remaining balance is due according to your accepted booking agreement."
       : "Your service has been paid in full.";
-  const attachmentMessage = confirmationPdf && invoicePdf
-    ? "Your booking record and payment receipt are attached for your reference."
-    : confirmationPdf
-      ? "Your booking record is attached for your reference."
-      : invoicePdf
-        ? "Your payment receipt is attached for your reference."
-        : "Your booking and payment details are included in this email for your reference.";
+  const agreementPdf = serviceAgreementPdf(inspection.agreementVersion(booking?.estimate, record));
+  const attachments = [
+    { label: "booking record", name: `Iman-Cleaning-Booking-Record-${safeAttachmentName(record.quoteId)}.pdf`, data: confirmationPdf },
+    { label: "payment receipt", name: "Iman-Cleaning-Payment-Receipt.pdf", data: invoicePdf },
+    { label: "service agreement", name: "IMAN-Service-Agreement.pdf", data: agreementPdf }
+  ].filter(file => file.data);
+  const attachmentList = new Intl.ListFormat("en-US").format(attachments.map(file => file.label));
+  const attachmentMessage = attachments.length
+    ? `Your ${attachmentList} ${attachments.length === 1 ? "is" : "are"} attached for your reference.`
+    : "Your booking and payment details are included in this email for your reference.";
   const paymentReferenceUrl = invoicePdf
     ? ""
     : record.stripeInvoiceUrl || record.stripeReceiptUrl || "";
@@ -591,31 +609,23 @@ function buildCustomerEmail({ record, booking = null, invoicePdf, confirmationPd
     html,
     "--customer_payment_alt--",
     "",
-    ...(confirmationPdf ? [
+    ...attachments.flatMap(({ name, data }) => [
       "--customer_payment_mixed",
-      `Content-Type: application/pdf; name="Iman-Cleaning-Booking-Record-${safeAttachmentName(record.quoteId)}.pdf"`,
-      `Content-Disposition: attachment; filename="Iman-Cleaning-Booking-Record-${safeAttachmentName(record.quoteId)}.pdf"`,
+      `Content-Type: application/pdf; name="${name}"`,
+      `Content-Disposition: attachment; filename="${name}"`,
       "Content-Transfer-Encoding: base64",
       "",
-      (Buffer.from(confirmationPdf).toString("base64").match(/.{1,76}/g) || [""]).join("\r\n"),
+      (Buffer.from(data).toString("base64").match(/.{1,76}/g) || [""]).join("\r\n"),
       ""
-    ] : []),
-    ...(invoicePdf ? [
-      "--customer_payment_mixed",
-      "Content-Type: application/pdf; name=\"Iman-Cleaning-Payment-Receipt.pdf\"",
-      "Content-Disposition: attachment; filename=\"Iman-Cleaning-Payment-Receipt.pdf\"",
-      "Content-Transfer-Encoding: base64",
-      "",
-      (Buffer.from(invoicePdf).toString("base64").match(/.{1,76}/g) || [""]).join("\r\n"),
-      ""
-    ] : []),
+    ]),
     "--customer_payment_mixed--",
     ""
   ];
 
   return {
     raw: base64Url(parts.join("\r\n")),
-    subject
+    subject,
+    agreementPdfAttached: Boolean(agreementPdf)
   };
 }
 
@@ -752,6 +762,7 @@ async function sendPaymentRecordForSession({ session, siteUrl, source = "success
       customerGmailMessageId: "",
       customerInvoicePdfAttached: false,
       customerBookingPdfAttached: false,
+      customerAgreementPdfAttached: false,
       customerSmsStatus: "skipped",
       customerSmsMessageId: "",
       customerSmsError: "",
@@ -828,6 +839,7 @@ async function sendPaymentRecordForSession({ session, siteUrl, source = "success
     customerGmailMessageId: customerSent?.data?.id || "",
     customerInvoicePdfAttached: Boolean(invoicePdf),
     customerBookingPdfAttached: Boolean(confirmationPdf),
+    customerAgreementPdfAttached: Boolean(customerEmail?.agreementPdfAttached),
     customerSmsStatus: customerSms.status,
     customerSmsMessageId: customerSms.messageId,
     customerSmsError: customerSms.error,
