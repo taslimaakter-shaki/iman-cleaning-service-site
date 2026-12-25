@@ -302,6 +302,18 @@ async function downloadQuoteFiles(drive, files, converter, retiredIds) {
   return results;
 }
 
+async function listStaffWalkthroughs() {
+  const { drive, config } = require("../quote/_shared").getGoogleClients();
+  const parent = String(config.parentFolderId || "").replace(/'/g, "\\'");
+  const files = await listDriveFiles(drive, [
+    `'${parent}' in parents`, "trashed = false",
+    "appProperties has { key='iman_record_type' and value='custom_quote' }"
+  ].join(" and "));
+  const rows = await downloadQuoteFiles(drive, files, record =>
+    record.formFields?.["Request Type"] === "Commercial walkthrough" ? customizedQuote(record) : null);
+  return rows.filter(row => row?.walkthrough && !row.deletedAt && row.status !== "Deleted");
+}
+
 async function listCrmQuotes() {
   const bookingsPromise = listAllBookings().catch(() => []);
   const { getGoogleClients } = require("../quote/_shared");
@@ -360,4 +372,4 @@ async function listCrmQuotes() {
     .sort((left, right) => String(right.createdAt || "").localeCompare(String(left.createdAt || "")));
 }
 
-module.exports = { bookingQuote, createStandaloneCustomQuote, customizedQuote, legacyFolderQuote, listCrmQuotes, savedQuote, editableQuote };
+module.exports = { bookingQuote, createStandaloneCustomQuote, customizedQuote, legacyFolderQuote, listCrmQuotes, listStaffWalkthroughs, savedQuote, editableQuote };

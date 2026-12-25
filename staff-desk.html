@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#f2f7f5">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Staff Desk">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>IMAN Staff Desk</title>
+  <link rel="manifest" href="/staff-desk.webmanifest">
+  <link rel="icon" href="/assets/iman-crm-icon-192.png">
+  <link rel="apple-touch-icon" href="/assets/iman-crm-apple-touch-icon.png">
+  <link rel="stylesheet" href="/staff-desk.css">
+  <script src="/staff-desk.js" defer></script>
+</head>
+<body>
+  <main id="gate" class="gate">
+    <div class="welcome">
+      <section class="entry">
+        <div class="brand"><img src="/assets/iman-crm-icon-192.png" alt="" width="52" height="48"><span>IMAN<small>Cleaning Service LLC</small></span></div>
+        <h1 id="heading">Staff Desk</h1>
+        <p id="instructions">Sign in to see your visits and walkthroughs.</p>
+        <form id="login">
+          <label for="staffId">Employee ID</label>
+          <input id="staffId" required placeholder="IMAN-123456" autocomplete="username" autocapitalize="characters" spellcheck="false" maxlength="24">
+          <div id="secret">
+            <label for="password">Password</label>
+            <div class="password">
+              <input id="password" type="password" required autocomplete="current-password" placeholder="Enter your password">
+              <button type="button" id="reveal" aria-label="Show password" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path id="slash" d="M3 3l18 18" hidden/></svg>
+              </button>
+            </div>
+          </div>
+          <p role="status" id="loginStatus"></p>
+          <button type="submit" id="submit" class="primary"><span>Sign in</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+          <button type="button" id="mode">Set up or reset password</button>
+        </form>
+      </section>
+      <img class="team" src="/assets/home-hero-team.jpg" srcset="/assets/home-hero-team-768w.jpg 768w, /assets/home-hero-team.jpg 1600w" sizes="(max-width: 760px) 100vw, 540px" alt="">
+    </div>
+  </main>
+  <main id="desk" hidden>
+    <header>
+      <div class="bar wrap">
+        <div class="brand"><img src="/assets/iman-crm-icon-192.png" alt="" width="46" height="43">IMAN Staff Desk</div>
+        <div class="account"><span id="identity"></span><button id="signout">Sign out</button></div>
+      </div>
+    </header>
+    <section class="wrap schedule">
+      <div class="row">
+        <h1>Schedule</h1>
+        <button id="refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10A8.2 8.2 0 1 0 19 17M20 4v6h-6"/></svg>Refresh</button>
+      </div>
+      <div class="filters">
+        <nav aria-label="Work type"><button id="visits" aria-pressed="true">Visits</button><button id="walks" aria-pressed="false">Walkthroughs</button></nav>
+        <select id="scope" aria-label="Assignment view" hidden><option value="all">Full schedule</option><option value="mine">My assignments</option></select>
+      </div>
+      <div class="search">
+        <input id="find" type="search" placeholder="Search schedule" aria-label="Search schedule">
+        <select id="dates" aria-label="Visit dates"><option value="upcoming">Upcoming</option><option value="all">All dates</option></select>
+      </div>
+      <p id="status" role="status"></p>
+      <div id="list"></div>
+    </section>
+    <dialog id="detail" aria-labelledby="taskTitle">
+      <div class="row"><span id="taskType"></span><button id="close" aria-label="Close details"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
+      <h2 id="taskTitle"></h2>
+      <div id="info"></div>
+      <form id="assign" hidden>
+        <h3>Assign staff</h3>
+        <input id="findStaff" type="search" placeholder="Search name or IMAN ID" aria-label="Find staff">
+        <div id="roster"></div>
+        <p id="teamStatus" role="status"></p>
+        <button type="submit" class="primary">Save assignments</button>
+      </form>
+    </dialog>
+  </main>
+</body>
+</html>

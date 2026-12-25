@@ -1,0 +1,180 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const { Readable } = require("node:stream");
+const crypto = require("node:crypto");
+const { PGlite } = require("@electric-sql/pglite");
+
+// Exercise the real handlers and migration with an in-memory Postgres database.
+// This adapter only implements the small set of PostgREST queries used by Staff Desk.
+async function fixture() {
+  const pg = new PGlite();
+  const sql = fs.readFileSync(require.resolve("../supabase/migrations/20261225000000_staff_desk_accounts.sql"), "utf8");
+  await pg.exec("create role anon; create role authenticated; create role service_role bypassrls;");
+  await pg.exec(sql);
+  await pg.exec(sql);
+  await pg.exec("set role service_role");
+  const store = require("../api/booking/_additional-store");
+  const shared = require("../api/booking/_shared");
+  const messages = [];
+  const visits = [
+    { id: "visit_1", client_name: "Example Park", service_label: "Moving Cleaning", schedule: "2030-04-12T14:00:00Z", status: "Confirmed", address: "1 Fictional Ave, Queens", estimate: {payment:{paidCents:1000}} },
+    { id: "visit_2", client_name: "Example Lane", service_label: "Recurring Cleaning", schedule: "2030-04-13T16:00:00Z", status: "Confirmed" },
+    { id: "visit_3", status: "Cancelled" }
+  ];
+  const walk = { id: "walk_1", businessName: "Sample Gallery", email: "hidden@example.test", status: "Requested",
+    walkthrough: { preferredDate:"2030-04-11", preferredTime:"10:00", fields: { secret: true } } };
+  shared.getBooking = async id => visits.find(item => item.id === id);
+  shared.listAllBookings = async () => visits;
+  require("../api/crm/_quotes").listStaffWalkthroughs = async () => [walk, { ...walk, deletedAt:"yesterday", id:"removed" }];
+  require("../api/crm/_quote-admin").load = async (_, id) => ({ record: { id, formFields: { "Request Type":"Commercial walkthrough" } } });
+  require("../api/crm/_walkthroughs").hydrate = async (_, record) => record.id === walk.id ? walk : null;
+  require("../api/quote/_shared").getGoogleClients = () => ({
+    gmail:{ users:{ messages:{ send: async ({ requestBody }) => messages.push(Buffer.from(requestBody.raw,"base64url").toString()) } } },
+    config:{ emailFrom:"sample@example.test" }
+  });
+  global.fetch = async url => {
+    assert.match(url, /^https:\/\/api\.pwnedpasswords\.com\/range\/[0-9A-F]{5}$/);
+    return { ok:true, text:async () => "" };
+  };
+  store.request = async (path, options={}) => {
+    const [table,qs] = path.split("?");
+    assert.ok(["staff_desk_employees","staff_desk_assignments"].includes(table));
+    const params = new URLSearchParams(qs);
+    const args = [];
+    const bind = value => "$" + args.push(value);
+    const data = JSON.parse(options.body || "{}");
+    const fields = Object.keys(data);
+    let query;
+    if (options.method === "POST") {
+      query = "insert into " + table + "(" + fields.join() + ") values(" + Object.values(data).map(bind).join() + ") returning *";
+    } else {
+      query = options.method === "PATCH" ? "update " + table + " set " + fields.map(k => k + "=" + bind(data[k])).join() :
+        "select " + (params.get("select") || "*") + " from " + table;
+      const where = [];
+      for (const [key,value] of params) {
+        if (["select","order","offset","limit"].includes(key)) continue;
+        const op = {eq:"=",gt:">",cs:"@>"}[value.slice(0,2)];
+        assert.ok(op);
+        where.push(key + op + bind(value.slice(3)));
+      }
+      if (where.length) query += " where " + where.join(" and ");
+      if (options.method === "PATCH") query += " returning *";
+    }
+    try { return (await pg.query(query, args)).rows; }
+    catch (error) { if (error.code === "23505") throw store.fail("Duplicate"); throw error; }
+  };
+  store.rpc = async (name, args) => {
+    assert.ok(["save_staff_desk_assignment","consume_staff_desk_limit"].includes(name));
+    const keys = Object.keys(args).map((key,i) => key + " => $" + (i+1)).join();
+    try { return (await pg.query("select " + name + "(" + keys + ") as result",Object.values(args))).rows[0].result; }
+    catch (error) { if (error.code === "P0001") throw store.fail(error.message); throw error; }
+  };
+  process.env.ADMIN_TOKEN = "local-admin-only";
+  const handler = require("../api/crm/[action]");
+  async function call(action, query, body, headers={}) {
+    const req = Object.assign(Readable.from(body ? [JSON.stringify(body)] : []), {
+      method: body ? "POST" : "GET", headers: { host:"desk.test", ...headers }, query: { ...query, action }
+    });
+    const res = { headers:{}, setHeader(k,v) { this.headers[k.toLowerCase()] = v; }, end(text) { this.body = JSON.parse(text); } };
+    await handler(req,res);
+    if (action === "staff-desk" || res.statusCode === 200) assert.equal(res.headers["cache-control"], "no-store");
+    return { status:res.statusCode, headers:res.headers, body:res.body };
+  }
+  const admin = (body, query={}) => call("employees",query,body,{"x-admin-token":"local-admin-only"});
+  const desk = (operation,body,headers,query={}) => call("staff-desk",{operation,...query},body,headers);
+  async function create(name,role) {
+    const result = await admin({operation:"create", name, email:name+"@example.test", role});
+    assert.equal(result.status,200, JSON.stringify(result.body));
+    return result.body.employee.id;
+  }
+  const latestLink = () => messages.at(-1).match(/\.html#([\w-]{43})/)[1];
+  async function setup(employeeId,password) {
+    assert.equal((await admin({operation:"invite",employeeId})).status,200);
+    const token = latestLink();
+    assert.ok(messages.at(-1).includes(employeeId));
+    assert.equal((await desk("setup",{token,password})).status,200);
+    return token;
+  }
+  return { pg, call, create, admin, desk, setup, latestLink, messages, store };
+}
+
+async function run() {
+  const { pg, call, admin, desk, create, setup, store, latestLink } = await fixture();
+  try {
+    const manager = await create("Morgan","manager"), worker = await create("Drew"), other = await create("Sam","employee");
+    for (const id of [manager,worker,other]) assert.match(id,/^IMAN-\d{6}$/);
+    assert.equal(new Set([worker,manager,other]).size,3);
+    assert.equal((await admin({operation:"create",name:"X",email:"x@example.test",role:"admin"})).status,400);
+    assert.equal((await admin({operation:"create",name:"X",email:"SAM@example.test"})).status,409);
+    const password = crypto.randomUUID();
+    const first = await setup(manager,password);
+    await setup(worker,password + " ");
+    assert.equal((await desk("setup",{token:first,password})).status,400);
+    assert.equal((await desk("login",{employeeId:worker,password})).status,401);
+    const signin = async (employeeId,pw) => {
+      const {body,status} = await desk("login",{ employeeId,password:pw,role:"manager" });
+      assert.equal(status,200);
+      return { authorization:"Bearer " + body.token };
+    };
+    const lead = await signin(manager,password);
+    const cleaner = await signin(worker,password + " ");
+    assert.equal((await call("employees",{},null,lead)).status,401);
+    assert.equal((await call("employees",{},{operation:"role",role:"manager",employeeId:worker},cleaner)).status,401);
+    const webHeaders = { "x-staff-desk":"web", origin:"https://desk.test" };
+    const result = await desk("login",{employeeId:manager.toLowerCase(),password},webHeaders);
+    assert.equal(result.status,200);
+    assert.equal(result.body.token,undefined);
+    assert.match(result.headers["set-cookie"], /Secure; HttpOnly; SameSite=Strict/);
+    const web = { ...webHeaders, cookie:result.headers["set-cookie"].split(";")[0], "x-employee-id":manager };
+    const tasks = headers => desk("tasks",null,headers);
+    assert.equal((await tasks({...web,"x-employee-id":worker})).status,401);
+    assert.equal((await tasks({...web,origin:"https://different.test"})).status,403);
+    assert.equal((await tasks(web)).body.bookings.length,2);
+    assert.equal((await tasks(lead)).body.quotes.length,1);
+    assert.equal((await tasks(cleaner)).body.role,"employee");
+    assert.deepEqual((await tasks(cleaner)).body.bookings,[]);
+    const job = { kind:"booking", taskId:"visit_1" }, walk = { kind:"walkthrough", taskId:"walk_1" };
+    assert.equal((await desk("assignment",null,cleaner,job)).status,403);
+    assert.equal((await desk("assign",{...job,employeeIds:[worker]},cleaner)).status,403);
+    assert.equal((await desk("assign",{...job,employeeIds:["IMAN-999999"]},web)).status,409);
+    assert.equal((await desk("assign",{...job,employeeIds:[worker,manager]},web)).status,200);
+    assert.equal((await admin({operation:"assign",...walk,employeeIds:[worker,manager]})).status,200);
+    const team = (await desk("assignment",null,lead,job)).body;
+    assert.deepEqual(team.employeeIds,[worker,manager]);
+    assert.deepEqual(Object.keys(team.employees[0]).sort(),["id","name","role"]);
+    assert.deepEqual((await tasks(web)).body.myAssignments,[job,walk]);
+    const own = (await tasks(cleaner)).body;
+    assert.deepEqual(own.bookings.map(x=>x.id),[job.taskId]);
+    assert.deepEqual(own.quotes.map(x=>x.id),[walk.taskId]);
+    assert.equal(own.bookings[0].estimate.payment,undefined);
+    assert.equal(own.quotes[0].email,undefined);
+    assert.equal(own.quotes[0].walkthrough.fields,undefined);
+    assert.equal((await desk("assign",{...walk,employeeIds:[]},lead)).status,200);
+    assert.deepEqual((await tasks(cleaner)).body.quotes,[]);
+    assert.equal((await desk("logout",{},web)).status,200);
+    assert.equal((await tasks(web)).status,401);
+    assert.equal((await tasks(lead)).status,200);
+    const next = await desk("login",{employeeId:manager,password},webHeaders);
+    const secondWeb = { ...web, cookie:next.headers["set-cookie"].split(";")[0] };
+    assert.equal((await tasks(secondWeb)).status,200);
+    assert.equal((await admin({operation:"role",employeeId:manager,role:"employee"})).status,200);
+    assert.equal((await tasks(secondWeb)).status,401);
+    assert.equal((await tasks(lead)).status,401);
+    assert.equal((await store.rpc("save_staff_desk_assignment", {p_kind:"booking",p_task_id:"visit_1",p_employee_ids:[],p_manager_session:"revoked"})),false);
+    const former = await signin(manager,password);
+    assert.equal((await desk("assign",{...job,employeeIds:[]},former)).status,403);
+    assert.equal((await desk("recover",{employeeId:worker})).status,200);
+    assert.equal((await desk("setup",{token:latestLink(),password:"short"})).status,400);
+    assert.equal((await desk("setup",{token:latestLink(),password:password+"new"})).status,200);
+    assert.equal((await tasks(cleaner)).status,401);
+    const fresh = await signin(worker,password+"new");
+    await admin({operation:"deactivate",employeeId:worker});
+    assert.equal((await tasks(fresh)).status,401);
+    assert.equal((await desk("login",{employeeId:worker,password:password+"new"})).status,401);
+    for(let n=0;n<4;n++) assert.equal((await desk("recover",{employeeId:"IMAN-987654"})).status,200);
+    assert.equal((await desk("recover",{employeeId:"IMAN-987654"})).status,429);
+    console.log("Staff Desk login, roles, independent sessions, assignments, revocation and migration passed.");
+  } finally { await pg.close(); }
+}
+module.exports = fixture;
+if (require.main === module) run().catch(error => { console.error(error.message, error.stack); process.exitCode=1; });

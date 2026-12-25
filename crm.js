@@ -3017,11 +3017,14 @@
   function staffAssignmentsMarkup(kind, id) {
     return `<section class="crm-detail-section" data-staff-assignment data-kind="${kind}" data-task-id="${escapeHtml(id)}">
       <h3>Staff Desk assignments</h3>
-      <button type="button" class="crm-row-button" data-staff-load>Manage employee access</button>
+      <p>Choose who sees this ${kind === "booking" ? "booking" : "walkthrough"} in My assignments. Saving here won’t send a customer message.</p>
+      <button type="button" class="crm-row-button" data-staff-load>Assign managers and employees</button>
       <p role="status" data-staff-assignment-status></p>
       <form data-staff-assign hidden></form>
     </section>`;
   }
+
+  const staffRole = role => role === "manager" ? "Manager + Cleaner" : "Employee";
 
   async function loadStaffEmployees() {
     const list = $("[data-staff-list]");
@@ -3032,8 +3035,9 @@
       const { employees } = await api("/api/crm/employees");
       list.innerHTML = employees.map(employee => `<section class="crm-detail-section">
         <h3>${escapeHtml(employee.name)} · ${escapeHtml(employee.id)}</h3>
-        <p>${escapeHtml(employee.email)} · ${employee.active ? (employee.hasPassword ? "Active" : "Password setup pending") : "Inactive"}</p>
+        <p><strong>${staffRole(employee.role)}</strong> · ${escapeHtml(employee.email)} · ${employee.active ? (employee.hasPassword ? "Active" : "Password setup pending") : "Inactive"}</p>
         ${employee.active ? `<button type="button" class="crm-row-button" data-staff-operation="invite" data-employee-id="${escapeHtml(employee.id)}">${employee.hasPassword ? "Send password reset" : "Send setup invitation"}</button>
+        <button type="button" class="crm-row-button" data-staff-operation="role" data-role="${employee.role === "manager" ? "employee" : "manager"}" data-employee-id="${escapeHtml(employee.id)}">Change to ${staffRole(employee.role === "manager" ? "employee" : "manager")}</button>
         <button type="button" class="crm-row-button" data-staff-operation="deactivate" data-employee-id="${escapeHtml(employee.id)}">Deactivate</button>` : ""}
       </section>`).join("");
       status.textContent = employees.length ? "" : "No employees yet.";
@@ -3049,10 +3053,15 @@
     try {
       const { employees, employeeIds } = await api(`/api/crm/employees?${query}`);
       const active = employees.filter(employee => employee.active);
-      form.innerHTML = active.map(employee => `<label><input type="checkbox" name="employee" value="${escapeHtml(employee.id)}" ${employeeIds.includes(employee.id) ? "checked" : ""}> ${escapeHtml(employee.name)} (${escapeHtml(employee.id)})</label><br>`).join("")
+      form.innerHTML = '<input type="search" data-staff-search aria-label="Find staff" placeholder="Find by name or IMAN ID">'
+        + active.map(employee => `<label><input type="checkbox" name="employee" value="${escapeHtml(employee.id)}" ${employeeIds.includes(employee.id) ? "checked" : ""}> <span><strong>${escapeHtml(employee.name)}</strong><br>${escapeHtml(employee.id)} · ${staffRole(employee.role)}</span></label>`).join("")
         + '<button type="submit" class="crm-primary">Save Staff Desk assignments</button>';
+      $("[data-staff-search]", form).oninput = event => {
+        const term = event.target.value.trim().toLowerCase();
+        form.querySelectorAll("label").forEach(label => { label.hidden = !label.textContent.toLowerCase().includes(term); });
+      };
       form.hidden = false;
-      status.textContent = active.length ? "" : "Add active employees in Employees.";
+      status.textContent = active.length ? "Search by name or ID. Clear all selections to unassign everyone." : "Add active employees in Employees.";
     } catch (error) { status.textContent = error.message; }
     finally { button.disabled = false; }
   }
@@ -3062,13 +3071,14 @@
     if (load) return loadStaffAssignments(load);
     const button = event.target.closest("[data-staff-operation]");
     if (!button) return;
-    const { staffOperation: operation, employeeId } = button.dataset;
+    const { staffOperation: operation, employeeId, role } = button.dataset;
     if (operation === "deactivate" && !window.confirm(`Deactivate ${employeeId} and end their Staff Desk session?`)) return;
+    if (operation === "role" && !window.confirm(`Change ${employeeId} to ${staffRole(role)}? ${role === "manager" ? "They can see all visits and walkthroughs and assign staff." : "They will only see their assigned work."} They’ll need to sign in again.`)) return;
     button.disabled = true;
     try {
-      await api("/api/crm/employees", { method: "POST", body: JSON.stringify({ operation, employeeId }) });
+      await api("/api/crm/employees", { method: "POST", body: JSON.stringify({ operation, employeeId, role }) });
       await loadStaffEmployees();
-      $("[data-staff-status]").textContent = operation === "invite" ? "Employee email sent." : "Employee deactivated.";
+      $("[data-staff-status]").textContent = operation === "role" ? `${employeeId} is now ${staffRole(role)}.` : operation === "invite" ? "Employee email sent." : "Employee deactivated.";
     } catch (error) { $("[data-staff-status]").textContent = error.message; }
     finally { button.disabled = false; }
   });
@@ -3082,7 +3092,7 @@
     const status = creating ? $("[data-staff-status]") : $("[data-staff-assignment-status]", section);
     const button = $('button[type="submit"]', form);
     const data = new FormData(form);
-    const body = creating ? { operation: "create", name: data.get("name"), email: data.get("email") } :
+    const body = creating ? { operation: "create", name: data.get("name"), email: data.get("email"), role: data.get("role") } :
       { operation: "assign", kind: section.dataset.kind, taskId: section.dataset.taskId, employeeIds: data.getAll("employee") };
     button.disabled = true;
     try {

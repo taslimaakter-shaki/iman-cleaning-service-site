@@ -50,7 +50,7 @@ a { color: inherit; }
 .crm-ios-install button { border: 0; padding: 0 2px; color: #587075; background: transparent; font-size: 1.25rem; line-height: 1; cursor: pointer; }
 
 .crm-app { min-height: 100vh; min-height: 100svh; }
-.crm-sidebar { position: fixed; inset: 0 auto 0 0; z-index: 20; width: 260px; display: flex; flex-direction: column; padding: 24px 18px; color: #fff; background: var(--teal); }
+.crm-sidebar { position: fixed; inset: 0 auto 0 0; z-index: 20; width: 260px; display: flex; flex-direction: column; overflow-y: auto; padding: 24px 18px; color: #fff; background: var(--teal); }
 .crm-sidebar-head { display: flex; align-items: center; justify-content: space-between; padding: 0 7px; }
 .crm-brand strong { font-size: .93rem; letter-spacing: .08em; }
 .crm-brand small { margin-top: 3px; color: rgba(255,255,255,.66); font-size: .7rem; }
@@ -485,3 +485,12 @@ a { color: inherit; }
 .crm-added-price-section h4 { margin: 0 0 8px; font-size: 1rem; }
 .crm-added-price-section > .fine { margin: 8px 0; }
 .crm-added-price-breakdown .crm-added-price-total { padding: 12px; border: 0; border-radius: 8px; background: #edf7f8; font-weight: 650; }
+
+/* IMAN Staff Desk */
+[data-staff-create] p, [data-staff-list] p { color: var(--muted); font-size: .9rem; line-height: 1.55; overflow-wrap: anywhere; }
+[data-staff-list] .crm-row-button { min-height: 42px; margin: 3px 4px 3px 0; }
+[data-staff-operation="deactivate"] { color: var(--danger); }
+[data-staff-assign] [type="search"] { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--line); }
+[data-staff-assign] label:not([hidden]) { display: flex; gap: 10px; align-items: center; padding: 12px 4px; border-bottom: 1px solid var(--line); font-size: .9rem; }
+[data-staff-assign] [type="checkbox"] { width: 20px; height: 20px; accent-color: var(--teal-2); }
+[data-staff-assign] .crm-primary { margin-top: 14px; }

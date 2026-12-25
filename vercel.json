@@ -68,11 +68,24 @@
       "destination": "/index.html"
     },
     {
+      "source": "/staff-desk",
+      "destination": "/staff-desk.html"
+    },
+    {
       "source": "/crm",
       "destination": "/crm.html"
     }
   ],
   "headers": [
+    {
+      "source": "/staff-desk(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "private, no-store" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    },
     {
       "source": "/:page(account-confirmed|account|additional-work-paid|additional-work|agreement|airbnb-cleaning|app|approve-quote|book-now|booking-confirmed|calendar-connect|cleaner-app|commercial-cleaning|crm|iman-footer-contact-section|login|manage-booking|our-work|privacy-policy|quote-paid|quote-payment|quote-photo-upload|remaining-balance|reset-password|service-concern|service-detail|services|sms-terms|thanks|unsubscribe|walkthrough).html",
       "headers": [

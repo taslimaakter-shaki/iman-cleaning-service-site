@@ -13,7 +13,7 @@
   <link rel="manifest" href="./crm.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/iman-crm-apple-touch-icon.png">
   <link rel="icon" href="./assets/iman-logo-icon.png">
-  <link rel="stylesheet" href="./crm.css?v=20261129-refund-email-receipts">
+  <link rel="stylesheet" href="./crm.css?v=staff-desk-roles">
   <link rel="stylesheet" href="./crm-quote-editor.css?v=20261031-manual-booking-action">
   <link rel="stylesheet" href="./crm-walkthrough.css?v=20261104-walkthrough-edit">
 </head>
@@ -61,7 +61,7 @@
         <button type="button" data-view-button="bookings"><span>▦</span>Bookings <b data-nav-booking-count>0</b></button>
         <button type="button" data-view-button="quotes"><span>◇</span>Quotes <b data-nav-quote-count>0</b></button>
         <button type="button" data-view-button="walkthroughs"><span aria-hidden="true">▤</span>Walkthrough requests <b data-nav-walkthrough-count>0</b></button>
-        <button type="button" data-view-button="employees">Employees</button>
+        <button type="button" data-view-button="employees"><span aria-hidden="true">▣</span>Employees</button>
         <button type="button" data-view-button="customers"><span>♙</span>Customers <b data-nav-customer-count>0</b></button>
         <button type="button" data-view-button="calls"><span>☏</span>Call history <b data-nav-call-count>0</b></button>
         <button type="button" data-view-button="conversations"><span>✉</span>AI Conversations <b data-nav-conversation-count>0</b></button>
@@ -156,9 +156,21 @@
 
         <section class="crm-view" data-view="employees" hidden>
           <form class="crm-walkthrough-form" data-staff-create>
+            <div>
+              <h3>IMAN Staff Desk</h3>
+              <p>Add a team member to generate an IMAN ID. Then send an invitation so they can set their own password.</p>
+              <a href="/staff-desk" target="_blank" rel="noopener">Open Staff Desk</a>
+            </div>
             <div class="crm-walkthrough-fields">
               <label>Employee name<input name="name" maxlength="120" required></label>
               <label>Invitation email<input name="email" type="email" required></label>
+              <label>Staff Desk role
+                <select name="role" required aria-describedby="staff-role-help">
+                  <option value="employee">Employee</option>
+                  <option value="manager">Manager + Cleaner</option>
+                </select>
+              </label>
+              <p id="staff-role-help">Employees see their own assignments. Managers can also view the full schedule and assign anyone, including themselves.</p>
             </div>
             <button class="crm-primary" type="submit">Add employee</button>
           </form>
@@ -396,6 +408,6 @@
   <script src="./booking-discount-names.js?v=20261204-holiday"></script>
   <script src="./crm-add-service.js?v=20261127-added-service-breakdown"></script>
   <script src="./crm-partial-refund.js?v=20261129-refund-email-receipts"></script>
-  <script src="./crm.js?v=20261219-estimated-arrival"></script>
+  <script src="./crm.js?v=staff-desk-roles"></script>
 </body>
 </html>
