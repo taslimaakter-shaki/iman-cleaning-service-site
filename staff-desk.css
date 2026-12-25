@@ -29,14 +29,12 @@ input:not([type=checkbox]) { display: block; width: 100%; }
 [role=status]:not(:empty) { margin-top: 14px; font-size: .94rem; }
 .error { color: #a72a22; }
 .gate { min-height: 100vh; min-height: 100svh; display: grid; place-items: center; padding: 38px; background: radial-gradient(ellipse at top left,#e0efe9,transparent 65%); }
-.welcome { width: 100%; max-width: 1060px; background: white; border: 1px solid #e1ebe7; border-radius: 30px; box-shadow: 0 20px 76px #143e3711; padding: 12px; display: grid; grid-template-columns: 49% 51%; }
-.entry { padding: clamp(30px,4.6vw,66px); align-self: center; }
+.welcome { width: min(480px,100%); background: white; border: 1px solid #e1ebe7; border-radius: 24px; box-shadow: 0 20px 76px #143e3711; padding: clamp(30px,4.6vw,48px); }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--teal); font-weight: 800; font-size: 1.3rem; line-height: 1.2; letter-spacing: -.025em; }
 .brand small { letter-spacing: 0; font-size: .77rem; font-weight: 600; }
 .entry h1 { margin: 40px 0 10px; }
 .entry label { display: block; font-size: .92rem; font-weight: 650; margin: 22px 0 8px; }
 .entry input::placeholder { color: #738589; }
-.team { width: 100%; height: 100%; object-fit: cover; object-position: 52% center; border-radius: 22px; min-height: 540px; }
 .password { position: relative; }
 #secret input { padding-right: 50px; }
 #reveal { position: absolute; right: 4px; top: 3px; width: 44px; color: var(--muted); }
@@ -82,10 +80,9 @@ input[type=checkbox] { flex-shrink: 0; accent-color: var(--teal); width: 21px; h
 #roster { max-height: 35vh; overflow: auto; margin-top: 8px; }
 @media(max-width:760px) {
   .gate { padding: 20px; }
-  .welcome { max-width: 480px; display: flex; flex-direction: column-reverse; border-radius: 24px; padding: 9px; }
-  .entry { width: 100%; padding: 22px 18px 12px; }
+  .setup { width: 100%; padding: 22px 18px 12px; }
+  .welcome { padding: 31px 27px 21px; }
   .entry h1 { margin-top: 22px; }
-  .team { min-height: 0; height: clamp(104px,20svh,166px); border-radius: 17px; object-position: center 30%; }
   .bar { padding: 12px 0; gap: 0; position: relative; }
   .bar .brand { font-size: 1.05rem; }
   .bar .brand img { width: 36px; height: auto; }
@@ -106,5 +103,4 @@ input[type=checkbox] { flex-shrink: 0; accent-color: var(--teal); width: 21px; h
 }
 @media(max-width:365px), (max-height:680px) and (max-width:760px) {
   .gate { padding: 8px; }
-  .team { display: none; }
 }
