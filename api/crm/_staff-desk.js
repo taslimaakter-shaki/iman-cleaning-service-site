@@ -282,14 +282,20 @@ async function adminStaffDesk(request, response) {
   if (body.operation === "create") {
     const name = String(body.name || "").trim();
     const email = validEmail(body.email);
+    const digits = typeof body.employeeId === "string" && /^(?:IMAN-?)?([0-9]{6})$/.exec(employeeId(body.employeeId));
+    if (!digits) throw db.fail("Choose a six-digit employee ID, such as IMAN-123456.", 400);
+    const id = "IMAN-" + digits[1];
     if (body.role != null && body.role !== staffRole) throw db.fail("Only cleaner accounts are available.", 400);
     if (!name || name.length > 120 || !email || /[<>,;\r\n]/.test(email)) throw db.fail("Enter a name and a valid invitation email.", 400);
     try {
-      const [row] = await write(employees, "POST", { name, email, role: staffRole });
+      const [row] = await write(employees, "POST", { id, name, email, role: staffRole });
       return json(response, 200, { employee: publicEmployee(row) });
     } catch (error) {
-      if (error.statusCode === 409) throw db.fail("An employee with that email already exists.", 409);
-      throw error;
+      if (error.statusCode !== 409) throw error;
+      if (await first(`${employees}?${eq("id", id)}&select=id`)) {
+        throw db.fail(`${id} is already in use. Choose a different employee ID.`, 409);
+      }
+      throw db.fail("An employee with that email already exists.", 409);
     }
   }
   if (!validEmployeeId(employeeId(body.employeeId))) throw db.fail("Invalid employee ID.", 400);

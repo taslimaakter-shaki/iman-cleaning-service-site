@@ -13,7 +13,7 @@
   <link rel="manifest" href="./crm.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/iman-crm-apple-touch-icon.png">
   <link rel="icon" href="./assets/iman-logo-icon.png">
-  <link rel="stylesheet" href="./crm.css?v=staff-desk-roles">
+  <link rel="stylesheet" href="./crm.css?v=cleaner-ids">
   <link rel="stylesheet" href="./crm-quote-editor.css?v=20261031-manual-booking-action">
   <link rel="stylesheet" href="./crm-walkthrough.css?v=20261104-walkthrough-edit">
 </head>
@@ -164,6 +164,10 @@
             <div class="crm-walkthrough-fields">
               <label>Employee name<input name="name" maxlength="120" required></label>
               <label>Invitation email<input name="email" type="email" required></label>
+              <label>Employee ID
+                <input name="employeeId" type="text" inputmode="numeric" autocomplete="off" placeholder="123456" pattern="(?:[Ii][Mm][Aa][Nn]-?)?[0-9]{6}" aria-describedby="employee-id-help" title="Enter six digits or a full ID like IMAN-123456" required>
+                <small id="employee-id-help">Choose six digits. For example, 123456 becomes IMAN-123456.</small>
+              </label>
             </div>
             <button class="crm-primary" type="submit">Add employee</button>
           </form>
@@ -401,6 +405,6 @@
   <script src="./booking-discount-names.js?v=20261204-holiday"></script>
   <script src="./crm-add-service.js?v=20261127-added-service-breakdown"></script>
   <script src="./crm-partial-refund.js?v=20261129-refund-email-receipts"></script>
-  <script src="./crm.js?v=staff-desk-cleaners"></script>
+  <script src="./crm.js?v=cleaner-ids"></script>
 </body>
 </html>

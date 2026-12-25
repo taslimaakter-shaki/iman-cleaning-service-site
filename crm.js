@@ -3088,7 +3088,7 @@
     const status = creating ? $("[data-staff-status]") : $("[data-staff-assignment-status]", section);
     const button = $('button[type="submit"]', form);
     const data = new FormData(form);
-    const body = creating ? { operation: "create", name: data.get("name"), email: data.get("email") } :
+    const body = creating ? { operation: "create", name: data.get("name"), email: data.get("email"), employeeId: data.get("employeeId") } :
       { operation: "assign", kind: section.dataset.kind, taskId: section.dataset.taskId, employeeIds: data.getAll("employee") };
     button.disabled = true;
     try {

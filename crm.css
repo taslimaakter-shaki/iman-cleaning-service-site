@@ -488,6 +488,11 @@ a { color: inherit; }
 
 /* IMAN Staff Desk */
 [data-staff-create] p, [data-staff-list] p { color: var(--muted); font-size: .9rem; line-height: 1.55; overflow-wrap: anywhere; }
+[data-staff-create] .crm-walkthrough-fields { align-items: start; }
+[data-staff-create] #employee-id-help { color: var(--muted); font-size: .8rem; font-weight: 400; line-height: 1.4; }
+@media (min-width: 900px) {
+  form[data-staff-create] .crm-walkthrough-fields { grid-template-columns: 1fr 1.2fr 1fr; }
+}
 [data-staff-list] .crm-row-button { min-height: 42px; margin: 3px 4px 3px 0; }
 [data-staff-operation="deactivate"] { color: var(--danger); }
 [data-staff-assign] [type="search"] { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--line); }
