@@ -22,7 +22,29 @@
     <link rel="stylesheet" href="./unified-navbar.css?v=20260929-restored-menu-size">
       <link rel="stylesheet" href="./homepage-footer.css?v=20260929-compact-footer-v2" />
     <script src="./meta-pixel.js?v=20261220-booking-consent"></script>
-</head>
+    <style>
+      .standard-service-columns { align-items: start; }
+      .standard-service-columns details { min-width: 0; }
+      :is(.standard-service-columns, .standard-exclusion-panel) details summary {
+        padding: 14px 16px;
+        border-radius: 14px;
+        background: #eff8ec;
+        color: var(--forest);
+        cursor: pointer;
+        font-weight: 750;
+        line-height: 1.4;
+      }
+      :is(.standard-service-columns, .standard-exclusion-panel) details summary:hover { background: #e1f1db; }
+      .standard-service-columns details .standard-check-list { margin-top: 12px; }
+      .standard-exclusion-panel details p { margin: 14px 16px; line-height: 1.6; }
+      .standard-exclusion-panel details + details,
+      .standard-exclusion-panel details ul { margin-top: 12px; }
+      .standard-exclusion-panel details summary {
+        border: 1px solid #c9e3cc;
+        font-size: 1.08rem;
+      }
+    </style>
+  </head>
   <body class="homepage services-page standard-cleaning-page move-cleaning-page">
 <a class="service-skip-link" href="#main-content">Skip to main content</a>
 <header class="site-header is-homepage iman-unified-navbar">
@@ -70,91 +92,201 @@
         </div>
       </section>
 
-      <section class="standard-cleaning-section">
-        <div class="home-shell standard-cleaning-card">
-          <h2>Overview</h2>
-          <p>Our Move-In / Move-Out Cleaning service is designed for empty homes and apartments before or after a move. This service is ideal when you are preparing to move into a new space, moving out of a rental, selling a home, or getting a property ready for the next occupant.</p>
-          <p><strong>Important Requirement:</strong> The home must be completely empty before the cleaning appointment. Personal belongings, furniture, boxes, and large trash items should be removed before our team arrives.</p>
-          <p>If the home was recently painted, renovated, repaired, or had construction work done, please let us know before the appointment. Post-renovation dust and debris may require extra time and an additional charge.</p>
-        </div>
-      </section>
-
-      <section class="standard-cleaning-section">
-        <div class="home-shell">
-          <div class="standard-section-head">
-            <h2>General Cleaning Includes</h2>
-          </div>
-          <ul class="standard-include-grid">
-            <li>Dusting reachable surfaces</li>
-            <li>Vacuuming floors, carpets, and rugs</li>
-            <li>Sweeping and mopping hard floors</li>
-            <li>Cleaning baseboards</li>
-            <li>Removing reachable cobwebs</li>
-            <li>Cleaning inside closets</li>
-            <li>Cleaning inside cabinets</li>
-            <li>Cleaning inside drawers</li>
-            <li>Cleaning interior windows where reachable and safe</li>
-            <li>Wiping light switches and door handles</li>
-            <li>Emptying small trash left behind</li>
-            <li>Removing up to 1-2 small bags of trash if needed</li>
-            <li>Cleaning empty rooms, hallways, and common areas</li>
-          </ul>
-          <p class="standard-cleaning-note">Standard service includes removing a small amount of trash. Large amounts of trash, furniture, boxes, construction debris, or junk removal are not included and must be requested in advance.</p>
-        </div>
-      </section>
-
       <section class="standard-cleaning-section standard-three-column-section">
         <div class="home-shell standard-service-columns">
           <article class="standard-cleaning-card">
-            <h2>Kitchen Cleaning Includes</h2>
-            <ul class="standard-check-list">
-              <li>Cleaning countertops</li>
-              <li>Cleaning sink and faucet area</li>
-              <li>Cleaning stovetop surface</li>
-              <li>Cleaning inside oven</li>
-              <li>Cleaning inside refrigerator</li>
-              <li>Cleaning inside freezer</li>
-              <li>Cleaning inside microwave</li>
-              <li>Wiping outside of appliances</li>
-              <li>Cleaning inside cabinets</li>
-              <li>Cleaning inside drawers</li>
-              <li>Wiping cabinet doors and drawer fronts</li>
-              <li>Wiping backsplash</li>
-              <li>Sweeping and mopping floor</li>
-            </ul>
-            <p class="standard-cleaning-note">Heavy grease buildup may require extra time or an additional fee. Old stains, rust, burn marks, hard-water stains, or permanent discoloration may not be fully removable. Appliances must be empty before cleaning.</p>
+            <h2>What’s Included in the Kitchen</h2>
+            <details class="kitchen-tasks">
+              <summary>Countertops, Sink &amp; Backsplash</summary>
+              <ul class="standard-check-list">
+                <li>Cleaning countertops and other exposed work surfaces</li>
+                <li>Scrubbing sink, faucet, and surrounding areas</li>
+                <li>Removing accessible mineral deposits and hard water buildup</li>
+                <li>Cleaning and scrubbing backsplash</li>
+              </ul>
+            </details>
+            <details class="kitchen-tasks">
+              <summary>Stovetop &amp; Range Hood</summary>
+              <ul class="standard-check-list">
+                <li>Thoroughly cleaning stovetop, burners, grates, drip pans, and control knobs</li>
+                <li>Cleaning range hood exterior and underside</li>
+                <li>Degreasing safely removable range hood filters</li>
+              </ul>
+            </details>
+            <details class="kitchen-tasks">
+              <summary>Appliances</summary>
+              <ul class="standard-check-list">
+                <li>Cleaning appliance exteriors and handles</li>
+                <li>Cleaning behind and underneath small appliances when safe to move</li>
+                <li>Cleaning inside the microwave</li>
+                <li>Cleaning inside the empty refrigerator and freezer, including shelves, drawers, and door seals</li>
+                <li>Cleaning inside the oven, including racks, door, and glass</li>
+              </ul>
+              <p>You can exclude oven or refrigerator interiors when booking. Optional add-ons include cleaning inside a dishwasher ($50 if empty or $65 if not empty) and cleaning a small air fryer ($35).</p>
+            </details>
+            <details class="kitchen-tasks">
+              <summary>Cabinets &amp; Drawers</summary>
+              <ul class="standard-check-list">
+                <li>Cleaning cabinet doors, drawer fronts, and handles</li>
+                <li>Cleaning inside empty cabinets and drawers unless excluded from your quote</li>
+                <li>Cleaning accessible cabinet tops, edges, corners, and toe kicks</li>
+                <li>Removing grease buildup from accessible cabinet surfaces</li>
+              </ul>
+            </details>
+            <details class="kitchen-tasks">
+              <summary>Walls, Doors &amp; Fixtures</summary>
+              <ul class="standard-check-list">
+                <li>Dry dusting accessible kitchen walls</li>
+                <li>Dusting ceiling corners and removing reachable cobwebs</li>
+                <li>Dusting accessible light fixtures and wiping ceiling fans</li>
+                <li>Cleaning light switches and electrical outlet covers</li>
+                <li>Cleaning doors, doorframes, and handles</li>
+                <li>Cleaning baseboards</li>
+              </ul>
+            </details>
+            <details class="kitchen-tasks">
+              <summary>Floors</summary>
+              <ul class="standard-check-list">
+                <li>Sweeping, vacuuming, and mopping floors</li>
+                <li>Scrubbing accessible floor stains, edges, and corners</li>
+              </ul>
+            </details>
+            <details class="kitchen-tasks">
+              <summary>Trash Bins</summary>
+              <ul class="standard-check-list">
+                <li>Emptying and cleaning trash cans</li>
+                <li>Replacing trash bags when provided</li>
+              </ul>
+            </details>
+            <details class="kitchen-tasks">
+              <summary>Disinfection</summary>
+              <ul class="standard-check-list">
+                <li>Disinfecting appropriate countertops and high-touch surfaces after cleaning</li>
+              </ul>
+            </details>
           </article>
           <article class="standard-cleaning-card">
-            <h2>Bathroom Cleaning Includes</h2>
-            <ul class="standard-check-list">
-              <li>Cleaning and sanitizing toilet</li>
-              <li>Cleaning sink and countertop</li>
-              <li>Cleaning mirrors</li>
-              <li>Cleaning bathtub or shower surface</li>
-              <li>Scrubbing shower walls</li>
-              <li>Scrubbing tub area</li>
-              <li>Wiping bathroom fixtures</li>
-              <li>Cleaning vanity exterior</li>
-              <li>Cleaning inside empty bathroom cabinets and drawers</li>
-              <li>Removing light to moderate soap residue</li>
-              <li>Sweeping and mopping floor</li>
-            </ul>
-            <p class="standard-cleaning-note">Heavy soap scum, hard-water stains, rust, mold, old grout discoloration, or permanent stains may not be fully removable. Mold remediation is not included. We clean visible and safely accessible bathroom areas.</p>
+            <h2>What’s Included in the Bathroom</h2>
+            <details class="bathroom-tasks">
+              <summary>Toilet</summary>
+              <ul class="standard-check-list">
+                <li>Thoroughly cleaning toilet bowl, rim, seat, lid, tank exterior, and base</li>
+                <li>Cleaning around and behind toilet</li>
+                <li>Removing accessible mineral deposits and stains</li>
+              </ul>
+            </details>
+            <details class="bathroom-tasks">
+              <summary>Sink, Countertop &amp; Vanity</summary>
+              <ul class="standard-check-list">
+                <li>Cleaning and scrubbing sink, faucet, drain surfaces, and countertops</li>
+                <li>Removing accessible mineral deposits and hard water buildup</li>
+                <li>Cleaning vanity exterior, including cabinet doors, drawer fronts, handles, edges, and toe kicks</li>
+              </ul>
+            </details>
+            <details class="bathroom-tasks">
+              <summary>Bathtub &amp; Shower</summary>
+              <ul class="standard-check-list">
+                <li>Scrubbing the bathtub, shower floor, edges, and corners</li>
+                <li>Cleaning shower glass doors, frames, and accessible tracks</li>
+                <li>Cleaning showerhead exterior, faucets, handles, and control knobs</li>
+                <li>Cleaning accessible drain covers, shower shelves, niches, and soap dishes</li>
+                <li>Removing soap scum from the tub, shower floor, glass, and fixtures</li>
+                <li>Removing accessible hard water stains and mineral deposits</li>
+              </ul>
+            </details>
+            <details class="bathroom-tasks">
+              <summary>Mirrors, Fixtures &amp; Accessories</summary>
+              <ul class="standard-check-list">
+                <li>Cleaning mirrors and mirror frames</li>
+                <li>Cleaning bathroom fixtures, towel racks, hooks, and toilet paper holders</li>
+                <li>Wiping accessible shelves and built-in bathroom accessories</li>
+              </ul>
+            </details>
+            <details class="bathroom-tasks">
+              <summary>Walls, Ceilings &amp; Doors</summary>
+              <ul class="standard-check-list">
+                <li>Dry dusting accessible bathroom walls</li>
+                <li>Dusting ceiling corners and removing reachable cobwebs</li>
+                <li>Dusting accessible light fixtures and exhaust vent exterior</li>
+                <li>Cleaning doors, doorframes, and handles</li>
+                <li>Cleaning light switches and electrical outlet covers</li>
+                <li>Washing baseboards</li>
+              </ul>
+            </details>
+            <details class="bathroom-tasks">
+              <summary>Floors</summary>
+              <ul class="standard-check-list">
+                <li>Sweeping, vacuuming, and mopping floors</li>
+                <li>Scrubbing accessible floor stains, edges, and corners</li>
+              </ul>
+            </details>
+            <details class="bathroom-tasks">
+              <summary>Empty Cabinets &amp; Drawers</summary>
+              <ul class="standard-check-list">
+                <li>Cleaning inside empty vanity cabinets and drawers</li>
+                <li>Wiping empty medicine cabinet shelves, corners, and edges</li>
+              </ul>
+            </details>
+            <details class="bathroom-tasks">
+              <summary>Disinfection</summary>
+              <ul class="standard-check-list">
+                <li>Disinfecting toilet, sink, countertops, bathtub, shower, and appropriate high-touch surfaces after cleaning</li>
+              </ul>
+            </details>
           </article>
           <article class="standard-cleaning-card">
-            <h2>Empty Rooms, Bedrooms &amp; Living Areas Include</h2>
-            <ul class="standard-check-list">
-              <li>Dusting reachable surfaces</li>
-              <li>Cleaning baseboards</li>
-              <li>Cleaning inside empty closets</li>
-              <li>Cleaning inside empty drawers if built-in</li>
-              <li>Wiping windowsills and reachable ledges</li>
-              <li>Removing reachable cobwebs</li>
-              <li>Vacuuming carpets and rugs</li>
-              <li>Sweeping and mopping hard floors</li>
-              <li>Wiping high-touch areas</li>
-              <li>Removing small trash left behind</li>
-            </ul>
+            <h2>What’s Included in Bedrooms &amp; Living Areas</h2>
+            <details class="living-tasks">
+              <summary>Empty Closets &amp; Built-Ins</summary>
+              <ul class="standard-check-list">
+                <li>Cleaning inside empty closets, including accessible shelves and hanging rods</li>
+                <li>Wiping built-in shelves and the interiors of empty built-in drawers</li>
+                <li>Cleaning closet doors, handles, and frames</li>
+                <li>Cleaning mirrors and built-in glass surfaces</li>
+              </ul>
+            </details>
+            <details class="living-tasks">
+              <summary>Walls, Ceilings &amp; Fixtures</summary>
+              <ul class="standard-check-list">
+                <li>Dry dusting accessible walls and ceiling corners</li>
+                <li>Removing reachable cobwebs</li>
+                <li>Cleaning accessible ceiling fans and blades</li>
+                <li>Dusting accessible light fixtures and air vent exteriors</li>
+                <li>Washing baseboards</li>
+                <li>Cleaning doors, doorframes, and handles</li>
+                <li>Cleaning light switches and electrical outlet covers</li>
+              </ul>
+            </details>
+            <details class="living-tasks">
+              <summary>Interior Windows &amp; Sills</summary>
+              <ul class="standard-check-list">
+                <li>Cleaning the inside glass of safely reachable windows throughout the home</li>
+                <li>Removing dust, fingerprints, and smudges from the glass</li>
+                <li>Wiping accessible interior window frames and windowsills</li>
+              </ul>
+            </details>
+            <details class="living-tasks">
+              <summary>Floors &amp; Carpets</summary>
+              <ul class="standard-check-list">
+                <li>Sweeping, vacuuming, and mopping hard floors</li>
+                <li>Vacuuming carpeted rooms and closet floors</li>
+                <li>Scrubbing accessible floor stains, edges, and corners</li>
+                <li>Cleaning exposed floor areas where furniture once stood</li>
+              </ul>
+            </details>
+            <details class="living-tasks">
+              <summary>Hallways &amp; Trash</summary>
+              <ul class="standard-check-list">
+                <li>Sweeping, vacuuming, and mopping accessible hallway floors inside the home</li>
+                <li>Removing up to two small bags of household trash per appointment</li>
+              </ul>
+            </details>
+            <details class="living-tasks">
+              <summary>Disinfection</summary>
+              <ul class="standard-check-list">
+                <li>Disinfecting door handles, light switches, and other high-touch surfaces after cleaning</li>
+              </ul>
+            </details>
           </article>
         </div>
       </section>
@@ -162,56 +294,60 @@
       <section class="standard-cleaning-section">
         <div class="home-shell standard-exclusion-panel">
           <div class="standard-section-head">
-            <h2>Rate Does Not Include</h2>
-            <p>The Move-In / Move-Out Cleaning starting price does not include the following services unless added separately or booked as a different service.</p>
+            <h2>What’s Not Included</h2>
           </div>
-          <ul class="standard-exclusion-list">
-            <li>Cleaning of accessible AC unit surfaces</li>
-            <li>Wall washing</li>
-            <li>Floor scrubbing</li>
-            <li>Heavy trash removal</li>
-            <li>Junk removal</li>
-            <li>Furniture removal</li>
-            <li>Construction debris removal</li>
-            <li>Post-construction cleaning</li>
-            <li>Heavy paint dust removal</li>
-            <li>Laundry</li>
-            <li>Dishwashing</li>
-            <li>Organizing personal belongings</li>
-            <li>Moving heavy furniture</li>
-            <li>Cleaning behind heavy appliances</li>
-            <li>High-reach cleaning requiring unsafe ladders</li>
-            <li>Hoarding cleanup</li>
-            <li>Mold removal or mold remediation</li>
-            <li>Pest-related cleaning</li>
-            <li>Biohazard cleanup</li>
-            <li>Human or animal waste cleanup</li>
-            <li>Heavy grease removal beyond normal cleaning</li>
-            <li>Permanent stain removal</li>
-          </ul>
-          <p class="standard-cleaning-note">Some services may be available as add-ons and must be requested before the appointment. Additional charges may apply depending on condition, time, and availability.</p>
-        </div>
-      </section>
-
-      <section class="standard-cleaning-section">
-        <div class="home-shell standard-important-note">
-          <div class="standard-info-icon" aria-hidden="true">!</div>
-          <div>
-            <h2>Important Note</h2>
-            <p>Move-In / Move-Out Cleaning is designed for empty homes and apartments. If our team arrives and the home is not empty, has excessive trash, heavy clutter, post-construction debris, unsafe conditions, pest activity, mold, or biohazards, pricing may change, or the appointment may need to be rescheduled or adjusted.</p>
-            <p>To make sure we schedule the right service and enough time for your home, we may ask for photos before confirming your appointment.</p>
-          </div>
-        </div>
-      </section>
-
-      <section class="standard-cleaning-section standard-final-cta">
-        <div class="home-shell">
-          <h2>Ready to Move Into a Cleaner Space?</h2>
-          <p>Book your Move-In / Move-Out Cleaning quote today.</p>
-          <div class="standard-cleaning-actions">
-            <a class="home-btn home-btn-primary" href="./book-now.html">Get an Instant Quote</a>
-            <a class="home-btn home-btn-secondary" href="tel:+19292321930">Call 929-232-1930</a>
-          </div>
+          <details>
+            <summary>Excluded Cleaning Tasks</summary>
+            <ul class="standard-exclusion-list">
+              <li>Exterior window cleaning</li>
+              <li>Window track cleaning</li>
+              <li>Blind, shutter, and curtain cleaning</li>
+              <li>Wall washing, including scrubbing and stain removal</li>
+              <li>Dishwashing</li>
+              <li>Furniture cleaning and bed making</li>
+              <li>Laundry</li>
+              <li>Cleaning shared building hallways and staircases</li>
+              <li>Carpet and upholstery shampooing</li>
+              <li>Dedicated grout whitening</li>
+              <li>Packing or organizing personal belongings</li>
+              <li>Furniture, junk, or bulk trash removal</li>
+              <li>Post-construction cleaning, paint dust, and debris removal</li>
+            </ul>
+          </details>
+          <details>
+            <summary>Safety &amp; Accessibility Exclusions</summary>
+            <ul class="standard-exclusion-list">
+              <li>Cleaning high ceilings and vaulted ceilings</li>
+              <li>Cleaning high or inaccessible ceiling fans, chandeliers, and light fixtures</li>
+              <li>Cleaning elevated shelves, cabinets, and ledges beyond safe reach</li>
+              <li>Tasks requiring tall ladders, extension ladders, or scaffolding</li>
+              <li>Cleaning above stairwells or other elevated areas</li>
+              <li>Moving heavy furniture or appliances</li>
+              <li>Cleaning behind or underneath items that are unsafe to move</li>
+              <li>Tasks requiring climbing on furniture or countertops</li>
+              <li>Disassembling appliances, fixtures, or furniture</li>
+            </ul>
+          </details>
+          <details>
+            <summary>Services We Do Not Perform</summary>
+            <ul class="standard-exclusion-list">
+              <li>Mold removal or remediation</li>
+              <li>Pest-related cleaning</li>
+              <li>Hoarding cleanup</li>
+              <li>Biohazard cleanup</li>
+              <li>Human or animal waste cleanup</li>
+              <li>Caulking, regrouting, or repairs</li>
+              <li>Professional surface restoration</li>
+            </ul>
+          </details>
+          <details>
+            <summary>Important Information</summary>
+            <p><strong>Please have the home empty before we arrive.</strong> Remove furniture, moving boxes, personal belongings, and large trash items. Empty the refrigerator, freezer, cabinets, and drawers you want cleaned.</p>
+            <p>If belongings remain or the home was recently painted or renovated, please let us know in advance. We may need to adjust the quote or reschedule the appointment.</p>
+            <p>For the safety of our cleaning team, we only clean areas that are safely accessible from floor level or with an appropriate, stable step ladder provided by the customer. We do not perform tasks requiring tall ladders or specialized height-access equipment.</p>
+            <p>Permanent stains, discoloration, rust, scratches, and existing surface damage may not be removable through cleaning.</p>
+            <p>Additional services must be requested before the appointment and are subject to availability, additional charges, and safety requirements.</p>
+          </details>
         </div>
       </section>
     </main>
