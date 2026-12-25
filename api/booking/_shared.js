@@ -537,7 +537,7 @@ function calculateResidentialUnitPrice(unit = {}, unitIndex = 0, serviceKey = "s
         : (livingRooms + diningRooms) * service.roomRate
     } : null,
     additionalRooms ? { key: "additional_rooms", label: additionalRoomLabel, amount: additionalRooms * service.roomRate } : null,
-    serviceKey === "move" ? { key: "interior_windows", label: "Reachable interior window cleaning", amount: 0, included: true } : null
+    serviceKey === "move" ? { key: "interior_windows", label: "Reachable interior window cleaning, including sills and tracks", amount: 0, included: true } : null
   ].filter(Boolean);
   const addOns = [
     ...(movingKitchenPrices || []).flatMap((kitchen, index) => {

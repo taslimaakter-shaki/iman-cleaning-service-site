@@ -49,7 +49,7 @@ async function request(handler, body, query) {
     livingRooms: 1, diningRooms: 0, livingDining: "living_only", additionalRooms: 0 };
   const moving = calculateResidentialUnitPrice(unit, 0, "move");
   assert.deepEqual(moving.baseItems.find(item => item.key === "interior_windows"),
-    { key: "interior_windows", label: "Reachable interior window cleaning", amount: 0, included: true });
+    { key: "interior_windows", label: "Reachable interior window cleaning, including sills and tracks", amount: 0, included: true });
   assert.throws(() => calculateResidentialUnitPrice({ ...unit, exteriorWindows: "yes" }, 0, "move"), isGone);
   assert.equal(validateQuoteFormFields({ "Service Type": "Move-In/Move-Out Cleaning", Details: "Reachable interior windows" }).Details, "Reachable interior windows");
   for (const zip of ["11432", "11004", "11005"]) assert.equal(isNYCServiceZip(zip), true);
