@@ -24,8 +24,6 @@ async function fixture() {
   const walk = { id: "walk_1", businessName: "Sample Gallery", email: "hidden@example.test", status: "Requested",
     walkthrough: { preferredDate:"2030-04-11", preferredTime:"10:00", fields: { secret: true } } };
   shared.getBooking = async id => visits.find(item => item.id === id);
-  shared.listAllBookings = async () => visits;
-  require("../api/crm/_quotes").listStaffWalkthroughs = async () => [walk, { ...walk, deletedAt:"yesterday", id:"removed" }];
   require("../api/crm/_quote-admin").load = async (_, id) => ({ record: { id, formFields: { "Request Type":"Commercial walkthrough" } } });
   require("../api/crm/_walkthroughs").hydrate = async (_, record) => record.id === walk.id ? walk : null;
   require("../api/quote/_shared").getGoogleClients = () => ({
@@ -85,6 +83,7 @@ async function fixture() {
   async function create(name,role) {
     const result = await admin({operation:"create", name, email:name+"@example.test", role});
     assert.equal(result.status,200, JSON.stringify(result.body));
+    assert.equal(result.body.employee.role,"employee");
     return result.body.employee.id;
   }
   const latestLink = () => messages.at(-1).match(/\.html#([\w-]{43})/)[1];
@@ -101,68 +100,80 @@ async function fixture() {
 async function run() {
   const { pg, call, admin, desk, create, setup, store, latestLink } = await fixture();
   try {
-    const manager = await create("Morgan","manager"), worker = await create("Drew"), other = await create("Sam","employee");
-    for (const id of [manager,worker,other]) assert.match(id,/^IMAN-\d{6}$/);
-    assert.equal(new Set([worker,manager,other]).size,3);
+    const legacy = await create("Morgan"), worker = await create("Drew"), other = await create("Sam","employee");
+    // A previously elevated account must still be able to sign in, as a cleaner only.
+    await pg.query("update staff_desk_employees set role='manager' where id=$1",[legacy]);
+    assert.equal((await admin({operation:"create",name:"M",email:"m@example.test",role:"manager"})).status,400);
+    assert.equal((await admin({operation:"role",employeeId:worker,role:"manager"})).status,400);
+    assert.ok((await admin()).body.employees.every(row => row.role === "employee"));
+    for (const id of [legacy,worker,other]) assert.match(id,/^IMAN-\d{6}$/);
+    assert.equal(new Set([worker,legacy,other]).size,3);
     assert.equal((await admin({operation:"create",name:"X",email:"x@example.test",role:"admin"})).status,400);
     assert.equal((await admin({operation:"create",name:"X",email:"SAM@example.test"})).status,409);
     const password = crypto.randomUUID();
-    const first = await setup(manager,password);
+    const first = await setup(legacy,password);
     await setup(worker,password + " ");
     assert.equal((await desk("setup",{token:first,password})).status,400);
     assert.equal((await desk("login",{employeeId:worker,password})).status,401);
     const signin = async (employeeId,pw) => {
       const {body,status} = await desk("login",{ employeeId,password:pw,role:"manager" });
       assert.equal(status,200);
+      assert.equal(body.role,"employee");
       return { authorization:"Bearer " + body.token };
     };
-    const lead = await signin(manager,password);
+    const native = await signin(legacy,password);
     const cleaner = await signin(worker,password + " ");
-    assert.equal((await call("employees",{},null,lead)).status,401);
+    assert.equal((await call("employees",{},null,native)).status,401);
     assert.equal((await call("employees",{},{operation:"role",role:"manager",employeeId:worker},cleaner)).status,401);
     const webHeaders = { "x-staff-desk":"web", origin:"https://desk.test" };
-    const result = await desk("login",{employeeId:manager.toLowerCase(),password},webHeaders);
+    const result = await desk("login",{employeeId:legacy.toLowerCase(),password},webHeaders);
     assert.equal(result.status,200);
     assert.equal(result.body.token,undefined);
+    assert.equal(result.body.role,"employee");
     assert.match(result.headers["set-cookie"], /Secure; HttpOnly; SameSite=Strict/);
-    const web = { ...webHeaders, cookie:result.headers["set-cookie"].split(";")[0], "x-employee-id":manager };
+    const web = { ...webHeaders, cookie:result.headers["set-cookie"].split(";")[0], "x-employee-id":legacy };
     const tasks = headers => desk("tasks",null,headers);
     assert.equal((await tasks({...web,"x-employee-id":worker})).status,401);
     assert.equal((await tasks({...web,origin:"https://different.test"})).status,403);
-    assert.equal((await tasks(web)).body.bookings.length,2);
-    assert.equal((await tasks(lead)).body.quotes.length,1);
-    assert.equal((await tasks(cleaner)).body.role,"employee");
-    assert.deepEqual((await tasks(cleaner)).body.bookings,[]);
     const job = { kind:"booking", taskId:"visit_1" }, walk = { kind:"walkthrough", taskId:"walk_1" };
-    assert.equal((await desk("assignment",null,cleaner,job)).status,403);
-    assert.equal((await desk("assign",{...job,employeeIds:[worker]},cleaner)).status,403);
-    assert.equal((await desk("assign",{...job,employeeIds:["IMAN-999999"]},web)).status,409);
-    assert.equal((await desk("assign",{...job,employeeIds:[worker,manager]},web)).status,200);
-    assert.equal((await admin({operation:"assign",...walk,employeeIds:[worker,manager]})).status,200);
-    const team = (await desk("assignment",null,lead,job)).body;
-    assert.deepEqual(team.employeeIds,[worker,manager]);
-    assert.deepEqual(Object.keys(team.employees[0]).sort(),["id","name","role"]);
-    assert.deepEqual((await tasks(web)).body.myAssignments,[job,walk]);
+    for (const session of [web,native,cleaner]) {
+      const empty = await tasks(session);
+      assert.equal(empty.status,200);
+      assert.deepEqual(empty.body.bookings,[]);
+      assert.deepEqual(empty.body.quotes,[]);
+      assert.equal(empty.body.role,"employee");
+      assert.equal((await desk("assignment",null,session,job)).status,403);
+      assert.equal((await desk("assign",{...job,employeeIds:[worker]},session)).status,403);
+    }
+    assert.equal((await admin({operation:"assign",...job,employeeIds:["IMAN-999999"]})).status,409);
+    assert.equal((await admin({operation:"assign",...job,employeeIds:[worker,legacy]})).status,200);
+    assert.equal((await admin({operation:"assign",kind:"booking",taskId:"visit_2",employeeIds:[other]})).status,200);
+    assert.equal((await admin({operation:"assign",...walk,employeeIds:[worker]})).status,200);
+    const team = (await admin(null, job)).body;
+    assert.deepEqual(team.employeeIds,[worker,legacy]);
+    for (const session of [web,native]) {
+      const limited = (await tasks(session)).body;
+      assert.deepEqual(limited.bookings.map(x=>x.id),[job.taskId]);
+      assert.deepEqual(limited.quotes,[]);
+    }
     const own = (await tasks(cleaner)).body;
     assert.deepEqual(own.bookings.map(x=>x.id),[job.taskId]);
     assert.deepEqual(own.quotes.map(x=>x.id),[walk.taskId]);
     assert.equal(own.bookings[0].estimate.payment,undefined);
     assert.equal(own.quotes[0].email,undefined);
     assert.equal(own.quotes[0].walkthrough.fields,undefined);
-    assert.equal((await desk("assign",{...walk,employeeIds:[]},lead)).status,200);
+    assert.equal((await admin({operation:"assign",...walk,employeeIds:[]})).status,200);
     assert.deepEqual((await tasks(cleaner)).body.quotes,[]);
     assert.equal((await desk("logout",{},web)).status,200);
     assert.equal((await tasks(web)).status,401);
-    assert.equal((await tasks(lead)).status,200);
-    const next = await desk("login",{employeeId:manager,password},webHeaders);
+    assert.equal((await tasks(native)).status,200);
+    const next = await desk("login",{employeeId:legacy,password},webHeaders);
     const secondWeb = { ...web, cookie:next.headers["set-cookie"].split(";")[0] };
     assert.equal((await tasks(secondWeb)).status,200);
-    assert.equal((await admin({operation:"role",employeeId:manager,role:"employee"})).status,200);
+    assert.equal((await admin({operation:"deactivate",employeeId:legacy})).status,200);
     assert.equal((await tasks(secondWeb)).status,401);
-    assert.equal((await tasks(lead)).status,401);
+    assert.equal((await tasks(native)).status,401);
     assert.equal((await store.rpc("save_staff_desk_assignment", {p_kind:"booking",p_task_id:"visit_1",p_employee_ids:[],p_manager_session:"revoked"})),false);
-    const former = await signin(manager,password);
-    assert.equal((await desk("assign",{...job,employeeIds:[]},former)).status,403);
     assert.equal((await desk("recover",{employeeId:worker})).status,200);
     assert.equal((await desk("setup",{token:latestLink(),password:"short"})).status,400);
     assert.equal((await desk("setup",{token:latestLink(),password:password+"new"})).status,200);
@@ -173,7 +184,7 @@ async function run() {
     assert.equal((await desk("login",{employeeId:worker,password:password+"new"})).status,401);
     for(let n=0;n<4;n++) assert.equal((await desk("recover",{employeeId:"IMAN-987654"})).status,200);
     assert.equal((await desk("recover",{employeeId:"IMAN-987654"})).status,429);
-    console.log("Staff Desk login, roles, independent sessions, assignments, revocation and migration passed.");
+    console.log("Staff Desk cleaner-only access, CRM assignments, login, independent sessions, revocation and migration passed.");
   } finally { await pg.close(); }
 }
 module.exports = fixture;

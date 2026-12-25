@@ -158,19 +158,12 @@
           <form class="crm-walkthrough-form" data-staff-create>
             <div>
               <h3>IMAN Staff Desk</h3>
-              <p>Add a team member to generate an IMAN ID. Then send an invitation so they can set their own password.</p>
+              <p>Each employee is a cleaner and sees only the visits and walkthroughs you assign to them.</p>
               <a href="/staff-desk" target="_blank" rel="noopener">Open Staff Desk</a>
             </div>
             <div class="crm-walkthrough-fields">
               <label>Employee name<input name="name" maxlength="120" required></label>
               <label>Invitation email<input name="email" type="email" required></label>
-              <label>Staff Desk role
-                <select name="role" required aria-describedby="staff-role-help">
-                  <option value="employee">Employee</option>
-                  <option value="manager">Manager + Cleaner</option>
-                </select>
-              </label>
-              <p id="staff-role-help">Employees see their own assignments. Managers can also view the full schedule and assign anyone, including themselves.</p>
             </div>
             <button class="crm-primary" type="submit">Add employee</button>
           </form>
@@ -408,6 +401,6 @@
   <script src="./booking-discount-names.js?v=20261204-holiday"></script>
   <script src="./crm-add-service.js?v=20261127-added-service-breakdown"></script>
   <script src="./crm-partial-refund.js?v=20261129-refund-email-receipts"></script>
-  <script src="./crm.js?v=staff-desk-roles"></script>
+  <script src="./crm.js?v=staff-desk-cleaners"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 const crypto = require("node:crypto");
 const { promisify } = require("node:util");
 const db = require("../booking/_additional-store");
-const { getBooking, listAllBookings, json, readJsonBody } = require("../booking/_shared");
+const { getBooking, json, readJsonBody } = require("../booking/_shared");
 const { load: loadQuote } = require("./_quote-admin");
 const { hydrate: hydrateWalkthrough } = require("./_walkthroughs");
 const { validEmail, requestAddress } = require("../account/_shared");
@@ -29,10 +29,11 @@ const account = id => first(`${employees}?${eq("id", id)}`);
 const write = (path, method, body, prefer = "return=representation") =>
   db.request(path, { method, headers: { Prefer: prefer }, body: JSON.stringify(body) });
 
-const validRole = role => role === "manager" || role === "employee";
-const directoryEntry = row => ({ id: row.id, name: row.name, role: row.role === "manager" ? "manager" : "employee" });
+// Keep the employee role on the wire for existing mobile clients. All Staff Desk
+// accounts have cleaner access, regardless of any previously stored role.
+const staffRole = "employee";
 function publicEmployee(row) {
-  return { ...directoryEntry(row), email: row.email, active: row.active, hasPassword: Boolean(row.password_hash) };
+  return { id: row.id, name: row.name, role: staffRole, email: row.email, active: row.active, hasPassword: Boolean(row.password_hash) };
 }
 
 async function throttle(request, operation, id) {
@@ -103,15 +104,9 @@ function sessionFilter(request) {
 }
 
 async function currentEmployee(request) {
-  const row = await first(`${employees}?${sessionFilter(request)}&select=id,role`);
+  const row = await first(`${employees}?${sessionFilter(request)}&select=id`);
   if (!row || (isWeb(request) && row.id !== request.headers["x-employee-id"])) throw denied();
   return row;
-}
-
-async function requireManager(request) {
-  const staff = await currentEmployee(request);
-  if (staff.role !== "manager") throw db.fail("Manager access required.", 403);
-  return staff;
 }
 
 function bookingView(row) {
@@ -161,19 +156,18 @@ function checkTask({ kind, taskId }) {
   }
 }
 
-async function assignmentDetails(query, managerView) {
+async function assignmentDetails(query) {
   const { kind, taskId } = query;
-  if (managerView || kind || taskId) checkTask(query);
-  const select = managerView ? "active=eq.true&select=id,name,role&" : "";
+  if (kind || taskId) checkTask(query);
   const [rows, assignment] = await Promise.all([
-    db.request(`${employees}?${select}order=name.asc,id.asc`),
+    db.request(`${employees}?select=id,name,email,active,password_hash&order=name.asc,id.asc`),
     taskId ? first(`${assignments}?${eq("kind", kind)}&${eq("task_id", taskId)}`) : null
   ]);
-  return { employees: rows.map(managerView ? directoryEntry : publicEmployee), employeeIds: assignment?.employee_ids || [] };
+  return { employees: rows.map(publicEmployee), employeeIds: assignment?.employee_ids || [] };
 }
 
 const available = task => task && !task.deletedAt && !["Cancelled", "Deleted"].includes(task.status);
-async function saveAssignment(body, managerSession) {
+async function saveAssignment(body) {
   checkTask(body);
   const { kind, taskId, employeeIds } = body;
   if (!Array.isArray(employeeIds)) throw db.fail("Invalid assignment.", 400);
@@ -182,7 +176,7 @@ async function saveAssignment(body, managerSession) {
   const task = kind === "booking" ? await getBooking(taskId) : await getWalkthrough(taskId);
   if (!available(task)) throw db.fail("This task is unavailable.", 404);
   const saved = await db.rpc("save_staff_desk_assignment", {
-    p_kind: kind, p_task_id: taskId, p_employee_ids: ids, p_manager_session: managerSession
+    p_kind: kind, p_task_id: taskId, p_employee_ids: ids, p_manager_session: null
   });
   if (!saved) throw denied();
 }
@@ -194,24 +188,12 @@ async function staffDesk(request, response) {
     if (isWeb(request) && request.headers.origin && request.headers.origin !== `https://${request.headers.host}`) {
       throw db.fail("Origin not allowed.", 403);
     }
-    if (request.method === "GET" && operation === "assignment") {
-      await requireManager(request);
-      const details = await assignmentDetails(request.query, true);
-      await requireManager(request);
-      return json(response, 200, details);
+    if (operation === "assignment" || operation === "assign") {
+      await currentEmployee(request);
+      throw db.fail("Only CRM administrators can manage assignments.", 403);
     }
     if (request.method === "GET" && operation === "tasks") {
       const row = await currentEmployee(request);
-      if (row.role === "manager") {
-        const [bookings, quotes, mine] = await Promise.all([
-          listAllBookings({ complete: true }), require("./_quotes").listStaffWalkthroughs(), assignedRows(row.id)
-        ]);
-        await requireManager(request);
-        return json(response, 200, { employeeId: row.id, role: "manager",
-          myAssignments: mine.map(item => ({ kind: item.kind, taskId: item.task_id })),
-          bookings: bookings.filter(available).map(bookingView),
-          quotes: quotes.filter(item => item?.walkthrough && available(item)).map(walkthroughView) });
-      }
       const selected = await assignedRows(row.id);
       const bookingIds = selected.filter(task => task.kind === "booking").map(task => task.task_id);
       const quoteIds = new Set(selected.filter(task => task.kind === "walkthrough").map(task => task.task_id));
@@ -225,10 +207,10 @@ async function staffDesk(request, response) {
         quotes.push(...await Promise.all(ids.slice(offset, offset + 5).map(getWalkthrough)));
       }
       const [current, currentAssignments] = await Promise.all([currentEmployee(request), assignedRows(row.id)]);
-      if (current.id !== row.id || current.role !== row.role) throw denied();
+      if (current.id !== row.id) throw denied();
       const currentBookings = new Set(currentAssignments.filter(task => task.kind === "booking").map(task => task.task_id));
       const currentQuotes = new Set(currentAssignments.filter(task => task.kind === "walkthrough").map(task => task.task_id));
-      return json(response, 200, { employeeId: row.id, role: "employee",
+      return json(response, 200, { employeeId: row.id, role: staffRole,
         bookings: bookings.filter(item => available(item) && currentBookings.has(item.id)).map(bookingView),
         quotes: quotes.filter(item => item?.walkthrough && available(item) && currentQuotes.has(item.id)).map(walkthroughView) });
     }
@@ -244,11 +226,6 @@ async function staffDesk(request, response) {
       return json(response, 200, { ok: true });
     }
     const body = await readJsonBody(request, 8192);
-    if (operation === "assign") {
-      await requireManager(request);
-      await saveAssignment(body, sessionHash(request));
-      return json(response, 200, { ok: true });
-    }
     const id = employeeId(body.employeeId);
     const password = normalizePassword(body.password);
     if (operation === "setup") {
@@ -284,7 +261,7 @@ async function staffDesk(request, response) {
       "PATCH", patch);
     if (!updated?.length) throw denied();
     if (isWeb(request)) setWebSession(response, session);
-    return json(response, 200, { ...(isWeb(request) ? {} : { token: session }), employeeId: id, role: directoryEntry(updated[0]).role });
+    return json(response, 200, { ...(isWeb(request) ? {} : { token: session }), employeeId: id, role: staffRole });
   } catch (error) {
     const code = error.statusCode || 500;
     return json(response, code, { error: code >= 500 && code !== 503 ? "Staff Desk is temporarily unavailable." : error.message });
@@ -294,22 +271,21 @@ async function staffDesk(request, response) {
 async function adminStaffDesk(request, response) {
   response.setHeader("Cache-Control", "no-store");
   if (request.method === "GET") {
-    return json(response, 200, await assignmentDetails(request.query || {}, false));
+    return json(response, 200, await assignmentDetails(request.query || {}));
   }
   if (request.method !== "POST") return json(response, 405, { error: "Method not allowed." });
   const body = await readJsonBody(request, 8192);
   if (body.operation === "assign") {
-    await saveAssignment(body, null);
+    await saveAssignment(body);
     return json(response, 200, { ok: true });
   }
   if (body.operation === "create") {
     const name = String(body.name || "").trim();
     const email = validEmail(body.email);
-    const role = body.role ?? "employee";
-    if (!validRole(role)) throw db.fail("Choose Employee or Manager.", 400);
+    if (body.role != null && body.role !== staffRole) throw db.fail("Only cleaner accounts are available.", 400);
     if (!name || name.length > 120 || !email || /[<>,;\r\n]/.test(email)) throw db.fail("Enter a name and a valid invitation email.", 400);
     try {
-      const [row] = await write(employees, "POST", { name, email, role });
+      const [row] = await write(employees, "POST", { name, email, role: staffRole });
       return json(response, 200, { employee: publicEmployee(row) });
     } catch (error) {
       if (error.statusCode === 409) throw db.fail("An employee with that email already exists.", 409);
@@ -320,12 +296,7 @@ async function adminStaffDesk(request, response) {
   const row = await account(employeeId(body.employeeId));
   if (!row) throw db.fail("Employee not found.", 404);
   if (body.operation === "invite") await sendSetupLink(row);
-  else if (body.operation === "role") {
-    if (!validRole(body.role)) throw db.fail("Choose Employee or Manager.", 400);
-    const changed = await write(`${employees}?${eq("id", row.id)}&active=eq.true`, "PATCH",
-      { role: body.role, ...clearSessions });
-    if (!changed?.length) throw db.fail("Employee account is inactive.", 409);
-  } else if (body.operation === "deactivate") {
+  else if (body.operation === "deactivate") {
     await write(`${employees}?${eq("id", row.id)}`, "PATCH",
       { active: false, setup_hash: null, setup_expires_at: null, ...clearSessions });
   } else throw db.fail("Invalid employee action.", 400);

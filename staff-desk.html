@@ -21,7 +21,7 @@
     <section class="welcome entry">
       <div class="brand"><img src="/assets/iman-crm-icon-192.png" alt="" width="52" height="48"><span>IMAN<small>Cleaning Service LLC</small></span></div>
       <h1 id="heading">Staff Desk</h1>
-      <p id="instructions" hidden>Enter the ID from your invitation. We’ll email a one-time link to your address on file. Need an ID? Ask your manager.</p>
+      <p id="instructions" hidden>Enter the ID from your invitation. We’ll email a one-time link to your address on file. Need your ID? Contact IMAN.</p>
       <form id="login">
         <label for="staffId">Employee ID</label>
         <input id="staffId" required placeholder="IMAN-123456" autocomplete="username" autocapitalize="characters" spellcheck="false" maxlength="24">
@@ -49,15 +49,14 @@
     </header>
     <section class="wrap schedule">
       <div class="row">
-        <h1>Schedule</h1>
+        <h1>My assignments</h1>
         <button id="refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10A8.2 8.2 0 1 0 19 17M20 4v6h-6"/></svg>Refresh</button>
       </div>
       <div class="filters">
         <nav aria-label="Work type"><button id="visits" aria-pressed="true">Visits</button><button id="walks" aria-pressed="false">Walkthroughs</button></nav>
-        <select id="scope" aria-label="Assignment view" hidden><option value="all">Full schedule</option><option value="mine">My assignments</option></select>
       </div>
       <div class="search">
-        <input id="find" type="search" placeholder="Search schedule" aria-label="Search schedule">
+        <input id="find" type="search" placeholder="Search jobs" aria-label="Search assignments">
         <select id="dates" aria-label="Visit dates"><option value="upcoming">Upcoming</option><option value="all">All dates</option></select>
       </div>
       <p id="status" role="status"></p>
@@ -67,13 +66,6 @@
       <div class="row"><span id="taskType"></span><button id="close" aria-label="Close details"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
       <h2 id="taskTitle"></h2>
       <div id="info"></div>
-      <form id="assign" hidden>
-        <h3>Assign staff</h3>
-        <input id="findStaff" type="search" placeholder="Search name or IMAN ID" aria-label="Find staff">
-        <div id="roster"></div>
-        <p id="teamStatus" role="status"></p>
-        <button type="submit" class="primary">Save assignments</button>
-      </form>
     </dialog>
   </main>
 </body>

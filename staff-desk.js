@@ -7,14 +7,13 @@
     if (className) el.className = className;
     return el;
   };
-  const roleName = role => role === "manager" ? "Manager + Cleaner" : "Employee";
   const sessionKey = "iman.staff.employeeId";
   const zone = "America/New_York";
   const dateKey = date => date.toLocaleDateString("sv-SE", { timeZone: zone });
   const clean = value => String(value || "").trim().toLowerCase();
   const checklist = new Map();
   let employeeId = "", generation = 0, requestNumber = 0, recovery = false;
-  let kind = "booking", current = null, manager = false, tasks = [], mine = new Set();
+  let kind = "booking", current = null, tasks = [];
   function notice(id, message = "", error = false) {
     $(id).textContent = message;
     $(id).classList.toggle("error", error);
@@ -23,24 +22,19 @@
     current = null;
     $("detail").close();
     $("info").replaceChildren();
-    $("roster").replaceChildren();
     $("taskTitle").textContent = "";
-    $("assign").hidden = true;
   }
   function lock(message = "") {
     generation++;
     employeeId = "";
-    manager = false;
     kind = "booking";
     tasks = [];
-    mine.clear();
     checklist.clear();
     try { sessionStorage.removeItem(sessionKey); } catch {}
     closeTask();
     $("list").replaceChildren();
     $("identity").textContent = "";
-    $("find").value = $("findStaff").value = "";
-    $("scope").value = "all";
+    $("find").value = "";
     $("dates").value = "upcoming";
     $("desk").hidden = true;
     $("gate").hidden = false;
@@ -48,9 +42,9 @@
     setMode(false);
     notice("loginStatus", message, !!message);
   }
-  async function api(operation, body, extra = {}) {
+  async function api(operation, body) {
     const attempt = generation;
-    const params = new URLSearchParams({ operation, ...extra });
+    const params = new URLSearchParams({ operation });
     const options = {
       method: body ? "POST" : "GET", credentials: "same-origin", cache: "no-store", redirect: "error",
       headers: { "X-Staff-Desk": "web", "X-Employee-Id": employeeId }
@@ -129,7 +123,6 @@
     try { sessionStorage.setItem(sessionKey, id); } catch {}
     $("gate").hidden = true;
     $("desk").hidden = false;
-    $("scope").hidden = true;
     $("identity").textContent = id;
     refresh();
   }
@@ -164,16 +157,13 @@
     if (!employeeId) return;
     const serial = ++requestNumber, attempt = generation;
     $("refresh").disabled = true;
-    notice("status", "Loading schedule…");
+    notice("status", "Loading assignments…");
     try {
       const result = await api("tasks");
       if (serial !== requestNumber || attempt !== generation) return;
-      if (result.employeeId !== employeeId) return lock("Sign in again.");
-      manager = result.role === "manager";
-      mine = new Set((result.myAssignments || []).map(taskKey));
+      if (result.employeeId !== employeeId || result.role !== "employee") return lock("Sign in again.");
       tasks = [...result.bookings.flatMap(visits), ...result.quotes.map(walkthrough)].sort((a,b) => a.sort - b.sort);
-      $("scope").hidden = !manager;
-      $("identity").textContent = employeeId + " · " + roleName(result.role);
+      $("identity").textContent = employeeId + " · Cleaner";
       if (current && !tasks.some(task => taskKey(current) === taskKey(task))) closeTask();
       notice("status");
       render();
@@ -201,8 +191,6 @@
     $("dates").hidden = kind !== "booking";
     for (const task of tasks) {
       if (task.kind !== kind) continue;
-      const own = mine.has(taskKey(task));
-      if (manager && $("scope").value === "mine" && !own) continue;
       if (kind === "booking" && $("dates").value === "upcoming" && (task.date < today || task.status === "Completed")) continue;
       if (![task.name, task.address, task.service, task.order].some(text => clean(text).includes(term))) continue;
       const item = node("button", null, "task");
@@ -210,7 +198,7 @@
       when.append(node("small", task.time));
       const info = node("span");
       info.append(node("strong", task.name), node("small", task.service));
-      if (task.status || own) info.append(node("span", [task.status, own && "Assigned to you"].filter(Boolean).join(" · "), "tag"));
+      if (task.status) info.append(node("span", task.status, "tag"));
       item.append(when, info, node("span", "→"));
       item.onclick = () => showTask(task);
       list.append(item);
@@ -245,64 +233,14 @@
       }
       info.append(node("small", "Checklist progress stays in this tab until you reload or sign out."));
     }
-    $("assign").hidden = !manager;
     $("detail").showModal();
     $("detail").scrollTop = 0;
-    if (manager) loadTeam(task);
   }
-  const save = $("assign").querySelector("button");
-  const selected = () => Array.from($("roster").querySelectorAll("input:checked"), box => box.value);
-  async function loadTeam(task) {
-    $("roster").replaceChildren();
-    $("findStaff").value = "";
-    save.disabled = true;
-    notice("teamStatus","Loading staff…");
-    try {
-      const result = await api("assignment", null, { kind: task.kind, taskId: task.taskId });
-      if (task !== current) return;
-      for (const person of result.employees) {
-        const label = node("label"), box = node("input");
-        box.type = "checkbox";
-        box.value = person.id;
-        box.checked = result.employeeIds.includes(person.id);
-        const name = node("span",person.name + (person.id === employeeId ? " (you)" : ""));
-        name.append(node("small", person.id + " · " + roleName(person.role)));
-        label.append(box, name);
-        $("roster").append(label);
-      }
-      countTeam();
-    } catch (error) { if (current === task) notice("teamStatus",error.message,true); }
-  }
-  function countTeam() {
-    const n = selected().length;
-    save.disabled = n > 20;
-    notice("teamStatus", n > 20 ? "Select up to 20 people." : n ? n + " selected" : "Saving will leave this task unassigned.", n > 20);
-  }
-  $("roster").onchange = countTeam;
-  $("findStaff").oninput = () => {
-    const query = clean($("findStaff").value);
-    for (const label of $("roster").children) label.hidden = !clean(label.textContent).includes(query);
-  };
-  $("assign").onsubmit = async event => {
-    event.preventDefault();
-    if (!current || !manager || save.disabled) return;
-    const task = current, employeeIds = selected();
-    save.disabled = true;
-    $("roster").inert = true;
-    notice("teamStatus","Saving…");
-    try {
-      await api("assign", { kind: task.kind, taskId: task.taskId, employeeIds });
-      if (employeeIds.includes(employeeId)) mine.add(taskKey(task)); else mine.delete(taskKey(task));
-      render();
-      if (current === task) notice("teamStatus","Assignments saved.");
-    } catch (error) { if (current === task) notice("teamStatus",error.message,true); }
-    finally { $("roster").inert = false; if (current === task) save.disabled = false; }
-  };
   $("close").onclick = closeTask;
   $("detail").oncancel = closeTask;
   $("visits").onclick = () => { kind = "booking"; render(); };
   $("walks").onclick = () => { kind = "walkthrough"; render(); };
-  $("find").oninput = $("dates").onchange = $("scope").onchange = render;
+  $("find").oninput = $("dates").onchange = render;
   $("refresh").onclick = refresh;
   document.addEventListener("visibilitychange", () => { if (!document.hidden && employeeId) refresh(); });
   window.addEventListener("pageshow", event => { if (event.persisted && employeeId) refresh(); });
