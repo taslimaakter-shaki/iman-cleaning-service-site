@@ -13,8 +13,8 @@
   <link rel="manifest" href="/staff-desk.webmanifest">
   <link rel="icon" href="/assets/iman-crm-icon-192.png">
   <link rel="apple-touch-icon" href="/assets/iman-crm-apple-touch-icon.png">
-  <link rel="stylesheet" href="/staff-desk.css?v=visit-work">
-  <script src="/staff-desk.js?v=visit-work" defer></script>
+  <link rel="stylesheet" href="/staff-desk.css?v=visit-review">
+  <script src="/staff-desk.js?v=visit-review" defer></script>
 </head>
 <body>
   <main id="gate" class="gate">
@@ -89,6 +89,16 @@
       <div class="row"><span id="taskType"></span><button id="close" aria-label="Close details"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
       <h2 id="taskTitle"></h2>
       <div id="info"></div>
+    </dialog>
+    <dialog id="clockReview" aria-labelledby="reviewTitle" aria-describedby="reviewVisit reviewEffect">
+      <div class="clockSymbol" aria-hidden="true" id="reviewIcon"></div>
+      <h2 id="reviewTitle"></h2>
+      <p id="reviewVisit"></p>
+      <p id="reviewEffect"></p>
+      <div class="workActions">
+        <button type="button" class="workButton" id="cancelClock" autofocus>Cancel</button>
+        <button type="button" class="primary" id="confirmClock"></button>
+      </div>
     </dialog>
   </main>
 </body>

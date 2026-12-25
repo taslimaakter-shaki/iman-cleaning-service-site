@@ -25,7 +25,7 @@
   const checklist = new Map();
   let employeeId = "", generation = 0, requestNumber = 0, recovery = false;
   let kind = "booking", current = null, tasks = [];
-  let selected = "", recordURL = "";
+  let selected = "", recordURL = "", clockTick;
   function clearRecord() {
     if (recordURL) URL.revokeObjectURL(recordURL);
     recordURL = "";
@@ -35,6 +35,8 @@
     $(id).classList.toggle("error", error);
   }
   function closeTask() {
+    clearInterval(clockTick);
+    dismissReview();
     clearRecord();
     current = null;
     $("detail").close();
@@ -306,9 +308,63 @@
       }
     }
   }
+  const symbols = {
+    clock:"M12 7v5l3 2 M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0Z",
+    calendar:"M4 5h16v16H4z M8 3v4 M16 3v4 M4 10h16 M8 14h2 M14 14h2 M8 17h2",
+    pin:"M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z",
+    file:"M6 3h8l5 5v13H6z M14 3v6h5 M9 13h7 M9 17h5",
+    refresh:"M20 10a8 8 0 1 0-.8 6 M20 4v6h-6",
+    start:"M8 5v14l11-7z", pause:"M8 5v14 M16 5v14", stop:"M6 6h12v12H6z",
+    check:"M4 12l5 5L20 6", note:"M13 5H5v15h15v-8 M19 3l2 2-10 10-3 1 1-3z",
+    photo:"M3 7h4l2-3h6l2 3h4v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z"
+  };
+  function symbol(key) {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    const path = document.createElementNS(ns, "path");
+    svg.setAttribute("viewBox","0 0 24 24");
+    svg.setAttribute("aria-hidden","true");
+    path.setAttribute("d",symbols[key]);
+    svg.append(path);
+    return svg;
+  }
+
+  const review = $("clockReview");
+  const clockChoices = {
+    clock_in: ["Clock in","start","This starts your work timer for this visit."],
+    break_in: ["Start break","pause","Your work timer will pause until you end your break."],
+    break_out: ["End break","start","Your work timer will resume."],
+    clock_out: ["Clock out","stop","This ends your shift for this visit. You can still add photos and notes."]
+  };
+  function dismissReview() {
+    review.close();
+    $("confirmClock").onclick = null;
+    $("reviewVisit").textContent = "";
+  }
+  $("cancelClock").onclick = dismissReview;
+  review.oncancel = event => { event.preventDefault(); dismissReview(); };
+  function reviewClock(task, action, commit) {
+    if (review.open) return;
+    const [title, icon, effect] = clockChoices[action];
+    $("reviewIcon").replaceChildren(symbol(icon));
+    $("reviewTitle").textContent = title + "?";
+    $("reviewVisit").textContent = task.name + "\n" + dayLabel(task) + " · " + task.time + " (New York)";
+    const otherDay = action === "clock_in" && task.date !== dateKey(new Date());
+    $("reviewEffect").textContent = otherDay ?
+      "This visit isn’t scheduled for today. Clock in only if you’re starting work now." : effect;
+    $("confirmClock").textContent = title;
+    review.classList.toggle("ending",action === "clock_out");
+    $("confirmClock").onclick = event => {
+      if (!review.open || event.detail > 1) return;
+      dismissReview();
+      commit();
+    };
+    review.showModal();
+  }
   function visitRecord(task) {
     const panel = node("div", null, "visitRecord");
-    const button = node("button", "View cleaner PDF", "primary");
+    const button = node("button", "View cleaner PDF", "visitLink");
+    button.prepend(symbol("file"));
     const message = node("small", "", "error");
     message.setAttribute("role", "alert");
     panel.append(button, message);
@@ -326,7 +382,7 @@
         recordURL = URL.createObjectURL(pdf);
         if (preview && !preview.closed) preview.location.replace(recordURL);
         else {
-          const link = node("a", "Open PDF", "primary");
+          const link = node("a", "Open PDF", "visitLink");
           link.href = recordURL;
           link.target = "_blank";
           link.rel = "noopener noreferrer";
@@ -338,7 +394,7 @@
         message.textContent = error.message;
       } finally {
         button.disabled = false;
-        button.textContent = "View cleaner PDF";
+        button.replaceChildren(symbol("file"),"View cleaner PDF");
       }
     };
     return panel;
@@ -369,11 +425,18 @@
   function workPanel(task) {
     const query = { taskId:task.taskId, visit:task.visit };
     const panel = node("section",null,"myWork");
+    const clock = node("div",null,"clockCard");
     const status = node("strong","Loading your clock…");
+    const timing = node("small");
+    const icon = node("div",null,"clockSymbol");
+    const description = node("div",null,"clockStatus");
+    description.setAttribute("aria-live","polite");
+    description.append(status,timing);
+    icon.append(symbol("clock"));
     const message = node("small");
     message.setAttribute("role","status");
     const actions = node("div", null, "workActions");
-    const tools = node("div");
+    const tools = node("div", null, "workTools");
     const photos = node("div",null,"workActions");
     const notes = node("textarea");
     notes.setAttribute("aria-label","Work note");
@@ -381,6 +444,10 @@
     notes.maxLength = 2000;
     notes.rows = 2;
     const log = node("div", null, "workLog");
+    const history = node("details",null,"activity");
+    const historyLabel = node("summary","My activity");
+    history.append(historyLabel,log);
+    history.hidden = true;
     const active = () => current === task && panel.isConnected;
     const button = (title, run, primary = false) => {
       const b = node("button",title,primary ? "primary" : "workButton");
@@ -392,12 +459,20 @@
       message.textContent = text;
       message.classList.toggle("error",error);
     };
-    const labels = {on_the_way:"On the way",clock_in:"Clocked in",break_in:"Break started",
+    const labels = {clock_in:"Clocked in",break_in:"Break started",
       break_out:"Break ended",clock_out:"Clocked out",note:"Work note",before:"Before photo",after:"After photo"};
     let work, saving = false, version = 0;
-    const refreshClock = button("Refresh", () => load());
+    const refreshClock = button("", () => load());
+    refreshClock.setAttribute("aria-label","Refresh work status");
+    refreshClock.title = "Refresh work status";
+    refreshClock.append(symbol("refresh"));
     const head = node("div",null,"workHead");
-    head.append(status,refreshClock);
+    head.append(icon,description,refreshClock);
+    const counts = {};
+    const compose = node("details",null,"workNote");
+    const addNote = node("summary","Add a work note");
+    addNote.prepend(symbol("note"));
+    compose.ontoggle = () => { if (compose.open) notes.focus(); };
     const save = button("Save note", () => {
       if (!notes.value.trim()) { notes.focus(); return report("Enter a note first.",true); }
       send("note");
@@ -413,11 +488,19 @@
         input.value = "";
         if (files.length) send(action,files);
       };
-      photos.append(input,button(action === "before" ? "Before photos" : "After photos", () => input.click()));
+      const title = action === "before" ? "Before photos" : "After photos";
+      const add = button(title, () => input.click());
+      counts[action] = node("small");
+      counts[action].setAttribute("aria-hidden","true");
+      add.prepend(symbol("photo"));
+      add.append(counts[action]);
+      photos.append(input,add);
     }
     tools.hidden = true;
-    tools.append(photos,notes,save);
-    panel.append(node("h3","My work"),head,actions,tools,message,log);
+    compose.append(addNote,notes,save);
+    tools.append(node("h3","Photos & notes"),photos,compose);
+    clock.append(head,actions);
+    panel.append(clock,message,tools,history);
     async function togglePhoto(b, item, event) {
       const old = item.querySelector("img");
       const title = labels[event.action];
@@ -436,24 +519,57 @@
       finally { b.disabled = false; }
     }
     function draw(value) {
-      work = value;
-      const phase = {ready:"Not clocked in",traveling:"On the way",working:"Clocked in",break:"On break",done:"Clocked out"};
-      status.textContent = (work.closed ? "Visit complete" : phase[work.phase]) +
-        (["working","break","done"].includes(work.phase) ? " · " + work.workedMinutes + " min worked" : "");
-      actions.replaceChildren();
-      const action = (title,key,primary) => actions.append(button(title, () => send(key), primary));
-      if (!work.closed) {
-        if (work.phase === "ready") action("On the way","on_the_way");
-        if (["ready","traveling"].includes(work.phase)) action("Clock in","clock_in",true);
-        if (work.phase === "working") {
-          action("Start break","break_in",true);
-          action("Clock out","clock_out");
-        }
-        if (work.phase === "break") action("End break","break_out",true);
+      if (review.open && (work?.lastClock !== value.lastClock || value.closed)) {
+        dismissReview();
+        report("Your clock has changed. Review its current status before continuing.",true);
       }
+      work = value;
+      // Visits marked as traveling in an older version still allow a normal clock-in.
+      const phase = work.closed ? "closed" : work.phase === "traveling" ? "ready" : work.phase;
+      const captions = {ready:"Not clocked in",working:"Clocked in",break:"On break",done:"Clocked out",closed:"Visit complete"};
+      const icons = {ready:"clock",working:"start",break:"pause",done:"check",closed:"check"};
+      icon.replaceChildren(symbol(icons[phase]));
+      clock.dataset.phase = phase;
+      status.textContent = captions[phase];
+      const last = work.events.find(event => event.id === work.lastClock);
+      const since = last ? "Since " + timeLabel(new Date(last.at)) + " · " : "";
+      const received = Date.now();
+      function showTime() {
+        const extra = phase === "working" ? Math.max(0, Math.floor((Date.now() - received) / 60000)) : 0;
+        const minutes = value.workedMinutes + extra;
+        const hours = Math.floor(minutes / 60);
+        const elapsed = (hours ? hours + " hr " : "") + minutes % 60 + " min worked";
+        timing.textContent = phase === "ready" ? "Start your timer when you arrive." :
+          ["working","break"].includes(phase) ? since + elapsed :
+          phase === "closed" && !minutes ? "" : elapsed + " · Breaks excluded";
+      }
+      clearInterval(clockTick);
+      showTime();
+      if (phase === "working") clockTick = setInterval(showTime,60000);
+      actions.replaceChildren();
+      function action(key) {
+        const [title,mark] = clockChoices[key];
+        const control = button(title, () => {
+          const expected = work.lastClock;
+          reviewClock(task,key,() => {
+            if (active() && expected === work.lastClock) send(key);
+          });
+        }, key !== "clock_out");
+        control.prepend(symbol(mark));
+        actions.append(control);
+      }
+      if (phase === "ready") action("clock_in");
+      if (phase === "working") { action("break_in"); action("clock_out"); }
+      if (phase === "break") action("break_out");
       tools.hidden = work.closed;
+      for (const stage of ["before","after"]) {
+        counts[stage].textContent = work.events.filter(e=>e.action === stage).length || "";
+      }
+      const events = work.events.filter(e => Object.hasOwn(labels,e.action));
+      history.hidden = !events.length;
+      historyLabel.textContent = "My activity (" + events.length + ")";
       log.replaceChildren();
-      for (const event of [...work.events].reverse()) {
+      for (const event of events.reverse()) {
         const item = node("div");
         const at = new Date(event.at);
         const when = at.toLocaleDateString("en-US",{timeZone:zone,month:"short",day:"numeric"}) + " · " + timeLabel(at);
@@ -481,7 +597,6 @@
     }
     async function send(action, files) {
       if (!active() || saving || !work || work.closed) return;
-      if (action === "clock_out" && !confirm("Clock out for this visit? This ends your shift for this visit.")) return;
       saving = true;
       ++version;
       const disable = value => panel.querySelectorAll("button,textarea").forEach(el => el.disabled = value);
@@ -497,37 +612,54 @@
           const value = await api("visit-work",body,query);
           if (!active()) return;
           count++;
-          if (action === "note") notes.value = "";
+          if (action === "note") { notes.value = ""; compose.open = false; }
+          if (files || action === "note") history.open = true;
           draw(value);
           disable(true);
         }
-        report(files ? count + (count === 1 ? " photo saved." : " photos saved.") : "Saved.");
+        report(files ? count + (count === 1 ? " photo saved." : " photos saved.") :
+          action === "note" ? "Note saved." : "");
       } catch (err) {
         report((files ? count + " of " + files.length + " saved. " : "") + err.message,true);
         if (active()) { saving = false; await load(true); }
-      } finally { saving = false; disable(false); }
+      } finally {
+        saving = false;
+        disable(false);
+        if (active() && clockChoices[action]) refreshClock.focus({preventScroll:true});
+      }
     }
     panel.addEventListener("sync", () => load(true));
     load();
     return panel;
   }
   function showTask(task) {
+    clearInterval(clockTick);
+    dismissReview();
     clearRecord();
     current = task;
     $("taskTitle").textContent = task.name;
     $("taskType").textContent = task.kind === "booking" ? "Visit details" : "Walkthrough";
     const info = $("info");
-    info.replaceChildren(node("p", [dayLabel(task), task.time, "New York time"].filter(Boolean).join(" · ")));
-    info.append(node("p",duration(task.minutes),"duration"));
-    if (task.service) info.append(node("p", task.service));
-    if (task.kind === "walkthrough" && task.status) info.append(node("p", task.status));
+    const appointment = node("div",null,"appointment");
+    const meta = (name, text) => {
+      const line = node("div");
+      line.append(symbol(name),node("span",text));
+      appointment.append(line);
+    };
+    info.replaceChildren();
+    if (task.service) info.append(node("p", task.service, "serviceName"));
+    meta("calendar",[dayLabel(task),task.time,"New York time"].filter(Boolean).join(" · "));
+    meta("clock",duration(task.minutes));
+    if (task.kind === "walkthrough" && task.status) appointment.append(node("p",task.status));
     if (task.address) {
-      const link = node("a",task.address);
+      const link = node("a");
+      link.append(symbol("pin"),node("span",task.address));
       link.href = "https://maps.apple.com/?daddr=" + encodeURIComponent(task.address);
       link.target = "_blank";
       link.rel = "noreferrer";
-      info.append(link);
+      appointment.append(link);
     }
+    info.append(appointment);
     if (task.kind === "booking") {
       info.append(visitRecord(task), workPanel(task), node("h3","Visit preparation"));
       const done = checklist.get(task.key) || new Set();
