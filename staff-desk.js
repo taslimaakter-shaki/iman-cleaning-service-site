@@ -81,9 +81,7 @@
   function setMode(reset) {
     recovery = reset;
     $("heading").textContent = reset ? "Password help" : "Staff Desk";
-    $("instructions").textContent = reset
-      ? "Enter the ID from your invitation. We’ll email a one-time link to your address on file. Need an ID? Ask your manager."
-      : "Sign in to see your visits and walkthroughs.";
+    $("instructions").hidden = !reset;
     $("secret").hidden = $("password").disabled = reset;
     $("password").value = "";
     reveal(false);
