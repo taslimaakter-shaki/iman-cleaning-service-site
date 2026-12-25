@@ -241,7 +241,7 @@ async function staffDesk(request, response) {
       await currentEmployee(request);
       throw db.fail("Only CRM administrators can manage assignments.", 403);
     }
-    if ((request.method === "GET" && ["visit-pdf","visit-work","visit-photo"].includes(operation)) ||
+    if ((request.method === "GET" && ["visit-pdf","visit-work","visit-photo","visit-video"].includes(operation)) ||
         (request.method === "POST" && operation === "visit-work")) {
       return await assignedVisit(request, response);
     }
@@ -324,7 +324,7 @@ async function staffDesk(request, response) {
 async function adminStaffDesk(request, response) {
   response.setHeader("Cache-Control", "no-store");
   if (request.method === "GET") {
-    if (["visit-work", "visit-photo"].includes(request.query?.operation)) {
+    if (["visit-work", "visit-photo", "visit-video"].includes(request.query?.operation)) {
       checkTask({ kind:"booking", taskId: request.query.taskId });
       return require("./_staff-work").admin(request, response);
     }

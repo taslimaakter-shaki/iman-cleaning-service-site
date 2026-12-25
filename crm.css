@@ -499,4 +499,4 @@ a { color: inherit; }
 [data-work-result] h4 { margin: 0; }
 [data-work-result] article > div { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 0; border-top: 1px solid #d7e5e2; font-size: .88rem; }
 [data-work-result] article > div p { width: 100%; margin: 0; white-space: pre-wrap; }
-[data-work-result] img { width: 100%; height: auto; border-radius: 10px; }
+[data-work-result] video, [data-work-result] img { width: 100%; height: auto; border-radius: 10px; }

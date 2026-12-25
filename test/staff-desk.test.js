@@ -4,6 +4,21 @@ const { Readable } = require("node:stream");
 const crypto = require("node:crypto");
 const { PGlite } = require("@electric-sql/pglite");
 
+// One synthetic canvas frame. Vary its duration to exercise the server-side clip limit.
+async function mp4(seconds) {
+  const {Output,Mp4OutputFormat,BufferTarget,EncodedVideoPacketSource,EncodedPacket}=require("mediabunny");
+  const output=new Output({format:new Mp4OutputFormat(),target:new BufferTarget()});
+  const video=new EncodedVideoPacketSource("avc");
+  output.addVideoTrack(video);
+  await output.start();
+  const frame=Buffer.from("AAAAOwYFMkdWStxcTEM/lO/FETzRQ6gBAAADAAEDAAADAAECABt3QAsAAAMAAAMAAAMB9AwDiSsBDf////+AAAAAZSW4IAEfqIEtMheY7Bd6yK4NJsP3LL1xygyeL2dmyu/y8QOQ03n0A3lY8wuh2rp6ekotd4Kye/ZkV3TtO96QvzrgANaE5UVKdRnTFZUwAMYWAAEMPI62b5m3zeJcqTdbGG1kxNeA","base64");
+  await video.add(new EncodedPacket(frame,"key",0,seconds),{decoderConfig:{
+    codec:"avc1.640014",codedWidth:320,codedHeight:240,description:Buffer.from("AWQAFP/hAA4nZAAUrFaBQfpuAhoCBAEABCjuPLD9+PgA","base64")
+  }});
+  await output.finalize();
+  return Buffer.from(output.target.buffer);
+}
+
 // Exercise the real handlers and migration with an in-memory Postgres database.
 // This adapter only implements the small set of PostgREST queries used by Staff Desk.
 async function fixture() {
@@ -30,6 +45,10 @@ async function fixture() {
   const workMigration = fs.readFileSync(require.resolve("../supabase/migrations/20261225020000_staff_visit_work.sql"), "utf8");
   await pg.exec(workMigration);
   await pg.exec(workMigration);
+  const mediaSql = fs.readFileSync(require.resolve("../supabase/migrations/20261225030000_staff_visit_media.sql"), "utf8");
+  await pg.exec(mediaSql);
+  await pg.exec(mediaSql);
+  assert.equal((await pg.query("select public from storage.buckets where id='staff-visit-videos'")).rows[0].public,false);
   assert.equal((await pg.query("select public from storage.buckets where id='staff-visit-photos'")).rows[0].public,false);
   assert.equal((await pg.query("select has_table_privilege('authenticated', 'staff_desk_visit_work', 'select') as ok")).rows[0].ok,false);
   await pg.exec("set role service_role");
@@ -62,8 +81,15 @@ async function fixture() {
   process.env.SUPABASE_URL = "https://storage.example.test";
   process.env.SUPABASE_SERVICE_ROLE_KEY = "local-test";
   global.fetch = async (url,options) => {
-    if (url.startsWith("https://storage.example.test/storage/v1/object/staff-visit-photos/")) {
+    const base = "https://storage.example.test/storage/v1";
+    if (url.startsWith(base+"/object/")) {
       assert.equal(options.headers.Authorization, "Bearer local-test");
+      if (url.includes("/upload/sign/")) return {ok:true,json:async()=>({url:url.slice(base.length)+"?token=upload"})};
+      if (url.includes("/object/sign/")) {
+        assert.equal(JSON.parse(options.body).expiresIn,180);
+        return {ok:true,json:async()=>({signedURL:url.slice(base.length)+"?token=read"})};
+      }
+      if (options.method === "GET" && !photos.has(url)) return {ok:false};
       if (options.method === "POST") photos.set(url,options.body);
       if (options.method === "DELETE") photos.delete(url);
       return {ok:true,arrayBuffer:async () => photos.get(url)};
@@ -140,11 +166,11 @@ async function fixture() {
     assert.equal((await desk("setup",{token,password})).status,200);
     return token;
   }
-  return { pg, call, create, admin, desk, setup, latestLink, messages, store };
+  return { photos,pg, call, create, admin, desk, setup, latestLink, messages, store };
 }
 
 async function run() {
-  const { pg, call, admin, desk, create, setup, store, latestLink } = await fixture();
+  const { photos, pg, call, admin, desk, create, setup, store, latestLink } = await fixture();
   try {
     const legacy = await create("Morgan"), worker = await create("Drew"), other = await create("Sam","employee");
     assert.deepEqual([legacy,worker,other], ["IMAN-000001","IMAN-000002","IMAN-000003"]);
@@ -275,6 +301,58 @@ async function run() {
     assert.equal((await desk("visit-photo",null,cleaner,photo)).status,404);
     assert.deepEqual((await desk("visit-photo",null,native,photo)).body,image);
     assert.deepEqual((await admin(null,{operation:"visit-photo",...photo,employeeId:legacy})).body,image);
+    const prepare = (action,ids,session=web)=>work(session,{media:"prepare",action,ids});
+    const finish = (action,id,session=web)=>work(session,{media:"complete",action,ids:[id]});
+    const put = (slot,bytes) => {
+      const path = slot.url.split("?")[0].replace("/upload/sign/","/");
+      photos.set(path,bytes);
+      return path;
+    };
+    const ids = Array.from({length:4},()=>crypto.randomUUID());
+    const batch = await prepare("after",ids);
+    assert.equal(batch.status,200);
+    assert.equal(batch.body.uploads.length,4);
+    assert.equal((await prepare("after",ids.concat(crypto.randomUUID()))).status,400);
+    assert.equal((await prepare("after",[ids[0],ids[0]])).status,400);
+    assert.equal((await prepare("clock_in",ids)).status,400);
+    assert.equal((await prepare("after",[ids[0]],native)).body.uploads[0].url,batch.body.uploads[0].url);
+    assert.notEqual((await prepare("after",[ids[0]],cleaner)).body.uploads[0].url,batch.body.uploads[0].url);
+    const bad = put(batch.body.uploads[1],Buffer.from("invalid"));
+    assert.equal((await finish("after",ids[1])).status,400);
+    assert(!photos.has(bad));
+    put(batch.body.uploads[0],image);
+    assert.equal((await finish("after",ids[0],cleaner)).status,503);
+    assert.equal((await finish("after",ids[0],native)).status,200);
+    assert.equal((await finish("after",ids[0])).status,200);
+    assert.deepEqual((await prepare("after",[ids[0]])).body.uploads,[{id:ids[0],saved:true}]);
+    assert.equal((await work(web)).body.events.filter(e=>e.id===ids[0]).length,1);
+    const videoId = crypto.randomUUID();
+    const slot = (await prepare("before_video",[videoId])).body.uploads[0];
+    assert.match(slot.url,/staff-visit-videos\/[\da-f-]+\.mp4\?token=upload/);
+    for (const invalid of [image,await mp4(61)]) {
+      put(slot,invalid);
+      assert.equal((await finish("before_video",videoId)).status,400);
+    }
+    const clip=await mp4(60);
+    put(slot,clip);
+    assert.equal((await finish("before_video",videoId)).status,200);
+    const play = {...photo,eventId:videoId};
+    assert.equal((await desk("visit-video",null,cleaner,play)).status,404);
+    assert.equal((await desk("visit-photo",null,web,play)).status,404);
+    assert.equal((await desk("visit-video",null,native,{...play,visit:"2"})).status,404);
+    assert.match((await desk("visit-video",null,native,play)).body.url,/token=read/);
+    assert.match((await admin(null,{operation:"visit-video",...play,employeeId:legacy})).body.url,/token=read/);
+    const last = [];
+    for(let n=1;n<=10;n++){
+      const id=crypto.randomUUID();
+      put((await prepare("before_video",[id])).body.uploads[0],clip);
+      last.push(id);
+    }
+    for(const id of last.slice(0,-1)) assert.equal((await finish("before_video",id)).status,200);
+    assert.equal((await finish("before_video",last.at(-1))).status,409);
+    assert.equal((await prepare("before_video",[crypto.randomUUID()])).status,409);
+    assert.equal((await prepare("after_video",[crypto.randomUUID()])).status,200);
+    assert.equal((await work(web)).body.lastClock,paused.lastClock);
     const resumed = await act(web,"break_out",paused.lastClock);
     assert.equal(resumed.phase,"working");
     await act(native,"after",null,{image:image.toString("base64")});
@@ -315,6 +393,7 @@ async function run() {
     assert.equal((await pdf(native)).status,404);
     assert.equal((await work(native)).status,404);
     assert.equal((await desk("visit-photo",null,web,photo)).status,404);
+    assert.equal((await desk("visit-video",null,web,play)).status,404);
     await admin({operation:"assign",...job,employeeIds:[worker,legacy]});
     const saved = original.estimate;
     for (const [estimate, expected] of [

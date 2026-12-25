@@ -44,6 +44,7 @@
     $("taskTitle").textContent = "";
   }
   function lock(message = "") {
+    media.clear();
     generation++;
     employeeId = "";
     kind = "booking";
@@ -88,7 +89,7 @@
     if (!response.ok) {
       if (operation === "logout" && response.status === 401) return;
       if (employeeId && [401,403].includes(response.status)) lock("Your session ended. Sign in again.");
-      throw Error(result.error || "Please try again.");
+      throw Object.assign(Error(result.error || "Please try again."),{status:response.status});
     }
     return result;
   }
@@ -193,6 +194,7 @@
       if (result.employeeId !== employeeId || result.role !== "employee") return lock("Sign in again.");
       tasks = [...result.bookings.flatMap(visits), ...result.quotes.map(walkthrough)]
         .sort((a,b) => (a.date || "9999-12-31").localeCompare(b.date || "9999-12-31") || a.sort.localeCompare(b.sort));
+      media.retain(tasks);
       $("identity").textContent = employeeId + " · Cleaner";
       if (current) {
         const updated = tasks.find(task => taskKey(current) === taskKey(task));
@@ -316,6 +318,7 @@
     refresh:"M20 10a8 8 0 1 0-.8 6 M20 4v6h-6",
     start:"M8 5v14l11-7z", pause:"M8 5v14 M16 5v14", stop:"M6 6h12v12H6z",
     check:"M4 12l5 5L20 6", note:"M13 5H5v15h15v-8 M19 3l2 2-10 10-3 1 1-3z",
+    video:"M3 5h12v14H3z M15 10l6-4v12l-6-4Z",
     photo:"M3 7h4l2-3h6l2 3h4v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z"
   };
   function symbol(key) {
@@ -399,29 +402,19 @@
     };
     return panel;
   }
-  // Render a fresh JPEG so a phone's full-size file and location metadata stay on the device.
-  async function photoData(file) {
-    const image = new Image();
-    image.src = URL.createObjectURL(file);
-    try {
-      await image.decode();
-      const scale = Math.min(1, 1800 / Math.max(image.naturalWidth, image.naturalHeight));
-      const canvas = node("canvas");
-      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-      const ctx = canvas.getContext("2d", {alpha:false});
-      ctx.fillStyle = "white";
-      ctx.fillRect(0,0,canvas.width,canvas.height);
-      ctx.drawImage(image, 0,0,canvas.width,canvas.height);
-      for (const quality of [0.82,0.65,0.45]) {
-        const value = canvas.toDataURL("image/jpeg", quality).split(",")[1];
-        if (value && value.length <= 3495252) return value;
+  const media = window.createStaffMedia({
+    api,node,
+    onComplete(key) {
+      if (current?.key === key) $("info").querySelector(".myWork")?.dispatchEvent(new Event("sync"));
+    },
+    onOpen(key) {
+      const task = tasks.find(t=>t.key===key);
+      if (task) {
+        showTask(task);
+        $("info").querySelector(".uploadPanel")?.scrollIntoView({block:"center"});
       }
-      throw Error();
-    } catch {
-      throw Error("Couldn’t read this image. Try a smaller photo or a JPEG.");
-    } finally { URL.revokeObjectURL(image.src); }
-  }
+    }
+  });
   function workPanel(task) {
     const query = { taskId:task.taskId, visit:task.visit };
     const panel = node("section",null,"myWork");
@@ -460,7 +453,8 @@
       message.classList.toggle("error",error);
     };
     const labels = {clock_in:"Clocked in",break_in:"Break started",
-      break_out:"Break ended",clock_out:"Clocked out",note:"Work note",before:"Before photo",after:"After photo"};
+      break_out:"Break ended",clock_out:"Clocked out",note:"Work note",before:"Before photo",after:"After photo",
+      before_video:"Before video",after_video:"After video"};
     let work, saving = false, version = 0;
     const refreshClock = button("", () => load());
     refreshClock.setAttribute("aria-label","Refresh work status");
@@ -477,41 +471,56 @@
       if (!notes.value.trim()) { notes.focus(); return report("Enter a note first.",true); }
       send("note");
     });
-    for (const action of ["before","after"]) {
+    const uploads = media.panel(task.key);
+    for (const action of ["before","after","before_video","after_video"]) {
+      const video = action.endsWith("_video");
       const input = node("input");
       input.hidden = true;
       input.type = "file";
-      input.accept = "image/*";
+      input.accept = video ? "video/*" : "image/*";
       input.multiple = true;
       input.onchange = () => {
         const files = Array.from(input.files);
         input.value = "";
-        if (files.length) send(action,files);
+        if (!active() || !work || work.closed || !files.length) return;
+        try { media.add(task,uploads,work,action,files); report(""); }
+        catch (err) { report(err.message,true); }
       };
-      const title = action === "before" ? "Before photos" : "After photos";
-      const add = button(title, () => input.click());
+      const add = button(labels[action] + "s", () => input.click());
       counts[action] = node("small");
       counts[action].setAttribute("aria-hidden","true");
-      add.prepend(symbol("photo"));
+      add.prepend(symbol(video ? "video" : "photo"));
       add.append(counts[action]);
       photos.append(input,add);
     }
     tools.hidden = true;
     compose.append(addNote,notes,save);
-    tools.append(node("h3","Photos & notes"),photos,compose);
+    tools.append(node("h3","Photos, videos & notes"),photos,
+      node("small","Up to 200 photos and 10 videos each for before and after. Videos up to 60 seconds. Audio is removed.","mediaHint"),uploads,compose);
     clock.append(head,actions);
     panel.append(clock,message,tools,history);
-    async function togglePhoto(b, item, event) {
-      const old = item.querySelector("img");
+    async function toggleMedia(b, item, event) {
+      const old = item.querySelector("img,video");
       const title = labels[event.action];
       if (old) { old.remove(); b.textContent = "View " + title.toLowerCase(); return; }
       b.disabled = true;
       try {
-        const blob = await api("visit-photo",null,{ ...query,eventId:event.id });
+        const video = event.action.endsWith("_video");
+        const result = await api(video ? "visit-video" : "visit-photo",null,{ ...query,eventId:event.id });
         if (!active() || !item.isConnected) return;
+        if (video) {
+          const player = node("video");
+          player.controls = player.playsInline = true;
+          player.setAttribute("aria-label",title);
+          player.src = result.url;
+          player.onerror = () => { player.remove(); b.textContent = "Reload video"; };
+          b.textContent = "Hide video";
+          item.append(player);
+          return;
+        }
         const img = node("img");
         img.alt = title;
-        img.src = URL.createObjectURL(blob);
+        img.src = URL.createObjectURL(result);
         img.onload = img.onerror = () => URL.revokeObjectURL(img.src);
         item.append(img);
         b.textContent = "Hide photo";
@@ -562,7 +571,7 @@
       if (phase === "working") { action("break_in"); action("clock_out"); }
       if (phase === "break") action("break_out");
       tools.hidden = work.closed;
-      for (const stage of ["before","after"]) {
+      for (const stage of Object.keys(counts)) {
         counts[stage].textContent = work.events.filter(e=>e.action === stage).length || "";
       }
       const events = work.events.filter(e => Object.hasOwn(labels,e.action));
@@ -573,8 +582,8 @@
         const item = node("div");
         const at = new Date(event.at);
         const when = at.toLocaleDateString("en-US",{timeZone:zone,month:"short",day:"numeric"}) + " · " + timeLabel(at);
-        if (["before","after"].includes(event.action)) {
-          const b = button("View " + labels[event.action].toLowerCase(), () => togglePhoto(b,item,event));
+        if (Object.hasOwn(counts,event.action)) {
+          const b = button("View " + labels[event.action].toLowerCase(), () => toggleMedia(b,item,event));
           item.append(b);
         } else item.append(node("strong",labels[event.action]));
         item.append(node("small",when));
@@ -595,40 +604,33 @@
         if (attempt === version && active()) report(error.message,true);
       } finally { if (attempt === version) refreshClock.disabled = false; }
     }
-    async function send(action, files) {
+    let queuedRefresh = false;
+    async function send(action) {
       if (!active() || saving || !work || work.closed) return;
       saving = true;
       ++version;
-      const disable = value => panel.querySelectorAll("button,textarea").forEach(el => el.disabled = value);
+      const disable = value => panel.querySelectorAll(".clockCard button,.workNote button,textarea").forEach(el => el.disabled = value);
       disable(true);
-      let count = 0;
       try {
-        for (const file of files || [null]) {
-          report(file ? "Uploading photo " + (count+1) + " of " + files.length + "…" : "Saving…");
-          const body = {id:crypto.randomUUID(), action, lastClock:work.lastClock};
-          if (file) body.image = await photoData(file);
-          if (action === "note") body.note = notes.value.trim();
-          if (!active()) return;
-          const value = await api("visit-work",body,query);
-          if (!active()) return;
-          count++;
-          if (action === "note") { notes.value = ""; compose.open = false; }
-          if (files || action === "note") history.open = true;
-          draw(value);
-          disable(true);
-        }
-        report(files ? count + (count === 1 ? " photo saved." : " photos saved.") :
-          action === "note" ? "Note saved." : "");
+        report("Saving…");
+        const body = {id:crypto.randomUUID(), action, lastClock:work.lastClock};
+        if (action === "note") body.note = notes.value.trim();
+        const value = await api("visit-work",body,query);
+        if (!active()) return;
+        if (action === "note") { notes.value = ""; compose.open = false; history.open = true; }
+        draw(value);
+        report(action === "note" ? "Note saved." : "");
       } catch (err) {
-        report((files ? count + " of " + files.length + " saved. " : "") + err.message,true);
-        if (active()) { saving = false; await load(true); }
+        report(err.message,true);
+        queuedRefresh = true;
       } finally {
         saving = false;
         disable(false);
         if (active() && clockChoices[action]) refreshClock.focus({preventScroll:true});
+        if (queuedRefresh && active()) { queuedRefresh = false; load(true); }
       }
     }
-    panel.addEventListener("sync", () => load(true));
+    panel.addEventListener("sync", () => { if (saving) queuedRefresh = true; else load(true); });
     load();
     return panel;
   }

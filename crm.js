@@ -3024,7 +3024,8 @@
       button.textContent = "Refresh activity";
       const phases = {ready:"Not clocked in",traveling:"On the way",working:"Clocked in",break:"On break",done:"Clocked out"};
       const labels = {on_the_way:"On the way",clock_in:"Clock in",clock_out:"Clock out",break_in:"Break started",
-        break_out:"Break ended",note:"Work note",before:"Before photo",after:"After photo"};
+        break_out:"Break ended",note:"Work note",before:"Before photo",after:"After photo",
+        before_video:"Before video",after_video:"After video"};
       for (const person of work) {
         const {employeeId,employeeName,visit} = person;
         const group = document.createElement("article");
@@ -3043,19 +3044,32 @@
             note.textContent = event.note;
             item.append(note);
           }
-          if (["before","after"].includes(event.action)) {
+          if (["before","after","before_video","after_video"].includes(event.action)) {
+            const video = event.action.endsWith("_video");
+            const caption = video ? "View video" : "View photo";
             const view = document.createElement("button");
             view.type = "button";
             view.className = "crm-row-button";
-            view.textContent = "View photo";
+            view.textContent = caption;
             const message = document.createElement("span");
             view.onclick = async () => {
-              const old = item.querySelector("img");
-              if (old) { old.remove(); view.textContent = "View photo"; return; }
+              const old = item.querySelector("img,video");
+              if (old) { old.remove(); view.textContent = caption; return; }
               view.disabled = true;
               message.textContent = "";
               try {
-                const params = new URLSearchParams({operation:"visit-photo",taskId,visit,employeeId,eventId:event.id});
+                const params = new URLSearchParams({operation:video ? "visit-video" : "visit-photo",taskId,visit,employeeId,eventId:event.id});
+                if (video) {
+                  const result = await api("/api/crm/employees?" + params,{cache:"no-store"});
+                  if (!item.isConnected || token !== state.token) return;
+                  const player = document.createElement("video");
+                  player.controls = player.playsInline = true;
+                  player.src = result.url;
+                  player.onerror = () => { player.remove(); view.textContent = "Reload video"; };
+                  view.textContent = "Hide video";
+                  item.append(player);
+                  return;
+                }
                 const res = await fetch("/api/crm/employees?" + params,{
                   headers:{"x-admin-token":state.token},cache:"no-store",redirect:"error"
                 });
@@ -3068,7 +3082,7 @@
                 img.onload = img.onerror = () => URL.revokeObjectURL(img.src);
                 item.append(img);
                 view.textContent = "Hide photo";
-              } catch { message.textContent = "Couldn’t load the photo. Try again."; }
+              } catch { message.textContent = "Couldn’t load this file. Try again."; }
               finally { view.disabled = false; }
             };
             item.append(view,message);

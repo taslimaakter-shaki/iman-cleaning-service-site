@@ -8,13 +8,14 @@
   <meta name="theme-color" content="#f2f7f5">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Staff Desk">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; connect-src 'self' https://heapwshoauohspyoldkn.supabase.co; media-src 'self' blob: https://heapwshoauohspyoldkn.supabase.co; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>IMAN Staff Desk</title>
   <link rel="manifest" href="/staff-desk.webmanifest">
   <link rel="icon" href="/assets/iman-crm-icon-192.png">
   <link rel="apple-touch-icon" href="/assets/iman-crm-apple-touch-icon.png">
-  <link rel="stylesheet" href="/staff-desk.css?v=visit-review">
-  <script src="/staff-desk.js?v=visit-review" defer></script>
+  <link rel="stylesheet" href="/staff-desk.css?v=visit-media">
+  <script src="/staff-media.js?v=visit-media" defer></script>
+  <script src="/staff-desk.js?v=visit-media" defer></script>
 </head>
 <body>
   <main id="gate" class="gate">
@@ -52,6 +53,7 @@
         <h1>My assignments</h1>
         <button id="refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10A8.2 8.2 0 1 0 19 17M20 4v6h-6"/></svg>Refresh</button>
       </div>
+      <div id="uploads" role="status"></div>
       <div class="filters">
         <nav aria-label="Assignment view">
           <button id="visits" aria-pressed="true">Visits</button>
