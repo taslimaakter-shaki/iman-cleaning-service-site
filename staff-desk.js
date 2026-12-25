@@ -10,10 +10,21 @@
   const sessionKey = "iman.staff.employeeId";
   const zone = "America/New_York";
   const dateKey = date => date.toLocaleDateString("sv-SE", { timeZone: zone });
+  const timeLabel = date => date.toLocaleTimeString("en-US", { timeZone: zone, hour:"numeric", minute:"2-digit" });
+  function duration(minutes) {
+    if (!minutes) return "Duration not set";
+    const hours = Math.floor(minutes / 60), rest = minutes % 60;
+    return [hours && hours + " hr", rest && rest + " min"].filter(Boolean).join(" ");
+  }
+  // Do month arithmetic on date-only values, independent of the device's time zone.
+  const calendarDate = key => new Date(key + "T12:00:00Z");
+  const calendarKey = date => date.toISOString().slice(0, 10);
+  const fullDay = key => calendarDate(key).toLocaleDateString("en-US", {timeZone:"UTC",weekday:"long",month:"long",day:"numeric"});
   const clean = value => String(value || "").trim().toLowerCase();
   const checklist = new Map();
   let employeeId = "", generation = 0, requestNumber = 0, recovery = false;
   let kind = "booking", current = null, tasks = [];
+  let selected = "";
   function notice(id, message = "", error = false) {
     $(id).textContent = message;
     $(id).classList.toggle("error", error);
@@ -28,11 +39,12 @@
     generation++;
     employeeId = "";
     kind = "booking";
+    selected = "";
     tasks = [];
     checklist.clear();
     try { sessionStorage.removeItem(sessionKey); } catch {}
     closeTask();
-    $("list").replaceChildren();
+    clearSchedule();
     $("identity").textContent = "";
     $("find").value = "";
     $("dates").value = "upcoming";
@@ -124,6 +136,7 @@
     $("gate").hidden = true;
     $("desk").hidden = false;
     $("identity").textContent = id;
+    render();
     refresh();
   }
   function visits(booking) {
@@ -133,13 +146,18 @@
       if (isNaN(day.getTime())) return [];
       const preference = booking.estimate?.arrivalPreference;
       const flexible = preference?.flexible && preference.confirmationStatus !== "confirmed";
+      const minutes = booking.durationMinutes;
+      const end = minutes && !flexible ? new Date(day.getTime() + minutes * 60000) : null;
+      const endDate = end && dateKey(end) !== dateKey(day)
+        ? " (" + end.toLocaleDateString("en-US",{timeZone:zone,month:"short",day:"numeric"}) + ")" : "";
       return [{
         kind: "booking", taskId: booking.id, name: booking.clientName || "Customer",
         service: (booking.serviceLabel || booking.service || "Cleaning") + (times[1] ? " · Visit " + (i + 1) + " of 2" : ""),
-        date: dateKey(day),
+        date: dateKey(day), minutes,
         time: flexible ? (preference.windowLabel || "Flexible arrival") :
-          day.toLocaleTimeString("en-US", { timeZone: zone, hour: "numeric", minute: "2-digit" }),
-        sort: day.getTime(), address: booking.address, status: booking.status, notes: booking.notes,
+          timeLabel(day) + (end ? " – " + timeLabel(end) + endDate : ""),
+        sort: day.toLocaleTimeString("en-GB", { timeZone: zone, hour:"2-digit", minute:"2-digit" }),
+        address: booking.address, status: booking.status, notes: booking.notes,
         order: booking.orderNumber, key: booking.id + "/" + (i + 1)
       }];
     });
@@ -148,10 +166,12 @@
     const visit = row.walkthrough;
     const date = visit.confirmation?.date || visit.preferredDate;
     const time = visit.confirmation?.time || visit.preferredTime;
-    const dateValue = Date.parse(date + "T" + (time || "00:00"));
+    const formatted = /^\d\d:\d\d$/.test(time) ?
+      new Date("2000-01-01T" + time + ":00Z").toLocaleTimeString("en-US",{timeZone:"UTC",hour:"numeric",minute:"2-digit"}) : time;
     return { kind: "walkthrough", taskId: row.id, name: row.businessName || row.customerName || "Walkthrough",
       service: row.customerName && row.businessName ? row.customerName : "Walkthrough",
-      date, time, sort: Number.isNaN(dateValue) ? Infinity : dateValue, address: row.address, status: row.status };
+      date, time: (visit.confirmation ? "" : "Requested · ") + (formatted || "Time not set"),
+      sort: time || "", address: row.address, status: row.status };
   }
   async function refresh() {
     if (!employeeId) return;
@@ -162,21 +182,73 @@
       const result = await api("tasks");
       if (serial !== requestNumber || attempt !== generation) return;
       if (result.employeeId !== employeeId || result.role !== "employee") return lock("Sign in again.");
-      tasks = [...result.bookings.flatMap(visits), ...result.quotes.map(walkthrough)].sort((a,b) => a.sort - b.sort);
+      tasks = [...result.bookings.flatMap(visits), ...result.quotes.map(walkthrough)]
+        .sort((a,b) => (a.date || "9999-12-31").localeCompare(b.date || "9999-12-31") || a.sort.localeCompare(b.sort));
       $("identity").textContent = employeeId + " · Cleaner";
-      if (current && !tasks.some(task => taskKey(current) === taskKey(task))) closeTask();
+      if (current) {
+        const updated = tasks.find(task => taskKey(current) === taskKey(task));
+        if (updated) showTask(updated);
+        else closeTask();
+      }
       notice("status");
       render();
     } catch (error) {
       if (serial === requestNumber && attempt === generation) {
         tasks = [];
-        $("list").replaceChildren();
+        clearSchedule();
         closeTask();
         notice("status", error.message, true);
       }
     } finally { if (serial === requestNumber) $("refresh").disabled = false; }
   }
-  const taskKey = task => task.kind + "/" + task.taskId;
+  const taskKey = task => task.kind + "/" + (task.key || task.taskId);
+  function clearSchedule() {
+    for (const id of ["list","days","monthTitle","daySummary"]) $(id).replaceChildren();
+  }
+  function chooseDay(key, focus = false) {
+    selected = key;
+    render();
+    if (focus) $("days").querySelector('[aria-pressed="true"]').focus({ preventScroll:true });
+  }
+  function moveMonth(offset) {
+    const first = calendarDate(selected.slice(0,7) + "-01");
+    first.setUTCMonth(first.getUTCMonth() + offset);
+    const key = calendarKey(first);
+    chooseDay(tasks.find(task => task.date?.startsWith(key.slice(0,7)))?.date || key);
+  }
+  function renderMonth(today) {
+    const first = calendarDate(selected.slice(0,7) + "-01");
+    $("monthTitle").textContent = first.toLocaleDateString("en-US",{timeZone:"UTC",month:"long",year:"numeric"});
+    const days = $("days");
+    days.replaceChildren();
+    const byDay = new Map();
+    for (const task of tasks) {
+      if (!byDay.has(task.date)) byDay.set(task.date, []);
+      byDay.get(task.date).push(task);
+    }
+    const day = new Date(first);
+    for (let i = 0; i < first.getUTCDay(); i++) days.append(node("span"));
+    while (day.getUTCMonth() === first.getUTCMonth()) {
+      const key = calendarKey(day);
+      const items = byDay.get(key) || [];
+      const button = node("button", day.getUTCDate(), "day");
+      button.tabIndex = selected === key ? 0 : -1;
+      button.setAttribute("aria-pressed", String(selected === key));
+      if (today === key) button.setAttribute("aria-current","date");
+      const count = items.length;
+      button.setAttribute("aria-label", fullDay(key) + ", " + count + (count === 1 ? " appointment" : " appointments"));
+      const dots = node("span", null, "dots");
+      for (const type of new Set(items.map(item => item.kind))) dots.append(node("span", null, type));
+      button.append(dots);
+      button.onclick = () => chooseDay(key, true);
+      days.append(button);
+      day.setUTCDate(day.getUTCDate()+1);
+    }
+    const summary = $("daySummary"), items = byDay.get(selected) || [];
+    const total = items.reduce((sum,item) => sum + (item.minutes || 0),0);
+    const meta = items.length + (items.length === 1 ? " appointment" : " appointments");
+    summary.replaceChildren(node("h2",fullDay(selected)), node("p",meta + (total ? " · " + duration(total) + " cleaning" : "")));
+  }
   function dayLabel(task) {
     const day = new Date(task.date + "T12:00:00Z");
     return isNaN(day.getTime()) ? task.date || "To schedule" :
@@ -185,25 +257,46 @@
   }
   function render() {
     const list = $("list"), term = clean($("find").value), today = dateKey(new Date());
+    const calendar = kind === "calendar";
     list.replaceChildren();
+    $("calendar").setAttribute("aria-pressed", String(calendar));
+    $("search").hidden = calendar;
+    $("scheduleView").classList.toggle("calendarView",calendar);
+    $("month").hidden = $("daySummary").hidden = !calendar;
+    if (calendar) {
+      if (!selected) selected = tasks.find(task => task.date >= today && task.status !== "Completed")?.date || today;
+      renderMonth(today);
+    }
     $("visits").setAttribute("aria-pressed", String(kind === "booking"));
     $("walks").setAttribute("aria-pressed", String(kind === "walkthrough"));
     $("dates").hidden = kind !== "booking";
     for (const task of tasks) {
-      if (task.kind !== kind) continue;
+      if (calendar ? task.date !== selected : task.kind !== kind) continue;
       if (kind === "booking" && $("dates").value === "upcoming" && (task.date < today || task.status === "Completed")) continue;
-      if (![task.name, task.address, task.service, task.order].some(text => clean(text).includes(term))) continue;
+      if (!calendar && ![task.name, task.address, task.service, task.order].some(text => clean(text).includes(term))) continue;
       const item = node("button", null, "task");
-      const when = node("span", dayLabel(task), "when");
-      when.append(node("small", task.time));
+      const when = node("span", calendar ? task.time : dayLabel(task), "when");
+      if (!calendar) when.append(node("small", task.time));
+      when.append(node("small", duration(task.minutes), "duration"));
       const info = node("span");
-      info.append(node("strong", task.name), node("small", task.service));
+      info.append(node("strong", task.name), node("small", task.kind === "walkthrough" ? "Walkthrough" : task.service));
+      if (task.kind === "walkthrough" && task.service !== "Walkthrough") info.append(node("small",task.service));
+      if (calendar && task.address) info.append(node("small", task.address));
       if (task.status) info.append(node("span", task.status, "tag"));
       item.append(when, info, node("span", "→"));
       item.onclick = () => showTask(task);
       list.append(item);
     }
-    if (!list.childElementCount) list.append(node("p", kind === "booking" ? "No visits match this view." : "No walkthroughs match this view.", "empty"));
+    if (!list.childElementCount) list.append(node("p", calendar ? "No appointments for this day." :
+      kind === "booking" ? "No visits match this view." : "No walkthroughs match this view.", "empty"));
+    if (calendar) {
+      const next = tasks.find(task => task.date > selected && task.status !== "Completed");
+      if (next) {
+        const jump = node("button","Next appointment · " + dayLabel(next) + " →","jump");
+        jump.onclick = () => chooseDay(next.date,true);
+        list.append(jump);
+      }
+    }
   }
   function showTask(task) {
     current = task;
@@ -211,6 +304,7 @@
     $("taskType").textContent = task.kind === "booking" ? "Visit details" : "Walkthrough";
     const info = $("info");
     info.replaceChildren(node("p", [dayLabel(task), task.time, "New York time"].filter(Boolean).join(" · ")));
+    info.append(node("p",duration(task.minutes),"duration"));
     for (const text of [task.service,task.status,task.order && "Order " + task.order,task.notes]) if (text) info.append(node("p", text));
     if (task.address) {
       const link = node("a",task.address);
@@ -233,12 +327,26 @@
       }
       info.append(node("small", "Checklist progress stays in this tab until you reload or sign out."));
     }
-    $("detail").showModal();
-    $("detail").scrollTop = 0;
+    if (!$("detail").open) {
+      $("detail").showModal();
+      $("detail").scrollTop = 0;
+    }
   }
   $("close").onclick = closeTask;
   $("detail").oncancel = closeTask;
   $("visits").onclick = () => { kind = "booking"; render(); };
+  $("calendar").onclick = () => { kind = "calendar"; render(); };
+  $("previous").onclick = () => moveMonth(-1);
+  $("next").onclick = () => moveMonth(1);
+  $("today").onclick = () => chooseDay(dateKey(new Date()),true);
+  $("days").onkeydown = event => {
+    const step = { ArrowLeft:-1, ArrowRight:1, ArrowUp:-7, ArrowDown:7 }[event.key];
+    if (!step || event.altKey || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    const day = calendarDate(selected);
+    day.setUTCDate(day.getUTCDate() + step);
+    chooseDay(calendarKey(day),true);
+  };
   $("walks").onclick = () => { kind = "walkthrough"; render(); };
   $("find").oninput = $("dates").onchange = render;
   $("refresh").onclick = refresh;

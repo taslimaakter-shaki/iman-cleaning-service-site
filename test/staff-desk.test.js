@@ -31,7 +31,8 @@ async function fixture() {
   const shared = require("../api/booking/_shared");
   const messages = [];
   const visits = [
-    { id: "visit_1", client_name: "Example Park", service_label: "Moving Cleaning", schedule: "2030-04-12T14:00:00Z", status: "Confirmed", address: "1 Fictional Ave, Queens", estimate: {payment:{paidCents:1000}} },
+    { id: "visit_1", client_name: "Example Park", service_label: "Moving Cleaning", schedule: "2030-04-12T14:00:00Z", status: "Confirmed", address: "1 Fictional Ave, Queens",
+      estimate: {payment:{paidCents:1000}, teamHours:2.5, manHours:10, cleanerCount:2, calendarReservationHours:3.5, secondVisitSchedule:"2030-04-13T14:00:00Z"} },
     { id: "visit_2", client_name: "Example Lane", service_label: "Recurring Cleaning", schedule: "2030-04-13T16:00:00Z", status: "Confirmed" },
     { id: "visit_3", status: "Cancelled" }
   ];
@@ -185,12 +186,27 @@ async function run() {
     for (const session of [web,native]) {
       const limited = (await tasks(session)).body;
       assert.deepEqual(limited.bookings.map(x=>x.id),[job.taskId]);
+      assert.equal(limited.bookings[0].durationMinutes,150);
       assert.deepEqual(limited.quotes,[]);
     }
     const own = (await tasks(cleaner)).body;
     assert.deepEqual(own.bookings.map(x=>x.id),[job.taskId]);
     assert.deepEqual(own.quotes.map(x=>x.id),[walk.taskId]);
     assert.equal(own.bookings[0].estimate.payment,undefined);
+    assert.equal(own.bookings[0].durationMinutes,150);
+    assert.equal(own.bookings[0].estimate.secondVisitSchedule,"2030-04-13T14:00:00Z");
+    assert.equal(own.bookings[0].estimate.manHours,undefined);
+    const original = await require("../api/booking/_shared").getBooking("visit_1");
+    const saved = original.estimate;
+    for (const [estimate, expected] of [
+      [{hours:"1.75"},105], [{laborHours:5,cleanerCount:2},150],
+      [{manHours:12,cleanerCount:2,secondVisitSchedule:saved.secondVisitSchedule},180],
+      [{calendarReservationHours:4},null], [{teamHours:"invalid"},null]
+    ]) {
+      original.estimate = estimate;
+      assert.equal((await tasks(cleaner)).body.bookings[0].durationMinutes,expected);
+    }
+    original.estimate = saved;
     assert.equal(own.quotes[0].email,undefined);
     assert.equal(own.quotes[0].walkthrough.fields,undefined);
     assert.equal((await admin({operation:"assign",...walk,employeeIds:[]})).status,200);

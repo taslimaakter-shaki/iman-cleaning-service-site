@@ -109,11 +109,24 @@ async function currentEmployee(request) {
   return row;
 }
 
+// teamHours is time on site per visit. The calendar reservation includes a
+// buffer, and labor hours may span multiple cleaners and both visit dates.
+function visitMinutes(estimate = {}) {
+  const positive = value => (typeof value === "string" || typeof value === "number") &&
+    Number.isFinite(Number(value)) && Number(value) > 0;
+  const perVisit = [estimate.teamHours, estimate.hours].find(positive);
+  const labor = [estimate.laborHours, estimate.manHours].find(positive);
+  const hours = perVisit ?? (labor && positive(estimate.cleanerCount)
+    ? labor / estimate.cleanerCount / (estimate.secondVisitSchedule ? 2 : 1) : null);
+  const minutes = Math.round(hours * 60);
+  return Number.isSafeInteger(minutes) && minutes > 0 ? minutes : null;
+}
+
 function bookingView(row) {
   const { arrivalPreference, secondVisitSchedule, orderNumber } = row.estimate || {};
   return {
     id: row.id, orderNumber, clientName: row.client_name, service: row.service, serviceLabel: row.service_label,
-    status: row.status, schedule: row.schedule, address: row.address, notes: row.notes,
+    status: row.status, schedule: row.schedule, durationMinutes: visitMinutes(row.estimate || {}), address: row.address, notes: row.notes,
     estimate: { arrivalPreference: arrivalPreference && {
       windowLabel: arrivalPreference.windowLabel, flexible: arrivalPreference.flexible,
       confirmationStatus: arrivalPreference.confirmationStatus
