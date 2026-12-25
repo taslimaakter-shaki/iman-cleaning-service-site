@@ -2208,6 +2208,7 @@
         </form>
       </section>
       ${staffAssignmentsMarkup("booking", booking.id)}
+      <section class="crm-detail-section" data-visit-quote hidden aria-live="polite"></section>
       <section class="crm-detail-section" data-visit-work="${escapeHtml(booking.id)}">
         <div class="crm-section-heading">
           <div><h3>Cleaner activity</h3><p>Private work times, notes and photos from Staff Desk.</p></div>
@@ -2439,6 +2440,7 @@
     if (!booking) return;
     state.selectedId = id;
     $("[data-booking-detail]").innerHTML = detailMarkup(booking);
+    void loadVisitQuote(booking.id, $("[data-visit-quote]"));
     loadAdditionalApprovals(booking);
     if (!dialog.open) dialog.showModal();
   }
@@ -3008,6 +3010,49 @@
       button.disabled = false;
       toast(error.message, "error");
     }
+  }
+
+  async function loadVisitQuote(taskId, section) {
+    const token = state.token;
+    if (!section || !token) return;
+    try {
+      const data = await api("/api/crm/employees?" + new URLSearchParams({operation:"visit-quote",taskId}),{cache:"no-store"});
+      if (!section.isConnected || state.token !== token || data.status === "unchecked") return;
+      const { original, revised, changes } = data.comparison;
+      const label = {matched:"Everything matches", pending:"Waiting for customer", processing:"Checking card hold", approved:"Customer approved revision",
+        kept:"Customer kept original quote", expired:"Expired · Original quote applies"}[data.status];
+      const describe = q => money(q.total) + " · " + Math.floor(q.minutes / 60) + "h " + q.minutes % 60 + "m";
+      const balance = revised.total - original.total;
+      const billing = data.billing === "declined" && data.status === "pending" ? "Card hold declined. Original booking still applies." :
+        data.status === "processing" ? "Keep the original scope until the card hold is confirmed. Check authorization in Added services." :
+        data.status !== "approved" || data.outdated ? "" :
+        balance > 0 ? ({
+          authorized:money(balance) + " on hold. Collected when you mark this booking complete.",
+          captured:money(balance) + " collected.",
+          capturing:"Collecting the approved increase."
+        }[data.billing] || "Check the payment status before completing the visit.") :
+        balance < 0 ? "Balance reduced by " + money(-balance) + "." : "Payment amount unchanged.";
+      section.hidden = false;
+      section.innerHTML = "<h3>Visit quote · " + escapeHtml(label) + "</h3><p>" + escapeHtml(data.employeeId) +
+        (data.decidedAt ? " · " + escapeHtml(clockTime(data.decidedAt)) : "") + "</p>" +
+        (data.outdated ? "<strong>Booking changed since this check. Verify the scope before service.</strong>" : "") +
+        (data.delivery === "failed" ? "<strong>Review link delivery failed. Contact the customer.</strong>" : "") +
+        "<p>Original " + describe(original) + "</p>" +
+        (changes.length ? "<p>Revised " + describe(revised) + "</p>" : "") +
+        changes.map(c => "<p>" + escapeHtml(c.label) + " · " + escapeHtml(c.before) + " → " + escapeHtml(c.after) + "</p>").join("") +
+        (data.priorities ? "<p><strong>Customer priorities</strong> " + escapeHtml(data.priorities) + "</p>" : "") +
+        (billing ? "<p><strong>" + escapeHtml(billing) + "</strong></p>" : "") +
+        (data.status === "approved" && !data.outdated ? "<p>" + (data.invoice === "sent" ? "Updated invoice emailed." :
+          data.invoice === "preparing" ? "Preparing updated invoice…" : "Check delivery of the updated invoice.") + "</p>" : "");
+      if ((!["pending","processing"].includes(data.status) && data.invoice !== "preparing") || data.outdated) return;
+    } catch {
+      if (!section.isConnected || state.token !== token) return;
+      section.hidden = false;
+      section.textContent = "Visit quote status unavailable. Refresh before confirming extra work.";
+    }
+    setTimeout(() => {
+      if (section.isConnected && dialog.open && state.token === token) void loadVisitQuote(taskId,section);
+    }, 15000);
   }
 
   async function loadCleanerActivity(button) {

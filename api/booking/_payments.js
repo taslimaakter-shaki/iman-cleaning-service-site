@@ -280,6 +280,10 @@ async function captureRemainingBalance({
   if (remaining.status === "captured") {
     return { status: "already_captured", paymentIntentId: remaining.paymentIntentId || "" };
   }
+  if (booking.estimate?.visitRevision && remaining.status === "capture_failed" && remaining.paymentIntentId) {
+    // Reuse the same authorization and idempotency key after a lost capture response.
+    remaining = {...remaining, status:"authorized"};
+  }
   if (remaining.status !== "authorized" || !remaining.paymentIntentId) {
     const authorization = await authorizeRemainingBalance({
       booking,
@@ -294,12 +298,23 @@ async function captureRemainingBalance({
     remaining = currentRemainingState(booking);
   }
 
+  const revision = booking.estimate?.visitRevision;
+  const reduced = revision && revision.totalCents < revision.previousTotalCents;
+  const amount = booking.estimate?.payment?.remainingCents;
+  if (reduced && (!Number.isSafeInteger(amount) || amount <= 0 || amount !== remaining.amountCents ||
+      booking.estimate.payment.totalCents !== revision.totalCents || amount +
+      Number(booking.estimate.payment.paidCents ?? booking.estimate.payment.depositCents) !== revision.totalCents)) {
+    throw Object.assign(new Error("Review the revised balance before capturing payment."), {statusCode:409});
+  }
   try {
     const intent = await stripeCall({
       path: `payment_intents/${encodeURIComponent(remaining.paymentIntentId)}/capture`,
       idempotencyKey: `booking-balance-capture-${booking.id}`,
-      params: { "expand[0]": "latest_charge.payment_method_details" }
+      params: { "expand[0]": "latest_charge.payment_method_details", ...(reduced ? {amount_to_capture:amount} : {}) }
     });
+    if (reduced && (intent.id !== remaining.paymentIntentId || intent.status !== "succeeded" || intent.amount_received !== amount)) {
+      throw new Error("Verify the amount collected for this revised visit.");
+    }
     const capturedAt = now.toISOString();
     const nextRemaining = {
       ...remaining,

@@ -1,4 +1,5 @@
 const handlers = {
+  "visit-quote": () => require("../crm/_visit-quote").customer,
   "checkout-expiry": () => require("./_checkout-expiry"),
   "hosted-cancel": () => require("./_hosted-cancel").handler,
   "additional-work": () => require("./_additional-work"),

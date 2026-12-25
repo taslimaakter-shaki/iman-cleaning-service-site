@@ -84,14 +84,14 @@ function verifyIntent(booking, order, intent) {
   if (customer !== order.stripeCustomerId) throw fail('The saved customer does not match the payment.', 503);
   return intent;
 }
-async function authorize(booking, order) {
+async function authorize(booking, order, { call = stripe, save = patch } = {}) {
   if (['authorized','captured'].includes(order.status)) return order;
   if (order.status !== 'authorizing') throw fail('Remove this unsuccessful addition and review a new quote.');
   if (!order.paymentIntentId && Date.now() - Date.parse(order.createdAt) > 23 * 3600000) throw fail('The authorization result needs a payment-provider review before retrying.');
   let intent;
   try {
-    intent = order.paymentIntentId ? await stripe(`payment_intents/${encodeURIComponent(order.paymentIntentId)}?expand[]=latest_charge`)
-      : await stripe('payment_intents', { method: 'POST', key: `added-service-${order.id}`, params: {
+    intent = order.paymentIntentId ? await call(`payment_intents/${encodeURIComponent(order.paymentIntentId)}?expand[]=latest_charge`)
+      : await call('payment_intents', { method: 'POST', key: `added-service-${order.id}`, params: {
         amount: order.amountCents, currency: 'usd', customer: order.stripeCustomerId, payment_method: order.paymentMethodId,
         confirm: 'true', off_session: 'true', capture_method: 'manual', 'payment_method_types[0]': 'card',
         'expand[0]': 'latest_charge', description: `Added ${order.quote.pkg.serviceLabel} for booking ${booking.id}`,
@@ -100,22 +100,27 @@ async function authorize(booking, order) {
   } catch (error) {
     // A timeout/5xx may still have created a hold. Keep the same operation and
     // idempotency key; never create a second payment to resolve an uncertain one.
-    if (error.intent) intent = typeof error.intent === 'string' ? await stripe(`payment_intents/${encodeURIComponent(error.intent)}?expand[]=latest_charge`) : error.intent;
-    else if (error.definite) return patch(booking, order, {status:'authorization_failed',lastError:'The payment provider rejected the authorization. Remove this attempt and check the saved payment method.'});
-    else { await patch(booking, order, { lastError: 'Authorization could not be confirmed. Retry this same operation; no new charge will be created.' }); throw error; }
+    if (error.intent) intent = typeof error.intent === 'string' ? await call(`payment_intents/${encodeURIComponent(error.intent)}?expand[]=latest_charge`) : error.intent;
+    else if (error.definite && !(order.kind === 'visit_revision' && error.statusCode !== 402)) return save(booking, order, {status:'authorization_failed',lastError:'The payment provider rejected the authorization. Remove this attempt and check the saved payment method.'});
+    else { await save(booking, order, { lastError: 'Authorization could not be confirmed. Retry this same operation; no new charge will be created.' }); throw error; }
   }
   verifyIntent(booking, order, intent);
+  if (order.kind === 'visit_revision' && (
+    !['requires_capture','requires_payment_method','requires_action','canceled'].includes(intent.status) ||
+    (intent.status === 'requires_capture' && (intent.payment_method !== order.paymentMethodId ||
+      intent.amount_capturable !== order.amountCents)))) throw fail('Verify the visit authorization before continuing.', 503);
   if (intent.status !== 'requires_capture' || intent.amount_capturable !== order.amountCents) {
-    return patch(booking, order, { status: 'authorization_failed', paymentIntentId: intent.id,
+    return save(booking, order, { status: 'authorization_failed', paymentIntentId: intent.id,
       lastError: 'The bank did not authorize the hold. No service was confirmed. Remove this attempt and arrange a valid saved payment method.' });
   }
   const card = intent.latest_charge?.payment_method_details?.card || {};
-  return patch(booking, order, { status: 'authorized', paymentIntentId: intent.id, confirmedAt: new Date().toISOString(),
+  return save(booking, order, { status: 'authorized', paymentIntentId: intent.id, confirmedAt: new Date().toISOString(),
     captureBefore: card.capture_before ? new Date(card.capture_before * 1000).toISOString() : '',
     cardBrand: card.brand || '', cardLast4: card.last4 || '', lastError: '' });
 }
 async function confirm(booking, body) {
   let order = getOrder(booking, body.id);
+  if (order?.kind === 'visit_revision') throw fail('Check this authorization from the visit quote.');
   if (!order) {
     assertCanAdd(booking);
     if (body.confirm !== true || !/^[a-f0-9-]{36}$/i.test(body.id || '') || !Number.isFinite(body.expires) || body.expires < Date.now()) throw fail('Review the quote again before confirming.');
@@ -137,6 +142,7 @@ async function confirm(booking, body) {
   return order;
 }
 async function remove(booking, order) {
+  if (order.kind === 'visit_revision' && order.status === 'authorizing') throw fail('Resolve the visit authorization before canceling.');
   if (['canceled','refunded'].includes(order.status)) return order;
   if (order.status === 'authorization_failed' && !order.paymentIntentId) return patch(booking,order,{status:'canceled',canceledAt:new Date().toISOString()});
   if (!order.paymentIntentId) order = await authorize(booking, order);
@@ -175,6 +181,9 @@ async function handle(booking, body) {
   if (body.operation === 'confirm') return { order: await confirm(booking, body) };
   const order = getOrder(booking, body.id);
   if (!order) throw fail('Added service not found.', 404);
+  if (order.kind === 'visit_revision' && body.operation === 'retry' && order.status === 'authorizing') {
+    return require('./_visit-quote').resume(booking, order);
+  }
   if (body.operation === 'retry') return { order: await confirm(booking, body) };
   if (body.operation === 'remove') {
     if (['captured','capturing'].includes(order.status)) throw fail('Use the booking cancellation workflow to refund collected payments.');
@@ -184,4 +193,4 @@ async function handle(booking, body) {
   }
   throw fail('Unknown added-service action.', 400);
 }
-module.exports = { handle, price, prepare, confirm, captureAll, cancelAll, assertCanAdd, verifyIntent, reviewKey };
+module.exports = { authorize, handle, price, prepare, confirm, captureAll, cancelAll, assertCanAdd, verifyIntent, reviewKey };

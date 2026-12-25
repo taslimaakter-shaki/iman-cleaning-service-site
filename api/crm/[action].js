@@ -690,6 +690,11 @@ async function updateStatus(body, request, response) {
   if (status === "Cancelled" && !["iman", "customer"].includes(cancellationSource)) {
     return json(response, 400, { error: "Choose whether Iman Cleaning or the customer cancelled the booking." });
   }
+  if (["Completed","Cancelled"].includes(status) && process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY &&
+      require("./_visit-pricing").eligible(booking)) {
+    await require("../booking/_additional-store").rpc("staff_visit_quote_close",
+      {p_booking:booking.id, p_estimate:booking.estimate});
+  }
   let payment = { status: "not_applicable" };
   let completionReceipt = { status: "not_requested" };
   let additionalWork = { status: "not_requested" };

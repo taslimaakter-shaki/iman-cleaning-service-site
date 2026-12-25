@@ -203,10 +203,12 @@ async function assignedVisit(request, response) {
   }
   if (request.query.operation !== "visit-pdf") {
     const context = { taskId, visit, booking, employeeId:employee.id, session:sessionHash(request), web:isWeb(request) };
+    if (request.query.operation === "visit-quote") return require("./_visit-quote").cleaner(request, response, context, verify);
     return require("./_staff-work").cleaner(request, response, context, verify);
   }
   const { buildCleanerPdf } = require("../booking/_cleaner-pdf");
-  const pdf = await buildCleanerPdf(booking, schedule);
+  const [currentVisit] = await require("./_visit-quote").applied([booking]);
+  const pdf = await buildCleanerPdf(currentVisit, schedule);
   // Permissions can change while loading the booking and rendering the PDF.
   await verify();
   response.statusCode = 200;
@@ -241,8 +243,8 @@ async function staffDesk(request, response) {
       await currentEmployee(request);
       throw db.fail("Only CRM administrators can manage assignments.", 403);
     }
-    if ((request.method === "GET" && ["visit-pdf","visit-work","visit-photo","visit-video"].includes(operation)) ||
-        (request.method === "POST" && operation === "visit-work")) {
+    if ((request.method === "GET" && ["visit-pdf","visit-work","visit-photo","visit-video","visit-quote"].includes(operation)) ||
+        (request.method === "POST" && ["visit-work","visit-quote"].includes(operation))) {
       return await assignedVisit(request, response);
     }
     if (request.method === "GET" && operation === "tasks") {
@@ -259,12 +261,13 @@ async function staffDesk(request, response) {
       for (let offset = 0; offset < ids.length; offset += 5) {
         quotes.push(...await Promise.all(ids.slice(offset, offset + 5).map(getWalkthrough)));
       }
+      const visits = await require("./_visit-quote").applied(bookings);
       const [current, currentAssignments] = await Promise.all([currentEmployee(request), assignedRows(row.id)]);
       if (current.id !== row.id) throw denied();
       const currentBookings = new Set(currentAssignments.filter(task => task.kind === "booking").map(task => task.task_id));
       const currentQuotes = new Set(currentAssignments.filter(task => task.kind === "walkthrough").map(task => task.task_id));
       return json(response, 200, { employeeId: row.id, role: staffRole,
-        bookings: bookings.filter(item => available(item) && currentBookings.has(item.id)).map(bookingView),
+        bookings: visits.filter(item => available(item) && currentBookings.has(item.id)).map(bookingView),
         quotes: quotes.filter(item => item?.walkthrough && available(item) && currentQuotes.has(item.id)).map(walkthroughView) });
     }
     if (request.method !== "POST") return json(response, 405, { error: "Method not allowed." });
@@ -324,6 +327,10 @@ async function staffDesk(request, response) {
 async function adminStaffDesk(request, response) {
   response.setHeader("Cache-Control", "no-store");
   if (request.method === "GET") {
+    if (request.query?.operation === "visit-quote") {
+      checkTask({ kind:"booking", taskId:request.query.taskId });
+      return json(response, 200, await require("./_visit-quote").admin(request.query.taskId));
+    }
     if (["visit-work", "visit-photo", "visit-video"].includes(request.query?.operation)) {
       checkTask({ kind:"booking", taskId: request.query.taskId });
       return require("./_staff-work").admin(request, response);

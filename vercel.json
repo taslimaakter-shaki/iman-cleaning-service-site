@@ -78,6 +78,15 @@
   ],
   "headers": [
     {
+      "source": "/visit-quote(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "private, no-store" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    },
+    {
       "source": "/staff-desk(.*)",
       "headers": [
         { "key": "Cache-Control", "value": "private, no-store" },

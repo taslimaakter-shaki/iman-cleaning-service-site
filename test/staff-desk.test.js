@@ -223,6 +223,9 @@ async function run() {
     assert.equal((await pdf({})).status,401);
     assert.equal((await pdf(web)).status,404);
     for (const session of [web,native,cleaner]) {
+      assert.equal((await desk("visit-quote",null,session,{taskId:job.taskId})).status,404);
+      assert.equal((await desk("visit-quote",{action:"confirm"},session,{taskId:job.taskId})).status,404);
+      assert.equal((await call("employees",{operation:"visit-quote",taskId:job.taskId},null,session)).status,401);
       const empty = await tasks(session);
       assert.equal(empty.status,200);
       assert.deepEqual(empty.body.bookings,[]);

@@ -315,6 +315,7 @@
     calendar:"M4 5h16v16H4z M8 3v4 M16 3v4 M4 10h16 M8 14h2 M14 14h2 M8 17h2",
     pin:"M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z",
     file:"M6 3h8l5 5v13H6z M14 3v6h5 M9 13h7 M9 17h5",
+    verify:"M4 4h16v16H4z M8 12l3 3 6-7",
     refresh:"M20 10a8 8 0 1 0-.8 6 M20 4v6h-6",
     start:"M8 5v14l11-7z", pause:"M8 5v14 M16 5v14", stop:"M6 6h12v12H6z",
     check:"M4 12l5 5L20 6", note:"M13 5H5v15h15v-8 M19 3l2 2-10 10-3 1 1-3z",
@@ -371,6 +372,10 @@
     const message = node("small", "", "error");
     message.setAttribute("role", "alert");
     panel.append(button, message);
+    const check = node("button", "Verify quote", "visitLink");
+    check.prepend(symbol("verify"));
+    check.onclick = () => location.assign("/visit-quote.html?" + new URLSearchParams({taskId:task.taskId, visit:task.visit}));
+    if (task.status !== "Completed" && task.visit === 1) panel.append(check);
     button.onclick = async () => {
       button.disabled = true;
       button.textContent = "Opening PDF…";

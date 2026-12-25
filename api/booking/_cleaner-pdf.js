@@ -53,7 +53,7 @@ function cleanerSections(booking, schedule = booking.schedule) {
     estimate: { arrivalPreference: arrival?.flexible && arrival.confirmationStatus !== "confirmed"
       ? { flexible: true, windowLabel: arrival.windowLabel || "Flexible" } : null }
   };
-  const rows = customerInformation(appointment, { service: booking.service }, confirmed(booking));
+  const rows = customerInformation(appointment, { service: booking.service }, confirmed(booking).filter(o => o.kind !== "visit_revision"));
   // A legacy explicit customer note can be followed by an internal summary.
   const customerNotes = typeof estimate.customerNotes === "string" ? estimate.customerNotes :
     String(booking.notes || "").match(/(?:^|\s)Customer notes:[ \t]*([\s\S]*)/)?.[1]
@@ -81,4 +81,4 @@ function buildCleanerPdf(booking, schedule) {
   });
 }
 
-module.exports = { cleanerSections, buildCleanerPdf };
+module.exports = { cleanerSections, buildCleanerPdf, visitUnit };

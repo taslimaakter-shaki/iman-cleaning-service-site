@@ -1,4 +1,10 @@
 (() => {
+  // Staff Desk and its server use the public questionnaire without starting checkout.
+  if (typeof document === "undefined") {
+    module.exports = options => createScope({ ...options, window: { ImanMovingKitchens: require("./booking-moving-kitchens") } });
+    return;
+  }
+  window.ImanQuoteScope = options => createScope({ ...options, window });
   const form = document.querySelector("[data-booking-form]");
   if (!form) return;
   // Staff quotes reuse this questionnaire, but never enter public checkout.
@@ -1259,6 +1265,10 @@
       button.setAttribute("aria-pressed", String(selected));
     });
   };
+  const { emptyUnitDetails, kitchenExtrasFor, cabinetCounts, validCabinetCounts, cabinetHint, kitchenExtrasError, MAX_ADDITIONAL_ROOMS, otherPetSheddingQuestion, pricingDetailQuestions, HOME_DETAIL_KEYS, PROPERTY_PET_KEYS, CLEANING_STAGES } =
+    createScope({ window, state, value, selectedUnitCount: () => selectedUnitCount(), crmQuoteMode });
+
+  function createScope({ window, state, value, selectedUnitCount, crmQuoteMode = false }) {
   const emptyUnitDetails = () => ({
     bedrooms: "",
     fullBathrooms: "",
@@ -1596,6 +1606,8 @@
     { label: "Appointment", start: 80, end: 93 },
     { label: "Review & book", start: 93, end: 99 }
   ];
+    return { emptyUnitDetails, kitchenExtrasFor, cabinetCounts, validCabinetCounts, cabinetHint, kitchenExtrasError, MAX_ADDITIONAL_ROOMS, otherPetSheddingQuestion, pricingDetailQuestions, HOME_DETAIL_KEYS, PROPERTY_PET_KEYS, CLEANING_STAGES };
+  }
   const isOrganizationPath = () => organizationMode || state.serviceKey === "hourly";
   const atHomeQuestion = () => {
     const current = state.unitDetails[state.currentUnitIndex] || emptyUnitDetails();

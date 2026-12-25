@@ -259,30 +259,35 @@ function buildPaymentReceiptPdf({ booking = null, record, update = null }) {
     infoGrid([
       ["Customer", booking?.client_name || record?.customerName],
       ["Order number", record?.orderNumber || booking?.estimate?.orderNumber || booking?.id],
-      ["Service", update ? "Original service and added services" : booking?.service_label || record?.service],
-      ["Payment type", update ? "Paid amount and separate card hold" : paymentTypeLabel(record?.paymentType)],
-      ["Payment date", formatDateTime(record?.paidAt)],
+      ["Service", update && !update.revisionRows ? "Original service and added services" : booking?.service_label || record?.service],
+      update?.revisionRows ? ["Revised work time", update.workTime] :
+        ["Payment type", update ? "Paid amount and separate card hold" : paymentTypeLabel(record?.paymentType)],
+      update?.revisionRows ? ["Quote approved", formatDateTime(update.approvedAt)] : ["Payment date", formatDateTime(record?.paidAt)],
       ["Payment method", record?.paymentMethod],
       ["Service date", appointment.date],
       ["Estimated arrival time", appointment.time]
     ].filter(([, value]) => value));
     fullInfoRow("Booking reference", record?.quoteId || booking?.id || "");
 
-    sectionTitle("Itemized Pricing - Before Tax");
-    moneyRows(update?.pricingRows || pricingRows(booking, record));
+    if (update?.revisionRows) {
+      sectionTitle("Approved quote revision");
+      moneyRows(update.revisionRows, { highlight: new Set(["Revised total including tax and discounts"]) });
+    } else {
+      sectionTitle("Itemized Pricing - Before Tax");
+      moneyRows(update?.pricingRows || pricingRows(booking, record));
 
-    sectionTitle("Service Price Calculation");
-    moneyRows([
-      ["Service subtotal", record?.subtotalBeforeTax],
-      [discountLabel, record?.discountAmount],
-      [record?.arrivalDiscountLabel || "Flexible arrival discount", record?.arrivalDiscountAmount],
-      ...(update?.discountRows || []),
-      ["Discounted subtotal", record?.discountedSubtotalBeforeTax],
-      ["NY sales tax (8.875%)", record?.salesTax],
-      [record?.manualDiscountLabel || "Manual discount (after tax)", record?.manualDiscountAmount],
-      ["Final service price", record?.totalAmount]
-    ], { highlight: new Set(["Final service price"]) });
-
+      sectionTitle("Service Price Calculation");
+      moneyRows([
+        ["Service subtotal", record?.subtotalBeforeTax],
+        [discountLabel, record?.discountAmount],
+        [record?.arrivalDiscountLabel || "Flexible arrival discount", record?.arrivalDiscountAmount],
+        ...(update?.discountRows || []),
+        ["Discounted subtotal", record?.discountedSubtotalBeforeTax],
+        ["NY sales tax (8.875%)", record?.salesTax],
+        [record?.manualDiscountLabel || "Manual discount (after tax)", record?.manualDiscountAmount],
+        ["Final service price", record?.totalAmount]
+      ], { highlight: new Set(["Final service price"]) });
+    }
     sectionTitle(update ? "Payments and Holds" : "Payment Applied");
     moneyRows(update?.paymentRows || [
       [record?.paymentType === "deposit_25" ? "Deposit received" : "Amount received", paidAmount],
