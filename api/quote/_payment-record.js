@@ -1,5 +1,4 @@
-const fs = require("node:fs");
-const path = require("node:path");
+const { serviceAgreementPdf } = require("../booking/_service-agreement-pdf");
 const { staffingOptions } = require("../booking/_staffing-options");
 const inspection = require("../booking/_inspection-policy");
 const bookingDiscountName = require("../../booking-discount-names");
@@ -130,11 +129,6 @@ function stripeTime(seconds) {
   return new Date(value * 1000).toISOString();
 }
 
-function agreementTime(value, fallbackSeconds) {
-  const cleaned = cleanText(value);
-  return cleaned || stripeTime(fallbackSeconds);
-}
-
 function extractDriveFolderId(link) {
   const value = String(link || "");
   const match = value.match(/\/folders\/([^/?#]+)/);
@@ -198,8 +192,9 @@ function buildRecord({ session, siteUrl, source = "success_page" }) {
     checkoutSessionId: session.id,
     paymentIntentId: cleanText(paymentIntent?.id || session.payment_intent),
     paidAt: stripeTime(paymentIntent?.created || session.created),
-    agreementAcceptedAt: agreementTime(metadata.agreement_accepted_at || metadata.agreement_signed_at, session.created),
-    agreementSignature: cleanText(metadata.agreement_signature),
+    agreementAcceptedAt: cleanText(metadata.agreement_accepted_at || metadata.agreement_signed_at),
+    agreementSignedAt: cleanText(metadata.agreement_signed_at),
+    agreementSignature: cleanText(metadata.agreement_signature || metadata.agreement_signed_name),
     agreementVersion: cleanText(metadata.agreement_version),
     agreementIp: cleanText(metadata.agreement_ip),
     agreementUrl,
@@ -424,20 +419,7 @@ function selectedServiceDetailsUrl(record, booking) {
   return `${site}/services-hub.html`;
 }
 
-function serviceAgreementPdf(version) {
-  // Manual confirmations may have no recorded version. Never substitute newer terms for a known older agreement.
-  const file = path.join(__dirname, "../../assets/agreements/2026-12-20-service-agreement-v5.pdf");
-  if ((version || inspection.AGREEMENT_VERSION) !== path.basename(file, ".pdf")) return null;
-  try {
-    return fs.readFileSync(file);
-  } catch (error) {
-    // A packaging error must not block the booking confirmation or receipt.
-    console.error("Could not attach the service agreement PDF", error.code);
-    return null;
-  }
-}
-
-function buildCustomerEmail({ record, booking = null, invoicePdf, confirmationPdf, managementUrl }) {
+async function buildCustomerEmail({ record, booking = null, invoicePdf, confirmationPdf, managementUrl }) {
   if (!record.customerEmail) return null;
   const inspectionNotice = inspection.inspectionNotice(booking?.estimate, record);
   const inspectionTitle = inspection.inspectionHeading(booking?.estimate);
@@ -485,7 +467,7 @@ function buildCustomerEmail({ record, booking = null, invoicePdf, confirmationPd
     : hasRemainingBalance
       ? externalPayment ? "The remaining balance is payable separately after service. No automatic card hold or charge will be made." : "The remaining balance is due according to your accepted booking agreement."
       : "Your service has been paid in full.";
-  const agreementPdf = serviceAgreementPdf(inspection.agreementVersion(booking?.estimate, record));
+  const agreementPdf = await serviceAgreementPdf(booking?.estimate, record);
   const attachments = [
     { label: "booking record", name: `Iman-Cleaning-Booking-Record-${safeAttachmentName(record.quoteId)}.pdf`, data: confirmationPdf },
     { label: "payment receipt", name: "Iman-Cleaning-Payment-Receipt.pdf", data: invoicePdf },
@@ -816,7 +798,7 @@ async function sendPaymentRecordForSession({ session, siteUrl, source = "success
       raw: email.raw
     }
   });
-  const customerEmail = buildCustomerEmail({ record, booking, invoicePdf, confirmationPdf, managementUrl });
+  const customerEmail = await buildCustomerEmail({ record, booking, invoicePdf, confirmationPdf, managementUrl });
   const customerSent = customerEmail
     ? await gmail.users.messages.send({
       userId: "me",

@@ -399,7 +399,9 @@ After successful payment, the system can send:
 
 Reminder wording is built in `api/booking/_notifications.js`. Email uses Gmail API. Text messages use Twilio.
 
-Online and manually confirmed bookings share `buildCustomerEmail` in `api/quote/_payment-record.js`. When the agreement changes, export the approved `agreement.html` as `assets/agreements/<agreement-version>.pdf`, update the file path in `serviceAgreementPdf`, and verify the PDF against the page before updating the fingerprints in `test/booking-confirmation-pdf.test.js`. Confirmations with no version use the current copy. A booking with a different recorded version never receives the newer terms in its place.
+Online and manually confirmed bookings share `buildCustomerEmail` in `api/quote/_payment-record.js`. The email attachment shows the customer's typed electronic signature and the recorded acceptance time in New York time. Each copy is prepared in memory. The public template stays unsigned. A missing signature or timestamp leaves the copy unsigned, as does a staff note documenting offline acceptance.
+
+When the agreement changes, export the approved `agreement.html` as `assets/agreements/<agreement-version>.pdf`. Update the template path in `api/booking/_service-agreement-pdf.js` and check that the final page has space for the signature above the footer. Verify the PDF against the page before updating the fingerprints in `test/booking-confirmation-pdf.test.js`. Confirmations with no version use the current copy. A booking with a different recorded version never receives the newer terms in its place.
 
 The reminder job is protected by `CRON_SECRET`. This prevents an unauthorized visitor from manually triggering reminders.
 

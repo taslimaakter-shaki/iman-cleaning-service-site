@@ -49,8 +49,8 @@ async function send(booking,payment,channel) {
   if (payment.newlyConfirmed) {
     const invoicePdf=await buildPaymentReceiptPdf({booking,record});
     const confirmationPdf=await buildBookingConfirmationPdf({booking,record});
-    const email=require('../quote/_payment-record').buildCustomerEmail({booking,
-      record:{...record,paidAmount:money(payment.cumulativePaidCents)},invoicePdf,confirmationPdf,managementUrl:''});
+    const email=await require('../quote/_payment-record').buildCustomerEmail({booking,
+      record:{...record,agreementSource:payment.agreementSource,paidAmount:money(payment.cumulativePaidCents)},invoicePdf,confirmationPdf,managementUrl:''});
     const {gmail}=require('../quote/_shared').getGoogleClients();
     const sent=await gmail.users.messages.send({userId:'me',requestBody:{raw:email.raw}});
     return {status:'sent',messageId:sent.data.id,sentAt:new Date().toISOString()};

@@ -319,7 +319,7 @@ const record = {
     fs.mkdirSync(path.dirname(receiptOutputPath), { recursive: true });
     fs.writeFileSync(receiptOutputPath, receiptPdf);
   }
-  const email = buildCustomerEmail({
+  const email = await buildCustomerEmail({
     record: emailRecord,
     booking: emailBooking,
     invoicePdf: receiptPdf,
@@ -377,8 +377,8 @@ const record = {
     assert.ok(Buffer.from(body, "base64").equals(expected), filename);
   }
   const quoteRecord = { ...emailRecord, agreementVersion: AGREEMENT_VERSION };
-  assert.equal(buildCustomerEmail({ record: quoteRecord }).agreementPdfAttached, true);
-  const legacyEmail = buildCustomerEmail({ record: quoteRecord, booking, invoicePdf: receiptPdf, confirmationPdf: pdf });
+  assert.equal((await buildCustomerEmail({ record: quoteRecord })).agreementPdfAttached, true);
+  const legacyEmail = await buildCustomerEmail({ record: quoteRecord, booking, invoicePdf: receiptPdf, confirmationPdf: pdf });
   const legacyBody = Buffer.from(legacyEmail.raw, "base64url").toString();
   assert.equal(legacyEmail.agreementPdfAttached, false);
   assert.doesNotMatch(legacyBody, /IMAN-Service-Agreement\.pdf/);

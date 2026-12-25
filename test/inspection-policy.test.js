@@ -109,13 +109,13 @@ change({ target: checkbox });
 assert.equal(state.inspectionAcknowledgment, null);
 assert.equal(validate(), false);
 
-function documents(estimate, version) {
+async function documents(estimate, version) {
   const booking = { id: "BK-TEST", client_name: "Test Customer", email: "test@example.test",
     service_label: "Deep Cleaning", schedule: "2030-09-17T12:00:00Z", estimate };
   const record = { quoteId: booking.id, customerName: booking.client_name, customerEmail: booking.email,
     service: booking.service_label, agreementVersion: version, paidAmount: "$50.00", totalAmount: "$200.00" };
   const sections = buildSections({ booking, record });
-  const confirmation = Buffer.from(buildCustomerEmail({ booking, record }).raw, "base64url").toString();
+  const confirmation = Buffer.from((await buildCustomerEmail({ booking, record })).raw, "base64url").toString();
   const reminder = buildReminderEmail(booking, "twenty_four_hours");
   return {
     rows: sections.find(section => section.title === "Final inspection")?.rows,
@@ -124,12 +124,13 @@ function documents(estimate, version) {
     rescheduling: JSON.stringify(sections.find(section => section.title === "Rescheduling and cancellation policy"))
   };
 }
+(async () => {
 for (const inspectionAvailable of ["yes", "no"]) {
-  const { rows, copy, rescheduling } = documents({ agreementVersion: AGREEMENT_VERSION, inspectionAvailable });
-  const beforeDishwasherChange = documents({ agreementVersion: "2026-12-19-service-agreement-v3", inspectionAvailable });
+  const { rows, copy, rescheduling } = await documents({ agreementVersion: AGREEMENT_VERSION, inspectionAvailable });
+  const beforeDishwasherChange = await documents({ agreementVersion: "2026-12-19-service-agreement-v3", inspectionAvailable });
   assert.deepEqual(beforeDishwasherChange.rows, rows);
   assert.match(beforeDishwasherChange.rescheduling, /included in the Service Agreement/);
-  const earlier = documents({ agreementVersion: "2026-12-19-inspection-reclean-v2", inspectionAvailable });
+  const earlier = await documents({ agreementVersion: "2026-12-19-inspection-reclean-v2", inspectionAvailable });
   assert.deepEqual(earlier.rows, rows);
   assert.match(earlier.rescheduling, /included in the Service Agreement/);
   for (const message of earlier.copy) assert.match(message, /within 24 hours of service completion/);
@@ -147,15 +148,15 @@ for (const inspectionAvailable of ["yes", "no"]) {
     assert.match(message, /within 24 hours of service completion/);
     assert.match(message, /No full or partial refunds will be issued/);
   }
-  const original = documents({ agreementVersion: PREVIOUS_VERSION, inspectionAvailable });
+  const original = await documents({ agreementVersion: PREVIOUS_VERSION, inspectionAvailable });
   assert.match(original.rescheduling, /included in the Service Agreement/);
   for (const text of [...original.copy, original.rows[1][1]]) {
     assert.match(text, inspectionAvailable === "yes" ? /inspect the work with our team/ : /No refunds are issued for missed spots/);
     assert.doesNotMatch(text, /No full or partial refunds/);
   }
 }
-for (const legacy of [documents({}), documents({ agreementVersion: previous }, AGREEMENT_VERSION),
-  documents({ agreementAcceptance: { version: previous }, agreementVersion: AGREEMENT_VERSION })]) {
+for (const legacy of [await documents({}), await documents({ agreementVersion: previous }, AGREEMENT_VERSION),
+  await documents({ agreementAcceptance: { version: previous }, agreementVersion: AGREEMENT_VERSION })]) {
   assert.equal(legacy.rows, undefined);
   for (const message of legacy.copy) assert.doesNotMatch(message, /Final inspection|missed spots/);
 }
@@ -166,7 +167,7 @@ const render = vm.runInNewContext(crm.slice(crm.indexOf("  function cleaningPref
 });
 const guaranteeAck = {version: AGREEMENT_VERSION, policyVersion: POLICY_VERSION, acknowledgedAt: "2026-12-19T17:35:00.000Z"};
 const current = {cleaningPriorities:["Kitchen"], agreementAcceptance:{version:AGREEMENT_VERSION, inspectionAcknowledgment:guaranteeAck}};
-const latest = documents(current);
+const latest = await documents(current);
 assert.equal(latest.rows, undefined);
 assert.equal(latest.guaranteeRows.length, 1);
 for (const text of [...latest.copy, latest.guaranteeRows[0][1]]) {
@@ -183,7 +184,7 @@ for (const [answer,label] of [["yes","Yes"],["no","No"],["unsure","I'm not sure 
   const ack = {answer, version: AGREEMENT_VERSION, policyVersion: WALKTHROUGH_POLICY_VERSION, acknowledgedAt: "2026-12-19T17:35:00.000Z"};
   const estimate = { inspectionAvailable:answer, cleaningPriorities:["Floors"], customerNotes:"<example>",
     agreementAcceptance:{version:AGREEMENT_VERSION, inspectionAcknowledgment:ack} };
-  const {rows,copy}=documents(estimate);
+  const {rows,copy}=await documents(estimate);
   assert.deepEqual(rows[0], [QUESTION, label]);
   assert.match(inspectionNotice(estimate), /within 24 hours/);
   for (const text of [...copy,rows[1][1]]) {
@@ -196,8 +197,9 @@ for (const [answer,label] of [["yes","Yes"],["no","No"],["unsure","I'm not sure 
   if (answer==="unsure") assert.match(markup,/Not sure yet/);
   assert.equal(render({estimate:{}}),"");
 }
-const custom = documents({}, AGREEMENT_VERSION);
+const custom = await documents({}, AGREEMENT_VERSION);
 assert.equal(custom.rows.length, 1, "Custom agreements must not invent a Yes or No response");
 assert.match(custom.rows[0][1], /will not be available for a final walkthrough/);
 assert.equal(custom.rows[0][1].split("Complimentary recleaning").length, 2);
 console.log("Guarantee checkbox, historical walkthrough answers, emails, PDF rows and earlier agreement versions passed.");
+})().catch(error => { console.error(error); process.exitCode = 1; });
