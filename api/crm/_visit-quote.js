@@ -2,7 +2,7 @@ const crypto = require("node:crypto");
 const db = require("../booking/_additional-store");
 const { json, readJsonBody, getBooking } = require("../booking/_shared");
 const { cleanerSections } = require("../booking/_cleaner-pdf");
-const { notify } = require("./_visit-messages");
+const { notify, sendAcknowledgment } = require("./_visit-messages");
 const pricing = require("./_visit-pricing");
 const billing = require("./_visit-billing");
 const table = "staff_visit_quotes";
@@ -18,9 +18,11 @@ const repository = {
     const result = await db.rpc("staff_visit_quote_transition", args);
     return Array.isArray(result) ? result[0] : result;
   },
-  async invoice(id, status) {
+  // The approval transition reserves this legacy field as "preparing".
+  // Prefix new delivery results to distinguish them from historical invoices.
+  async recordAcknowledgment(id, status) {
     await db.request(table + "?booking_id=eq." + encodeURIComponent(id) + "&invoice_status=eq.preparing",
-      {method:"PATCH", body:JSON.stringify({invoice_status:status})});
+      {method:"PATCH", body:JSON.stringify({invoice_status:"ack_" + status})});
   },
   async delivered(id, status) {
     await db.request(table + "?booking_id=eq." + encodeURIComponent(id) + "&delivery=eq.sending",
@@ -51,19 +53,19 @@ function customerComparison({ original, revised, grease, changes }) {
 }
 function create({store = repository, send = notify, lookup = getBooking, stripe, deliver, syncCalendar} = {}) {
   async function finish(row) {
-    // Only the winner of the database transition can dispatch this invoice.
-    // Provider or delivery failures must never re-run an approved payment.
-    let invoice = "failed";
+    // Only the winning approval sends this email. The paid invoice belongs
+    // exclusively to the completion flow. Never retry a payment on email failure.
+    let acknowledgment = "failed";
     try {
       const fresh = await lookup(row.booking_id);
       if (open(fresh) && pricing.fingerprint(fresh) === row.version) {
-        invoice = await billing.sendInvoice(fresh, row, deliver);
+        acknowledgment = await sendAcknowledgment(fresh, row.version, deliver);
         if (syncCalendar) await syncCalendar(fresh);
         else await require("../booking/_shared").updateBookingGoogleCalendar(fresh, "reschedule", {notifyCustomer:false});
       }
     } catch { /* Surface the delivery state to the office separately. */ }
-    await store.invoice(row.booking_id,invoice).catch(() => {});
-    return {...row,invoice_status:invoice};
+    await store.recordAcknowledgment(row.booking_id,acknowledgment).catch(() => {});
+    return {...row,invoice_status:"ack_" + acknowledgment};
   }
   async function resolve(booking, row) {
     try {
@@ -158,7 +160,7 @@ function create({store = repository, send = notify, lookup = getBooking, stripe,
     const plan = status === "pending" ? billing.plan(booking, row) :
       status === "approved" ? (row.order_id ? "hold" : comparison.revised.total < comparison.original.total ? "reduce" : "same") : null;
     return {status, comparison:customerComparison(comparison), priorities, expiresAt, service:booking.service_label,
-      plan, invoiceSent:row.invoice_status === "sent"};
+      plan, acknowledgmentSent:row.invoice_status === "ack_sent"};
   }
   return { staff, customer, resume };
 }
@@ -181,7 +183,7 @@ async function admin(id) {
   if (!row) return {status:"unchecked"};
   const booking = await getBooking(id);
   const order = booking?.estimate?.addedServices?.find(o => o.id === row.order_id);
-  return {...detail(row), employeeId:row.employee_id, invoice:row.invoice_status,
+  return {...detail(row), employeeId:row.employee_id, approvalEmail:row.invoice_status?.replace(/^ack_/, ""),
     billing:row.payment_failed ? "declined" : order?.status, outdated:!booking || pricing.fingerprint(booking) !== row.version};
 }
 

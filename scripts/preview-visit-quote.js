@@ -19,7 +19,7 @@ for (const kind of Object.keys(require("../booking-conditions").definitions)) {
 }
 const types = {".html":"text/html", ".js":"application/javascript", ".css":"text/css", ".jpg":"image/jpeg", ".png":"image/png", ".svg":"image/svg+xml"};
 async function start() {
-  const {staff,service,sent,bookings,reset,invoices,work,store} = await fixture();
+  const {staff,service,sent,bookings,reset,acknowledgments,work,store} = await fixture();
   const current = async id => effective(bookings.get(id),await store.find("booking_id",id));
   await reset("sample-review");
   await reset("sample-discount");
@@ -64,7 +64,7 @@ async function start() {
       }
       if (filename === "sample-message") {
         const {message,token} = sent.get(id) || {};
-        return json(res,200,{message,token,invoice:invoices.has(id)});
+        return json(res,200,{message,token,acknowledged:acknowledgments.has(id)});
       }
       if (filename === "messages" && sent.has(id)) {
         const {token} = sent.get(id);
@@ -72,9 +72,9 @@ async function start() {
         res.setHeader("Content-Type","text/html; charset=utf-8");
         return res.end(messagePreview(buildMessages(link,bookings.get(id).client_name),link));
       }
-      if (filename === "sample-invoice" && invoices.has(id)) {
-        res.setHeader("Content-Type","application/pdf");
-        return res.end(invoices.get(id).pdf);
+      if (filename === "sample-acknowledgment" && acknowledgments.has(id)) {
+        res.setHeader("Content-Type","text/html; charset=utf-8");
+        return res.end(messagePreview(acknowledgments.get(id)));
       }
       if (filename === "api/crm/staff-desk") {
         switch (url.searchParams.get("operation")) {
@@ -117,8 +117,9 @@ function messagePreview({subject,sms,html},link) {
   article{white-space:pre-line;overflow-wrap:anywhere;background:#e3ecea;padding:18px;border-radius:22px 22px 22px 4px;margin-top:20px}
   @media(max-width:760px){main{display:block;padding:22px 4%}section+section{margin-top:30px}section>div{padding-inline:0!important}}
   </style><header>IMAN · Local preview &nbsp; / &nbsp; No messages or payments will be sent</header>
-  <main><section><h2>Text message</h2><span class="from">IMAN Cleaning</span>
-  <article>${sms.split(link).map(escape).join('<a href="' + escape(link) + '">Open sample review link</a>')}</article></section>
+  ${sms ? `<main><section><h2>Text message</h2><span class="from">IMAN Cleaning</span>
+  <article>${sms.split(link).map(escape).join('<a href="' + escape(link) + '">Open sample review link</a>')}</article></section>` :
+    '<main style="display:block;max-width:660px">'}
   <section><h2>Email</h2><span class="from">${escape(subject)}</span>${body}</section></main></html>`;
 }
 function previewClock() {
@@ -140,7 +141,7 @@ function previewBar() {
     '<option value="sample-deep">Deep cleaning</option><option value="sample-review">Example revision</option>' +
     '<option value="sample-discount">5% discount</option>' +
     '<option value="sample-move">Moving</option><option value="sample-recurring">Two floors</option>' +
-    '<option value="sample-post">Post-construction</option></select><a id="switch" hidden></a><a id="messages" hidden target="_blank">Preview text and email</a><a id="sample-invoice" hidden target="_blank">Preview invoice</a><button>Reset</button></div>';
+    '<option value="sample-post">Post-construction</option></select><a id="switch" hidden></a><a id="messages" hidden target="_blank">Preview text and email</a><a id="sample-acknowledgment" hidden target="_blank">Preview confirmation email</a><button>Reset</button></div>';
   const select = demo.querySelector("select");
   if (location.hash) {
     const tools = document.createElement("details");
@@ -159,12 +160,12 @@ function previewBar() {
   async function update() {
     const item = await (await fetch("/sample-message" + q)).json();
     const link = document.getElementById("switch");
-    const invoice = document.getElementById("sample-invoice");
+    const acknowledgment = document.getElementById("sample-acknowledgment");
     const messages = document.getElementById("messages");
     messages.hidden = !item.token;
     messages.href = "/messages" + q;
-    invoice.hidden = !item.invoice;
-    invoice.href = "/sample-invoice" + q;
+    acknowledgment.hidden = !item.acknowledged;
+    acknowledgment.href = "/sample-acknowledgment" + q;
     if (location.hash || item.token) {
       link.hidden = false;
       link.href = "/" + q + (location.hash ? "" : "&view=customer#" + item.token);

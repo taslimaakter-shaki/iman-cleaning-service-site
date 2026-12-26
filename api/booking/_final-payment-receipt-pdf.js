@@ -1,5 +1,6 @@
 const PDFDocument = require("pdfkit");
 const bookingDiscountName = require("../../booking-discount-names");
+const { approvedDetails } = require("./_visit-invoice");
 
 const COLORS = {
   ink: "#16363d",
@@ -96,7 +97,18 @@ function buildFinalPaymentReceiptPdf({ booking }) {
   const addedModel = require('./_added-services-model');
   const addedOrders = addedModel.confirmed(booking);
   if (addedOrders.some(order => order.status !== 'captured')) throw new Error('Collect all added-service payments before issuing a paid invoice.');
+  return approvedDetails(booking, addedOrders).then(visit => renderInvoice(booking, addedOrders, visit));
+}
+
+function renderInvoice(booking, addedOrders, visit, additionalWork = []) {
   const addedSummary = addedOrders.length ? require('./_added-service-documents').summary(booking) : null;
+  const otherOrders = addedOrders.filter(order => order.kind !== "visit_revision");
+  const extras = otherOrders.map(order => ({label:order.quote.pkg.serviceLabel, amount:order.amountCents}));
+  for (const {order, total} of additionalWork) {
+    const hours = Number((order.total_minutes / 60 / order.team_members).toFixed(2));
+    extras.push({label:"Additional cleaning", amount:total,
+      detail:`${order.team_members} cleaner${order.team_members === 1 ? "" : "s"} x ${hours} hr each at ${money(order.hourly_rate_cents || 8000)} per hour`});
+  }
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({
       size: "LETTER",
@@ -119,6 +131,7 @@ function buildFinalPaymentReceiptPdf({ booking }) {
     const bottomLimit = doc.page.height - 64;
     const estimate = booking?.estimate || {};
     const payment = estimate.payment || {};
+    const latestWork = additionalWork.at(-1)?.order;
     const originalAmounts = receiptAmounts(booking);
     const amounts = { ...originalAmounts };
     for (const order of addedOrders) {
@@ -129,6 +142,11 @@ function buildFinalPaymentReceiptPdf({ booking }) {
       amounts.subtotalCents = addedSummary.subtotal;
       amounts.discountedSubtotalCents = addedSummary.discountedSubtotal;
       amounts.taxCents = addedSummary.tax;
+    }
+    for (const work of additionalWork) {
+      amounts.totalCents += work.total;
+      amounts.paidCents += work.total;
+      amounts.taxCents += work.tax;
     }
 
     const drawPageBrand = () => {
@@ -144,11 +162,11 @@ function buildFinalPaymentReceiptPdf({ booking }) {
       }
     };
     const sectionTitle = (title) => {
-      ensureSpace(26);
-      doc.y += 4;
+      ensureSpace(32);
+      doc.y += visit ? 12 : 4;
       doc.fillColor(COLORS.ink).font("Helvetica-Bold").fontSize(10.5)
         .text(safeText(title), left, doc.y, { width, lineBreak: false });
-      doc.y += 14;
+      doc.y += visit ? 7 : 14;
       doc.moveTo(left, doc.y).lineTo(right, doc.y).strokeColor(COLORS.line).lineWidth(0.7).stroke();
       doc.y += 2;
     };
@@ -197,7 +215,7 @@ function buildFinalPaymentReceiptPdf({ booking }) {
     };
 
     drawPageBrand();
-    doc.fillColor(COLORS.ink).font("Helvetica-Bold").fontSize(19).text("Final Paid Invoice");
+    doc.fillColor(COLORS.ink).font("Helvetica-Bold").fontSize(19).text("Final Paid Invoice", left, doc.y);
     doc.moveDown(0.2);
     const paidBoxY = doc.y;
     doc.rect(left, paidBoxY, width, 50).fillAndStroke(COLORS.paleGreen, COLORS.green);
@@ -215,26 +233,40 @@ function buildFinalPaymentReceiptPdf({ booking }) {
     infoGrid([
       ["Customer", booking?.client_name],
       ["Order number", estimate.orderNumber || booking?.id],
-      ["Service", addedOrders.length ? 'Original service and added services' : booking?.service_label || booking?.service || "Cleaning service"],
+      ["Service", otherOrders.length ? 'Original service and added services' : booking?.service_label || booking?.service || "Cleaning service"],
       ["Service status", "Completed"],
-      ["Final payment date", formatDate(payment.completedPaymentAt || payment.remaining?.capturedAt, true)],
-      ["Payment method", paymentMethodLabel(booking)],
+      ["Final payment date", formatDate(latestWork?.paid_at || payment.completedPaymentAt || payment.remaining?.capturedAt, true)],
+      [latestWork ? "Final payment method" : "Payment method", latestWork
+        ? (latestWork.card_last4 ? `${latestWork.card_brand || "Card"} ending in ${latestWork.card_last4}` : "")
+        : paymentMethodLabel(booking)],
       ["Service date", formatDate(booking?.schedule)],
       ["Completion status", "Paid in full"]
     ].filter(([, value]) => value));
     fullInfoRow("Booking reference", booking?.id || "");
 
-    if (addedOrders.length) {
+    if (visit) {
+      sectionTitle("Cleaning Plan");
+      moneyRows([
+        ["Original booking including tax", money(visit.original)],
+        ["Approved changes including tax (see page 2)", signedMoney(visit.approved - visit.original)],
+        ...(extras.length ? [["Additional services including tax (see page 2)", money(amounts.totalCents - visit.approved)]] : [])
+      ]);
+    } else if (addedOrders.length) {
       sectionTitle('Itemized Pricing - Before Tax');
       moneyRows(addedSummary.pricingRows);
     }
     sectionTitle("Service Price Calculation");
-    moneyRows([
+    const serviceRows = visit ? [
+      ["Service subtotal" + (visit.discount || addedSummary?.discountRows.length ? " after discounts" : ""), money(amounts.totalCents - amounts.taxCents)]
+    ] : [
       ["Service subtotal", money(amounts.subtotalCents)],
       [amounts.discount.label, amounts.discount.amountCents ? `-${money(amounts.discount.amountCents)}` : ""],
       [amounts.arrivalDiscount?.label || "", amounts.arrivalDiscount?.amountCents ? `-${money(amounts.arrivalDiscount.amountCents)}` : ""],
       ...(addedSummary?.discountRows || []),
       ["Discounted subtotal", amounts.discount.amountCents || amounts.arrivalDiscount?.amountCents || addedSummary?.discountRows.length ? money(amounts.discountedSubtotalCents) : ""],
+    ];
+    moneyRows([
+      ...serviceRows,
       ["NY sales tax (8.875%)", money(amounts.taxCents)],
       ["Final service price", money(amounts.totalCents)]
     ], new Set(["Final service price"]));
@@ -244,10 +276,18 @@ function buildFinalPaymentReceiptPdf({ booking }) {
     moneyRows([
       [depositPayment ? "Deposit previously paid" : "Payment previously received", money(depositPayment ? amounts.depositCents : originalAmounts.paidCents)],
       [payment.provider === "external" ? "Remaining balance received" : "Final payment charged", depositPayment ? money(amounts.finalPaymentCents) : ""],
-      ...addedOrders.map(order => [`Added ${order.quote.pkg.serviceLabel} payment`, money(order.amountCents)]),
+      ...addedOrders.filter(order => !visit || order.kind === "visit_revision").map(order =>
+        [order.kind === "visit_revision" ? "Payment for approved changes" : `Added ${order.quote.pkg.serviceLabel} payment`, money(order.amountCents)]),
+      ...(visit && extras.length ? [["Payments for additional services", money(amounts.totalCents - visit.approved)]] : []),
       ["Total paid", money(amounts.paidCents)],
       ["Remaining balance", "$0.00"]
     ], new Set(["Total paid", "Remaining balance"]));
+
+    if (visit) {
+      doc.addPage();
+      drawPageBrand();
+      drawVisitDetails({doc, visit, booking, extras, left, right, width, bottomLimit, drawPageBrand, sectionTitle, moneyRows, ensureSpace});
+    }
 
     const range = doc.bufferedPageRange();
     for (let index = range.start; index < range.start + range.count; index += 1) {
@@ -266,4 +306,102 @@ function buildFinalPaymentReceiptPdf({ booking }) {
   });
 }
 
-module.exports = { buildFinalPaymentReceiptPdf, receiptAmounts };
+function signedMoney(cents, showPlus = true) {
+  return (cents < 0 ? "-" : cents && showPlus ? "+" : "") + money(Math.abs(cents));
+}
+
+function duration(minutes) {
+  const hours = Math.floor(minutes / 60), rest = minutes % 60;
+  return [hours && hours + " hr", rest && rest + " min"].filter(Boolean).join(" ") || "0 min";
+}
+
+function drawVisitDetails({doc, visit, booking, extras, left, right, width, bottomLimit, drawPageBrand, sectionTitle, moneyRows, ensureSpace}) {
+  const change = visit.approved - visit.original;
+  const minutes = visit.approvedMinutes - visit.originalMinutes;
+  const title = "Approved Cleaning Changes";
+  const text = (value, x, y, w, size, bold = false, color = COLORS.ink, align = "left") =>
+    doc.fillColor(color).font(bold ? "Helvetica-Bold" : "Helvetica").fontSize(size)
+      .text(safeText(value), x, y, { width:w, align });
+  text(title, left, doc.y, width, 19, true);
+  text("You approved these changes after the walkthrough. They are included in the total paid on page 1.",
+    left, doc.y + 6, width, 10, false, COLORS.muted);
+  const reference = [booking.client_name, "Order " + (booking.estimate.orderNumber || booking.id),
+    formatDate(booking.schedule)].filter(Boolean).join("   |   ");
+  text(reference, left, doc.y + 8, width, 9, true, COLORS.teal);
+
+  const top = doc.y + 20, col = width / 3;
+  const summary = [
+    ["ORIGINAL PLAN", money(visit.original), duration(visit.originalMinutes) + " scheduled"],
+    ["APPROVED PLAN", money(visit.approved), duration(visit.approvedMinutes) + " scheduled"],
+    ["TOTAL CHANGE", signedMoney(change), minutes ? duration(Math.abs(minutes)) + (minutes > 0 ? " longer" : " shorter") : "Same scheduled time"]
+  ];
+  summary.forEach(([label, amount, time], index) => {
+    const x = left + index * col;
+    doc.rect(x, top, col, 74).fillAndStroke(index === 2 ? COLORS.paleGreen : COLORS.pale, COLORS.line);
+    text(label, x + 12, top + 11, col - 24, 8, true, COLORS.teal);
+    text(amount, x + 12, top + 25, col - 24, 17, true);
+    text(time, x + 12, top + 50, col - 24, 9, false, COLORS.muted);
+  });
+  doc.y = top + 96;
+
+  const headings = ["Service", "Original", "Approved", "Change"];
+  const labelWidth = width - 252;
+  function tableHeader() {
+    const y = doc.y;
+    doc.rect(left, y, width, 26).fill(COLORS.teal);
+    text(headings[0], left + 10, y + 8, labelWidth - 16, 9, true, "#ffffff");
+    headings.slice(1).forEach((label, i) =>
+      text(label, left + labelWidth + i * 84, y + 8, 74, 9, true, "#ffffff", "right"));
+    doc.y = y + 26;
+  }
+  function row({ title:label, detail, before, after }) {
+    const priced = before != null;
+    const w = priced ? labelWidth - 18 : width - 20;
+    const labelHeight = doc.font("Helvetica-Bold").fontSize(10).heightOfString(safeText(label), {width:w});
+    const detailHeight = detail ? 4 + doc.font("Helvetica").fontSize(9).heightOfString(safeText(detail), {width:w}) : 0;
+    const height = labelHeight + detailHeight + 20;
+    if (doc.y + height > bottomLimit) {
+      doc.addPage();
+      drawPageBrand();
+      sectionTitle(title + " (continued)");
+      if (priced) tableHeader();
+    }
+    const y = doc.y;
+    text(label, left + 10, y + 10, w, 10, true);
+    if (detail) text(detail, left + 10, y + 14 + labelHeight, w, 9, false, COLORS.muted);
+    if (priced) [signedMoney(before, false), signedMoney(after, false), signedMoney(after - before)].forEach((amount, i) =>
+      text(amount, left + labelWidth + i * 84, y + 10, 74, 10, i === 2, COLORS.ink, "right"));
+    doc.y = y + height;
+    doc.moveTo(left, doc.y).lineTo(right, doc.y).strokeColor(COLORS.line).lineWidth(0.6).stroke();
+  }
+  if (visit.rows.length) {
+    text("What changed", left, doc.y, width, 13, true);
+    text("Only the items that changed are shown. Prices include sales tax.", left, doc.y + 4, width, 9, false, COLORS.muted);
+    doc.y += 10;
+    tableHeader();
+    visit.rows.forEach(row);
+  }
+  if (visit.scope.length) {
+    ensureSpace(84);
+    doc.y += 10;
+    sectionTitle("Walkthrough details");
+    visit.scope.forEach(row);
+  }
+  ensureSpace(145);
+  doc.y += 18;
+  sectionTitle("Price change");
+  moneyRows([
+    [visit.discount ? "Change before tax, after discounts" : "Change before tax", signedMoney(change - visit.taxChange)],
+    ["Change in sales tax", signedMoney(visit.taxChange)],
+    ["Total change including tax", signedMoney(change)]
+  ], new Set(["Total change including tax"]));
+  if (extras.length) {
+    ensureSpace(75);
+    sectionTitle("Additional services outside the approved plan (including tax)");
+    moneyRows(extras.map(item => [[item.label, item.detail].filter(Boolean).join(" - "), money(item.amount)]));
+  }
+  ensureSpace(30);
+  text("Paid in full. No further payment is due.", left, doc.y + 16, width, 10, true, COLORS.teal);
+}
+
+module.exports = { buildFinalPaymentReceiptPdf, receiptAmounts, renderInvoice };

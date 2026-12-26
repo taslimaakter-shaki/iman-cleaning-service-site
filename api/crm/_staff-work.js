@@ -14,6 +14,8 @@ const ownRow = async ({taskId, visit, employeeId}) =>
   (await db.request(rows(taskId) + "&visit=eq." + visit + "&employee_id=eq." + employeeId))[0];
 
 const steps = {
+  optional:["Not clocked in", "Clock in with the booked plan or do a walkthrough first."],
+  skipped:["Booked plan", "Your team has started. Clock in when you’re ready."],
   required:["Arrival walkthrough", "Check the home, extras and conditions against the quote before clocking in."],
   pending:["Waiting for the customer", "Clock-in unlocks when the customer approves the revision or keeps the original plan."],
   processing:["Confirming approval", "Wait for the customer’s approval to finish processing."],
@@ -46,7 +48,8 @@ async function withWalkthrough(context, work) {
   if (!work.closed && ["ready","traveling"].includes(work.phase)) {
     work.walkthrough = await walkthrough(context);
   } else if (!work.closed && context.visit === "1" && pricing.eligible(context.booking)) {
-    work.canViewWalkthrough = true;
+    // Only a saved walkthrough has anything to review once work has begun.
+    work.canViewWalkthrough = ["matched","approved","kept"].includes((await walkthrough(context)).status);
   }
   return work;
 }

@@ -31,7 +31,7 @@ async function fixture({call, deliver, calendar = false} = {}) {
   await pg.exec(sql);
   await pg.exec("insert into staff_desk_employees values('IMAN-000001',true,'test',now()+interval '1 day','test',now()+interval '1 day'),('IMAN-000002',true,'test',now()+interval '1 day','test',now()+interval '1 day')");
   const bookings = new Map();
-  const sent = new Map(), original = new Map(), invoices = new Map(), holds = new Map();
+  const sent = new Map(), original = new Map(), acknowledgments = new Map(), holds = new Map();
   for (const booking of [sample(), sample("move"), sample("recurring",2), sample("post"), {...sample(),id:"sample-review"}, discountedSample()]) {
     if (calendar) booking.schedule = new Date(Date.parse(booking.schedule) + bookings.size * 86400000).toISOString();
     const {id,estimate} = booking;
@@ -60,7 +60,9 @@ async function fixture({call, deliver, calendar = false} = {}) {
       bookings.get(p_booking).estimate = (await pg.query("select estimate from bookings where id=$1",[p_booking])).rows[0].estimate;
       return row;
     },
-    async invoice(id, status) { await pg.query("update staff_visit_quotes set invoice_status=$2 where booking_id=$1",[id,status]); },
+    async recordAcknowledgment(id, status) {
+      await pg.query("update staff_visit_quotes set invoice_status=$2 where booking_id=$1 and invoice_status='preparing'",[id,"ack_" + status]);
+    },
     async delivered(id, delivery) { await pg.query("update staff_visit_quotes set delivery=$2 where booking_id=$1",[id,delivery]); }
   };
   const lookup = async id => bookings.get(id);
@@ -79,12 +81,12 @@ async function fixture({call, deliver, calendar = false} = {}) {
     return call ? call(path,options,holds.get(key)) : holds.get(key);
   }
   const service = create({store, lookup, send, stripe, syncCalendar:async () => {},
-    deliver:deliver || (async data => {invoices.set(data.booking.id,data);})});
+    deliver:deliver || (async data => {acknowledgments.set(data.booking.id,data);})});
   const ctx = (id, employeeId="IMAN-000001") => ({taskId:id,booking:bookings.get(id),visit:"1",employeeId,session:"test",web:true});
   const staff = (id,body,employee) => service.staff(ctx(id,employee),body,async () => {});
   async function reset(id) {
     sent.delete(id);
-    invoices.delete(id);
+    acknowledgments.delete(id);
     const booking = structuredClone(original.get(id));
     bookings.set(id,booking);
     // Recreate only the selected disposable sample, including its original ledger.
@@ -104,6 +106,6 @@ async function fixture({call, deliver, calendar = false} = {}) {
       await staff(id,{action:"confirm",edits,version,digest});
     }
   }
-  return {pg, store, bookings, sent, staff, service, ctx, reset, invoices, holds};
+  return {pg, store, bookings, sent, staff, service, ctx, reset, acknowledgments, holds};
 }
 module.exports = fixture;

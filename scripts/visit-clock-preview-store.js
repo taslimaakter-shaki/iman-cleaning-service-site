@@ -12,7 +12,8 @@ module.exports = async function clockFixture(options) {
   await pg.exec(`alter table staff_desk_employees add primary key (id);
     create schema storage;
     create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);`);
-  for (const name of ["20261225020000_staff_visit_work","20261225030000_staff_visit_media","20261225050000_staff_walkthrough_clock"]) {
+  for (const name of ["20261225020000_staff_visit_work","20261225030000_staff_visit_media",
+    "20261225050000_staff_walkthrough_clock","20261225060000_optional_staff_walkthrough"]) {
     await pg.exec(fs.readFileSync(require.resolve("../supabase/migrations/" + name + ".sql"),"utf8"));
   }
   db.request = async path => {

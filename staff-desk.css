@@ -179,6 +179,7 @@ input[type=checkbox] { flex-shrink: 0; accent-color: var(--teal); width: 21px; h
 .clockCard .workActions:not(:empty) { margin-top:15px; }
 .clockCard .workActions button { min-height:50px; font-size:1.02rem; }
 .clockCard .workActions .workButton { color:#953935; border-color:#e0d1cc; }
+.clockCard .workActions .optionalWalkthrough { color:var(--teal); border-color:#bed6d1; }
 .workTools .workActions button { min-height:66px; flex-direction:column; gap:5px; font-size:.92rem; position:relative; }
 .workTools button small:not(:empty) { position:absolute; top:7px; right:9px; color:var(--teal); border-radius:1rem; background:var(--mint); padding:1px 7px; font-weight:700; }
 .myWork summary { color:var(--teal); cursor:pointer; font-weight:650; min-height:48px; display:flex; align-items:center; gap:9px; }
@@ -196,6 +197,10 @@ input[type=checkbox] { flex-shrink: 0; accent-color: var(--teal); width: 21px; h
 #reviewVisit { white-space:pre-line; margin:12px 0; color:var(--ink); font-weight:600; }
 #reviewEffect { font-size:.96rem; }
 #clockReview .workActions { margin-top:22px; }
+#clockReview.skipWalkthrough h2 { font-size:1.32rem; line-height:1.25; text-wrap:balance; }
+#clockReview.skipWalkthrough .primary { flex-grow:2; }
+#clockReview.skipWalkthrough .workActions { flex-wrap:wrap; }
+#clockReview.skipWalkthrough .workActions button { flex-basis:auto; }
 #clockReview.ending .clockSymbol { color:#943a39; background:#fce9e7; }
 #clockReview.ending .primary { background:#a23f3d; }
 @media (max-width:385px) {

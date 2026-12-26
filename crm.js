@@ -3042,9 +3042,11 @@
         changes.map(c => "<p>" + escapeHtml(c.label) + " · " + escapeHtml(c.before) + " → " + escapeHtml(c.after) + "</p>").join("") +
         (data.priorities ? "<p><strong>Customer priorities</strong> " + escapeHtml(data.priorities) + "</p>" : "") +
         (billing ? "<p><strong>" + escapeHtml(billing) + "</strong></p>" : "") +
-        (data.status === "approved" && !data.outdated ? "<p>" + (data.invoice === "sent" ? "Updated invoice emailed." :
-          data.invoice === "preparing" ? "Preparing updated invoice…" : "Check delivery of the updated invoice.") + "</p>" : "");
-      if ((!["pending","processing"].includes(data.status) && data.invoice !== "preparing") || data.outdated) return;
+        (data.status === "approved" && !data.outdated ? "<p>" + (data.approvalEmail === "sent" ? "Approval confirmation emailed." :
+          data.approvalEmail === "preparing" ? "Sending approval confirmation…" :
+          data.approvalEmail === "skipped" ? "Confirmation skipped. Check the customer’s email address." :
+          "Check delivery of the approval confirmation.") + "</p>" : "");
+      if ((!["pending","processing"].includes(data.status) && data.approvalEmail !== "preparing") || data.outdated) return;
     } catch {
       if (!section.isConnected || state.token !== token) return;
       section.hidden = false;

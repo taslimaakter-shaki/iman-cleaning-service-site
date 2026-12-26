@@ -141,7 +141,8 @@ function createCustomerReview({esc, money, duration}) {
     const [title,description] = {
       pending:["Your cleaning plan",difference(comparison)],
       processing:["Checking your payment","We’re checking the hold with your bank. Your original plan stays in place until approval is confirmed."],
-      approved:["New plan approved","Your team will follow the recommended plan." + payment + (record.invoiceSent ? " We emailed your updated invoice." : "")],
+      approved:["New plan approved","Your team will follow the recommended plan." + payment +
+        (record.acknowledgmentSent ? " We emailed your confirmation." : "") + " Your final invoice will follow after the cleaning is complete."],
       kept:["Original booking confirmed","Your cleaning time and price are unchanged."],
       expired:["Review link expired","No changes were approved. Please call us if you need help with your booking."]
     }[status];

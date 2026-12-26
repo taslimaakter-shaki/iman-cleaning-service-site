@@ -49,7 +49,8 @@ async function fixture() {
   const mediaSql = fs.readFileSync(require.resolve("../supabase/migrations/20261225030000_staff_visit_media.sql"), "utf8");
   await pg.exec(mediaSql);
   await pg.exec(mediaSql);
-  for (const migration of ["20261225040000_staff_visit_quotes","20261225050000_staff_walkthrough_clock"]) {
+  for (const migration of ["20261225040000_staff_visit_quotes","20261225050000_staff_walkthrough_clock",
+    "20261225060000_optional_staff_walkthrough"]) {
     const code = fs.readFileSync(require.resolve("../supabase/migrations/" + migration + ".sql"),"utf8");
     await pg.exec(code);
     await pg.exec(code);
@@ -296,22 +297,23 @@ async function run() {
       [editable.estimate,editable.schedule,editable.client_name,editable.phone,editable.email,editable.address,editable.service]);
     for (const session of [web,native,cleaner]) {
       const ready = (await work(session)).body;
-      assert.equal(ready.walkthrough.status,"required");
-      assert.equal(ready.walkthrough.canStart,false);
-      const blocked = await work(session,{action:"clock_in",id:crypto.randomUUID(),walkthrough:{canStart:true},editable:false});
-      assert.equal(blocked.status,409);
-      assert.match(blocked.body.error,/walkthrough/);
-      assert.equal((await work(session)).body.events.length,0);
+      assert.equal(ready.walkthrough.status,"optional");
+      assert.equal(ready.walkthrough.canStart,true);
+      assert.equal(ready.events.length,0);
     }
+    const leaving = await act(web,"on_the_way");
+    const active = await act(native,"clock_in",leaving.lastClock);
+    assert.equal(active.phase,"working");
+    assert.equal(active.canViewWalkthrough,false);
+    const remaining = (await work(cleaner)).body;
+    assert.equal(remaining.walkthrough.status,"skipped");
+    assert.equal(remaining.walkthrough.canStart,true);
+    const partner = await act(cleaner,"clock_in");
+    assert.equal(partner.events.length,1);
     delete original.service;
     Object.assign(original,originalVisit);
     await pg.query("update bookings set estimate=$1,schedule=$2,client_name=$3,phone=$4,email=$5,address=$6,service=null where id='visit_1'",
       [original.estimate,original.schedule,original.client_name,original.phone,original.email,original.address]);
-    const leaving = await act(web,"on_the_way");
-    const active = await act(native,"clock_in",leaving.lastClock);
-    assert.equal(active.phase,"working");
-    const partner = await act(cleaner,"clock_in");
-    assert.equal(partner.events.length,1);
     assert.equal((await work(web,{id:crypto.randomUUID(),action:"break_in",lastClock:null})).status,409);
     const paused = await act(web,"break_in",active.lastClock);
     assert.equal(paused.phase,"break");

@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const {buildMessages,notify} = require("../api/crm/_visit-messages");
+const {buildMessages,notify,sendAcknowledgment} = require("../api/crm/_visit-messages");
 const texts = require("../api/booking/_notifications");
 const google = require("../api/quote/_shared");
 const booking = {client_name:"Avery R",email:"avery@example.test",phone:"+12125550128"};
@@ -52,6 +52,27 @@ assert.ok(buildMessages("https://example.test/?a=1&b=2").html.includes('href="ht
     assert.equal(await notify(booking,token),"sms");
     google.getGoogleClients = mock(async () => {throw Error("Unexpected email");});
     assert.equal(await notify({...booking,email:""},token),"sms");
+    let acknowledgmentCount = 0;
+    texts.sendCustomerSms = async () => {throw Error("Unexpected approval text");};
+    google.getGoogleClients = mock(async args => {
+      acknowledgmentCount++;
+      raw = Buffer.from(args.requestBody.raw,"base64url").toString();
+    });
+    assert.equal(await sendAcknowledgment(booking,"sample-version"),"sent");
+    assert.match(raw,/Message-ID: <visit-sample-version@imancleaningservice.com>/);
+    assert.doesNotMatch(raw,/attachment|application\/pdf|filename=|multipart\/mixed/i);
+    const bodies = [...raw.matchAll(/Content-Transfer-Encoding: base64\r\n\r\n([A-Za-z0-9+\/=\r\n]+)/g)]
+      .map(m => Buffer.from(m[1],"base64").toString());
+    assert.equal(bodies.length,2);
+    for (const content of bodies) {
+      assert.match(content,/Hi Avery,/);
+      assert.match(content,/final invoice after your cleaning is complete/);
+      assert.doesNotMatch(content,/attached|href=|\$|\.pdf|card|hold/i);
+    }
+    assert.equal(await sendAcknowledgment({...booking,email:""},"sample-version"),"skipped");
+    assert.equal(acknowledgmentCount,1);
+    google.getGoogleClients = mock(async () => {throw Error("Delivery not confirmed");});
+    assert.equal(await sendAcknowledgment(booking,"sample-version"),"uncertain");
     console.log("Walkthrough messages passed. Both channels share one decision. All sends mocked.");
   } finally {
     texts.sendCustomerSms = send;

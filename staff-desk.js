@@ -355,16 +355,18 @@
   }
   $("cancelClock").onclick = dismissReview;
   review.oncancel = event => { event.preventDefault(); dismissReview(); };
-  function reviewClock(task, action, commit) {
+  function reviewClock(task, action, walkthroughStatus, commit) {
     if (review.open) return;
     const [title, icon, effect] = clockChoices[action];
+    const skipWalkthrough = action === "clock_in" && ["optional","skipped"].includes(walkthroughStatus);
     $("reviewIcon").replaceChildren(symbol(icon));
-    $("reviewTitle").textContent = title + "?";
+    $("reviewTitle").textContent = skipWalkthrough ? "You haven’t completed the walkthrough yet." : title + "?";
     $("reviewVisit").textContent = task.name + "\n" + dayLabel(task) + " · " + task.time + " (New York)";
     const otherDay = action === "clock_in" && task.date !== dateKey(new Date());
-    $("reviewEffect").textContent = otherDay ?
-      "This visit isn’t scheduled for today. Clock in only if you’re starting work now." : effect;
-    $("confirmClock").textContent = title;
+    const explanation = skipWalkthrough ? "You’ll start work on the original booking." : effect;
+    $("reviewEffect").textContent = (otherDay ? "This visit isn’t scheduled for today. " : "") + explanation;
+    $("confirmClock").textContent = skipWalkthrough ? "Continue to clock in" : title;
+    review.classList.toggle("skipWalkthrough",skipWalkthrough);
     review.classList.toggle("ending",action === "clock_out");
     $("confirmClock").onclick = event => {
       if (!review.open || event.detail > 1) return;
@@ -559,9 +561,10 @@
       const phase = work.closed ? "closed" : work.phase === "traveling" ? "ready" : work.phase;
       const captions = {ready:"Not clocked in",working:"Clocked in",break:"On break",done:"Clocked out",closed:"Visit complete"};
       const icons = {ready:"clock",working:"start",break:"pause",done:"check",closed:"check"};
-      view.hidden = !(work.canViewWalkthrough || (step?.canStart && step.status !== "exempt"));
+      const completed = ["matched","approved","kept"].includes(step?.status);
+      view.hidden = !(work.canViewWalkthrough || completed);
       icon.replaceChildren(symbol(step?.status === "required" ? "verify" :
-        step?.canStart && step.status !== "exempt" ? "check" : icons[phase]));
+        completed ? "check" : icons[phase]));
       clock.dataset.phase = phase;
       clock.classList.toggle("waiting", !!step && !step.canStart && step.status !== "required");
       status.textContent = step?.title || captions[phase];
@@ -580,7 +583,7 @@
       clearInterval(clockTick);
       showTime();
       if (phase === "working") clockTick = setInterval(showTime,60000);
-      if (["required","pending","processing","failed"].includes(step?.status)) {
+      if (["optional","required","pending","processing","failed"].includes(step?.status)) {
         clockTick = setInterval(() => {
           if (active() && !document.hidden && !refreshClock.disabled) load(true);
         },15000);
@@ -590,7 +593,7 @@
         const [title,mark] = clockChoices[key];
         const control = button(title, () => {
           const expected = work.lastClock;
-          reviewClock(task,key,() => {
+          reviewClock(task,key,step?.status,() => {
             if (active() && expected === work.lastClock) send(key);
           });
         }, key !== "clock_out");
@@ -598,9 +601,11 @@
         actions.append(control);
       }
       if (phase === "ready" && step?.canStart) action("clock_in");
-      if (phase === "ready" && step && !step.canStart && step.status !== "outdated") {
-        const check = button(step.status === "required" ? "Start walkthrough" : "View walkthrough",
-          () => openWalkthrough(task), true);
+      const optional = step?.status === "optional";
+      if (phase === "ready" && step && (optional || (!step.canStart && step.status !== "outdated"))) {
+        const check = button(optional || step.status === "required" ? "Start walkthrough" : "View walkthrough",
+          () => openWalkthrough(task), !optional);
+        if (optional) check.classList.add("optionalWalkthrough");
         check.prepend(symbol("verify"));
         actions.append(check);
       }

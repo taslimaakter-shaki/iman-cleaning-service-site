@@ -25,6 +25,11 @@ assert.doesNotMatch(greasePage,/Kitchen · Kitchen/);
 assert.doesNotMatch(page,/id="approve"|id="keep"|price breakdown|respond by|subtotal/i);
 
 const approval = review.confirmation(record,true);
+const approved = review.page({...record,status:"approved",acknowledgmentSent:true});
+assert.match(approved,/We emailed your confirmation/);
+assert.match(approved,/final invoice will follow after the cleaning is complete/);
+assert.doesNotMatch(approved,/emailed your updated invoice/);
+assert.doesNotMatch(review.page({...record,status:"approved",acknowledgmentSent:false}),/emailed your confirmation/);
 assert.match(approval,/temporary hold of <strong>\$102.00/);
 assert.match(approval,/id="approve"/);
 assert.doesNotMatch(approval,/id="priorities"|id="grease"/);

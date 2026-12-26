@@ -1,5 +1,6 @@
 const PDFDocument = require('pdfkit');
-const { receiptAmounts } = require('./_final-payment-receipt-pdf');
+const { receiptAmounts, renderInvoice } = require('./_final-payment-receipt-pdf');
+const { approvedDetails } = require('./_visit-invoice');
 const { pricingRows } = require('./_payment-receipt-pdf');
 const money = cents => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100);
 const safe = value => String(value ?? '').replace(/×/g, 'x').replace(/[\u2010-\u2015]/g, '-').replace(/[^\x20-\x7e]/g, '');
@@ -24,6 +25,13 @@ function invoiceAmounts(booking, orders) {
 
 function buildCombinedInvoicePdf({ booking, orders }) {
   const amounts = invoiceAmounts(booking, orders);
+  const services = amounts.addedServices || [];
+  return approvedDetails(booking, services).then(visit => visit
+    ? renderInvoice(booking, services, visit, amounts.additions)
+    : renderCombinedInvoice(booking, orders, amounts));
+}
+
+function renderCombinedInvoice(booking, orders, amounts) {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({size:'LETTER', margin:45, bufferPages:true, info:{Title:`Combined Paid Invoice ${safe(booking.id)}`, Author:'IMAN Cleaning Service LLC'}}), chunks=[];
     doc.on('data', c => chunks.push(c)); doc.on('error', reject); doc.on('end', () => resolve(Buffer.concat(chunks)));

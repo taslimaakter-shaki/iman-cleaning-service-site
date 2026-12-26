@@ -1,9 +1,13 @@
 const escapeHtml = value => String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 
+function greetingFor(clientName) {
+  const first = String(clientName || "").trim().split(/\s+/)[0];
+  return "Hi " + (/^\p{L}[\p{L}\p{M}'’.\-]{0,79}$/u.test(first) ? first : "there") + ",";
+}
+
 // The review page alone receives the walkthrough, pricing and payment details.
 function buildMessages(link, clientName) {
-  const first = String(clientName || "").trim().split(/\s+/)[0];
-  const greeting = "Hi " + (/^\p{L}[\p{L}\p{M}'’.\-]{0,79}$/u.test(first) ? first : "there") + ",";
+  const greeting = greetingFor(clientName);
   const sms = greeting + " our team has completed the initial walkthrough and prepared a few recommendations for your cleaning. " +
     "Before we begin, please review your options and confirm whether you'd like to proceed with the recommended cleaning plan or your original booking.\n\n" +
     link + "\n\nThank you for choosing IMAN Cleaning Service!";
@@ -16,8 +20,22 @@ function buildMessages(link, clientName) {
     "We appreciate your trust in us and look forward to taking care of your home.",
     "Warm regards,\nIMAN Cleaning Service LLC"
   ];
+  return {sms, ...composeEmail(subject, paragraphs, link)};
+}
+
+function buildAcknowledgment(clientName) {
+  return composeEmail("Your cleaning plan is confirmed", [
+    greetingFor(clientName),
+    "Thank you for approving the recommended cleaning plan. Our team will follow the updated plan for your visit.",
+    "We’ll email your final invoice after your cleaning is complete.",
+    "Warm regards,\nIMAN Cleaning Service LLC"
+  ]);
+}
+
+function composeEmail(subject, paragraphs, link) {
   const action = "Review My Cleaning Plan";
-  const text = [...paragraphs, action + "\n" + link].join("\n\n");
+  const text = (link ? [...paragraphs, action + "\n" + link] : paragraphs).join("\n\n");
+  const button = link ? `<a href="${escapeHtml(link)}" style="display:block;background:#006873;border-radius:10px;padding:13px 10px;text-align:center;color:white;font-weight:bold;text-decoration:none">${action}</a>` : "";
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;background:#f4f8f7;font:16px/1.5 Arial,sans-serif;color:#28494e">
 <div style="max-width:480px;margin:0 auto;padding:20px 10px">
@@ -25,14 +43,14 @@ function buildMessages(link, clientName) {
     <div style="padding:16px 22px;background:#073f49;color:#fff;font-size:15px"><strong style="letter-spacing:1px">IMAN</strong> Cleaning Service LLC</div>
     <div style="padding:22px">
       ${paragraphs.map(p => '<p style="margin:0 0 16px">' + escapeHtml(p).replace(/\n/g,"<br>") + '</p>').join("\n")}
-      <a href="${escapeHtml(link)}" style="display:block;background:#006873;border-radius:10px;padding:13px 10px;text-align:center;color:white;font-weight:bold;text-decoration:none">${action}</a>
+      ${button}
     </div>
   </div>
 </div></body></html>`;
-  return {sms,subject,text,html};
+  return {subject,text,html};
 }
 
-function rawEmail(to, from, {subject, text, html}) {
+function rawEmail(to, from, {subject, text, html}, messageId) {
   const boundary = "iman_visit_review";
   const part = (type, content) => [
     "--" + boundary, 'Content-Type: text/' + type + '; charset="UTF-8"', "Content-Transfer-Encoding: base64", "",
@@ -40,18 +58,29 @@ function rawEmail(to, from, {subject, text, html}) {
   ];
   return Buffer.from([
     "From: IMAN Cleaning Service LLC <" + from + ">", "To: " + to,
+    ...(messageId ? ["Message-ID: <" + messageId + "@imancleaningservice.com>"] : []),
     "Subject: =?UTF-8?B?" + Buffer.from(subject).toString("base64") + "?=", "MIME-Version: 1.0",
     'Content-Type: multipart/alternative; boundary="' + boundary + '"', "",
     ...part("plain",text), ...part("html",html), "--" + boundary + "--", ""
   ].join("\r\n")).toString("base64url");
 }
 
-async function sendEmail(to, messages) {
+async function sendEmail(to, messages, messageId, deliver) {
   if (!/^[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+$/.test(to || "")) return false;
-  const {gmail,config} = require("../quote/_shared").getGoogleClients();
-  const raw = rawEmail(to, config.emailFrom, messages);
-  await gmail.users.messages.send({userId:"me",requestBody:{raw}});
+  const google = deliver ? null : require("../quote/_shared").getGoogleClients();
+  const raw = rawEmail(to, google ? google.config.emailFrom : "office@example.test", messages, messageId);
+  if (deliver) await deliver(raw);
+  else await google.gmail.users.messages.send({userId:"me",requestBody:{raw}});
   return true;
+}
+
+async function sendAcknowledgment(booking, version, deliver) {
+  const message = buildAcknowledgment(booking.client_name);
+  try {
+    const sent = await sendEmail(booking.email, message, "visit-" + version,
+      deliver && (raw => deliver({booking, raw, ...message})));
+    return sent ? "sent" : "skipped";
+  } catch { return "uncertain"; }
 }
 
 async function sendText(phone, body) {
@@ -69,4 +98,4 @@ async function notify({phone, email:recipient, client_name}, token) {
   return sms.value ? "sms" : email.value ? "email" : "failed";
 }
 
-module.exports = {buildMessages, notify};
+module.exports = {buildMessages, notify, sendAcknowledgment};
