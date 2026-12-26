@@ -127,6 +127,10 @@ const record = {
   const legacy = cleanerSections({...booking,estimate:{},notes:"Private\nCustomer notes: Use side gate.\nProperty type: apartment\nUnit 1: $400"});
   assert.deepEqual(legacy.at(-1).rows,[["Customer instructions","Use side gate."]]);
   assert.doesNotMatch(JSON.stringify(cleanerSections({...booking,estimate:{}})), /Maximum labor/);
+  const pricedNotes = cleanerSections({...example,service_label:"Deep Cleaning/Detail Cleaning · $460",
+    estimate:{...example.estimate,customerNotes:"Gate 501. Paid 135. Discount 10%. New amount USD 230.00. Please mop."}});
+  assert.doesNotMatch(JSON.stringify(pricedNotes), /460|135|10%|230\.00/);
+  assert.match(JSON.stringify(pricedNotes), /Gate 501.*Please mop/);
   const visitPdf = await buildCleanerPdf(example);
   assert.equal(visitPdf.subarray(0,5).toString(),"%PDF-");
   assert.doesNotMatch(visitPdf.toString("latin1"),/BK-PDF-TEST|Booking confirmation|Private signature/);

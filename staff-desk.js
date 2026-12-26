@@ -11,11 +11,12 @@
   const zone = "America/New_York";
   const dateKey = date => date.toLocaleDateString("sv-SE", { timeZone: zone });
   const timeLabel = date => date.toLocaleTimeString("en-US", { timeZone: zone, hour:"numeric", minute:"2-digit" });
-  function duration(minutes) {
+  function duration(minutes, scheduled = false) {
     if (!minutes) return "Duration not set";
     const hours = Math.floor(minutes / 60), rest = minutes % 60;
     const parts = [hours && hours + (hours === 1 ? " hour" : " hours"), rest && rest + " min"];
-    return parts.filter(Boolean).join(" and ") + " (work hours)";
+    const length = parts.filter(Boolean).join(" and ");
+    return scheduled ? "Scheduled for " + length : length + " (work hours)";
   }
   // Do month arithmetic on date-only values, independent of the device's time zone.
   const calendarDate = key => new Date(key + "T12:00:00Z");
@@ -469,7 +470,12 @@
     view.onclick = () => openWalkthrough(task);
     view.hidden = true;
     record.append(view);
+    const contact = node("div",null,"customerContact");
+    contact.hidden = true;
+    record.prepend(contact);
     const panel = node("section",null,"myWork");
+    const shift = node("section",null,"shiftHistory");
+    shift.hidden = true;
     const clock = node("div",null,"clockCard");
     const status = node("strong","Loading team clock…");
     const timing = node("small");
@@ -553,7 +559,7 @@
     tools.append(node("h3","Photos, videos & notes"),photos,
       node("small","Up to 200 photos and 10 videos each for before and after. Videos up to 60 seconds. Audio is removed.","mediaHint"),uploads,compose);
     clock.append(role,head,actions);
-    panel.append(clock,message,tools,history,prep);
+    panel.append(clock,message,shift,tools,history,prep);
     async function toggleMedia(b, item, event) {
       const old = item.querySelector("img,video");
       const title = labels[event.action];
@@ -582,6 +588,33 @@
       } catch (err) { report(err.message,true); }
       finally { b.disabled = false; }
     }
+    function showContact({phone,email} = {}) {
+      contact.replaceChildren();
+      for (const [title,text] of [["Phone",phone],["Email",email]]) {
+        if (!text) continue;
+        const line = node("div");
+        const link = node("a",text);
+        link.href = title === "Phone" ? "tel:" + text.replace(/[^+0-9]/g,"") : "mailto:" + encodeURIComponent(text).replace(/%40/g,"@");
+        line.append(node("span",title),link);
+        contact.append(line);
+      }
+      contact.hidden = !contact.childElementCount;
+    }
+    function showMyShift(events) {
+      const heading = node("h3","My shift history");
+      shift.replaceChildren(heading,node("small","New York time"));
+      const list = node("ol");
+      for (const event of events) {
+        if (!Object.hasOwn(clockChoices,event.action)) continue;
+        const at = new Date(event.at);
+        const time = node("time",at.toLocaleDateString("en-US",{timeZone:zone,month:"short",day:"numeric"}) + " · " + timeLabel(at));
+        time.dateTime = event.at;
+        const line = node("li");
+        line.append(node("span",labels[event.action]),time);
+        list.append(line);
+      }
+      shift.append(list.childElementCount ? list : node("p","No clock entries for this shift yet."));
+    }
     function draw(value) {
       const step = value.walkthrough;
       if (review.open && (!value.canManage || work?.lastClock !== value.lastClock || value.closed ||
@@ -591,12 +624,16 @@
       }
       const newlyApproved = step?.status === "approved" && work?.walkthrough?.status !== "approved";
       work = value;
+      showContact(work.customer);
+      shift.hidden = work.canManage === true;
+      if (shift.hidden) shift.replaceChildren();
+      else showMyShift(work.events);
       // Visits marked as traveling in an older version still allow a normal clock-in.
-      const phase = work.closed ? "closed" : work.phase === "traveling" ? "ready" : work.phase;
+      const phase = work.closed && work.phase !== "done" ? "closed" : work.phase === "traveling" ? "ready" : work.phase;
       const captions = {ready:"Not clocked in",working:"Clocked in",break:"On break",done:"Clocked out",closed:"Visit complete"};
       const icons = {ready:"clock",working:"start",break:"pause",done:"check",closed:"check"};
       const completed = ["matched","approved","kept"].includes(step?.status);
-      role.textContent = work.canManage ? "Team clock · You’re the shift leader" : "Team clock · View only";
+      role.textContent = work.canManage ? "Team clock · You’re the shift leader" : "My shift · View only";
       view.hidden = !work.canManage || !(work.canViewWalkthrough || completed);
       icon.replaceChildren(symbol(step?.status === "required" ? "verify" :
         completed ? "check" : icons[phase]));
@@ -611,6 +648,10 @@
         const minutes = value.workedMinutes + extra;
         const hours = Math.floor(minutes / 60);
         const elapsed = (hours ? hours + " hr " : "") + minutes % 60 + " min worked";
+        if (!work.canManage) {
+          timing.textContent = elapsed + " · Breaks excluded";
+          return;
+        }
         timing.textContent = phase === "ready" ? (step?.detail || "The shift leader will start the team clock.") :
           ["working","break"].includes(phase) ? since + elapsed :
           phase === "closed" && !minutes ? "" : elapsed + " · Breaks excluded";
@@ -762,7 +803,7 @@
     info.replaceChildren();
     if (task.service) info.append(node("p", task.service, "serviceName"));
     meta("calendar",[dayLabel(task),task.time,"New York time"].filter(Boolean).join(" · "));
-    meta("clock",duration(task.minutes));
+    meta("clock",duration(task.minutes,true));
     if (task.kind === "walkthrough" && task.status) appointment.append(node("p",task.status));
     if (task.address) {
       const link = node("a");

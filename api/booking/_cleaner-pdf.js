@@ -1,6 +1,7 @@
 const { customerInformation, serviceSections, visitInstructions, renderBookingPdf } = require("./_confirmation-pdf");
 const { unitsFor } = require("./_document-details");
 const { confirmed } = require("./_added-services-model");
+const { visitText } = require("./_staff-text");
 
 // Start from the answers needed for the visit. The confirmation PDF also
 // prints arbitrary future answer keys and policy sections, so never slice it.
@@ -67,11 +68,15 @@ function cleanerSections(booking, schedule = booking.schedule) {
       if (row[0] === "Pets counted toward the pet fee") row[0] = "Shedding pets";
     }
   }
-  return [
+  const sections = [
     { title: "Customer information", rows: rows.filter(([, value]) => value) },
     ...scope,
     ...visitInstructions({ addons, estimate: { customerNotes } })
   ];
+  return sections.map(section => ({...section,
+    title:visitText(section.title),
+    rows:section.rows.map(([label,value]) => [visitText(label),visitText(value)])
+  }));
 }
 
 function buildCleanerPdf(booking, schedule) {

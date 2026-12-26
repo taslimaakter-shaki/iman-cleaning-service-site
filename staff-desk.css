@@ -251,3 +251,16 @@ input[type=checkbox] { flex-shrink: 0; accent-color: var(--teal); width: 21px; h
 
 .shiftRole { display:block; font-size:.82rem; font-weight:700; color:#096575; margin-bottom:.5rem; }
 .myWork [hidden] { display:none !important; }
+
+.customerContact { width:100%; margin:12px 0 2px; display:grid; gap:8px; font-size:.94rem; }
+.customerContact[hidden] { display:none; }
+.customerContact > div { display:grid; grid-template-columns:3.25rem minmax(0,1fr); gap:8px; }
+.customerContact span,.shiftHistory small { color:#506b70; }
+.customerContact a { overflow-wrap:anywhere; text-underline-offset:3px; }
+.shiftHistory { margin:18px 0 6px; }
+.shiftHistory h3 { margin:0 0 4px; font-size:1.05rem; }
+.shiftHistory ol { padding:0; margin:12px 0 0; list-style:none; }
+.shiftHistory li { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; justify-content:space-between; padding:13px 0; border-top:1px solid var(--line); font-size:.91rem; }
+.shiftHistory li span { font-weight:650; }
+.shiftHistory time { color:#356064; font-variant-numeric:tabular-nums; }
+.shiftHistory p { font-size:.92rem; margin-top:12px; }

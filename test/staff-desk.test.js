@@ -111,7 +111,7 @@ async function fixture() {
   };
   store.request = async (path, options={}) => {
     const [table,qs] = path.split("?");
-    assert.ok(["staff_desk_employees","staff_desk_assignments","staff_desk_visit_work","staff_desk_shift_credits"].includes(table));
+    assert.ok(["staff_desk_employees","staff_desk_assignments","staff_desk_visit_work","staff_desk_shift_credits","staff_visit_quotes"].includes(table));
     const params = new URLSearchParams(qs);
     const args = [];
     const bind = value => "$" + args.push(value);
@@ -312,6 +312,10 @@ async function run() {
       assert.equal(ready.walkthrough.canStart,true);
       assert.equal(ready.events.length,0);
     }
+    const leaderQuote = await desk("visit-quote",null,web,job);
+    assert.equal(leaderQuote.status,200);
+    assert.equal(leaderQuote.body.comparison.original.total,editable.estimate.payment.totalCents);
+    assert.equal((await desk("visit-quote",null,cleaner,job)).status,403);
     assert.equal((await work(web,{action:"on_the_way",id:crypto.randomUUID()})).status,400);
     await act(native,"prep",null,{note:"access:1"});
     assert.equal((await work(web)).body.preparation.access,true);
@@ -320,7 +324,9 @@ async function run() {
     assert.equal(active.phase,"working");
     assert.equal(active.canViewWalkthrough,false);
     const remaining = (await work(cleaner)).body;
-    assert.deepEqual(remaining,{phase:"working",canManage:false,workedMinutes:0,closed:false,events:[],lastClock:null});
+    const start = active.events.find(e=>e.action === "clock_in");
+    assert.deepEqual(remaining,{phase:"working",canManage:false,workedMinutes:0,closed:false,
+      customer:{phone:original.phone,email:original.email},events:[{action:"clock_in",at:start.at,id:start.id}],lastClock:null});
     for (const action of ["clock_in","break_in","break_out","clock_out","note","prep","before","after"]) {
       assert.equal((await work(cleaner,{action,id:crypto.randomUUID(),canManage:true,employeeId:legacy})).status,403);
     }
@@ -330,6 +336,7 @@ async function run() {
     // has no controls or private data when another leader is selected.
     assert.equal((await admin({operation:"promote",employeeId:worker})).status,200);
     assert.equal((await work(cleaner)).body.canManage,false);
+    assert.equal((await desk("visit-quote",null,cleaner,job)).status,403);
     assert.equal((await admin({operation:"assign",...job,employeeIds:[worker,legacy],leaderId:worker})).status,200);
     assert.equal((await work(cleaner)).body.lastClock,active.lastClock);
     assert.equal((await work(web,{action:"break_in",lastClock:active.lastClock,id:crypto.randomUUID()})).status,403);
@@ -348,7 +355,10 @@ async function run() {
     const retry = await work(web,note);
     assert.equal(retry.body.events.filter(e=>e.note).length,1);
     assert.equal(retry.body.lastClock,paused.lastClock);
-    assert.equal((await work(cleaner)).body.events.length,0);
+    const breakHistory = (await work(cleaner)).body;
+    assert.deepEqual(breakHistory.events.map(e=>e.action),["clock_in","break_in"]);
+    assert.doesNotMatch(JSON.stringify(breakHistory),/Locker|prep|note|[Pp]rice|totalCents|payment|\$/);
+    assert.deepEqual((await work(cleaner,null,"2")).body.events,[]);
     assert.equal((await work(web,null,"2")).body.phase,"ready");
     assert.equal((await work(web,{...note,note:" "})).status,400);
     assert.equal((await work(web,{...note,action:"before",image:"abc"})).status,400);
@@ -442,13 +452,27 @@ async function run() {
     const adminLog = await admin(null,{operation:"visit-work",taskId:job.taskId});
     assert.equal(adminLog.body.work.length,1);
     assert.deepEqual(adminLog.body.work[0].credits.map(c=>[c.employeeId,c.workedMinutes]).sort(),[[legacy,100],[worker,100]].sort());
-    assert.equal((await work(cleaner)).body.workedMinutes,100);
+    const personal = (await work(cleaner)).body;
+    assert.equal(personal.workedMinutes,100);
+    assert.deepEqual(personal.events.map(e=>e.action),["clock_in","break_in","break_out","clock_out"]);
+    for (const event of personal.events) assert.deepEqual(Object.keys(event).sort(),["action","at","id"]);
+    assert.doesNotMatch(JSON.stringify(personal),/Recleaned|concerns|Walkthrough|Locker|photo|video|actorId|IMAN-|[Pp]rice|payment|\$/);
+    assert.equal((await admin({operation:"assign",...job,employeeIds:[legacy,worker,other],leaderId:legacy})).status,200);
+    await setup(other,password);
+    const late = await signin(other,password);
+    const notCredited = (await work(late)).body;
+    assert.equal(notCredited.workedMinutes,0);
+    assert.deepEqual(notCredited.events,[]);
+    assert.equal((await desk("visit-quote",null,late,job)).status,403);
+    assert.equal((await admin({operation:"assign",...job,employeeIds:[legacy,worker],leaderId:legacy})).status,200);
+    assert.equal((await work(late)).status,404);
     assert.equal(adminLog.body.work.find(e=>e.employeeId===legacy).employeeName,"Morgan");
     assert.deepEqual(adminLog.body.work.find(e=>e.employeeId===legacy).events.find(e=>e.action==="clock_out").finalWalkthrough,report);
     assert.equal((await call("employees",{operation:"visit-work",taskId:job.taskId},null,web)).status,401);
     assert.doesNotMatch(JSON.stringify(adminLog.body),/storage\.example|session_hash|password_hash/);
     original.status = "Completed";
     assert.equal((await work(web)).body.closed,true);
+    assert.deepEqual((await work(cleaner)).body,{...personal,closed:true});
     assert.equal((await work(web,note)).status,409);
     original.status = "Cancelled";
     assert.equal((await pdf(web)).status,404);

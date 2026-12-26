@@ -44,6 +44,14 @@ async function walkthrough(context, start = null) {
   return {status:result.status, canStart:result.canStart, title, detail};
 }
 
+// Contact details belong to an opened, authorized visit, never the schedule feed.
+function customerContact({phone,email}) {
+  return {
+    phone: typeof phone === "string" ? phone.trim() : "",
+    email: typeof email === "string" ? email.trim() : ""
+  };
+}
+
 async function withWalkthrough(context, work) {
   if (!work.closed && ["ready","traveling"].includes(work.phase)) {
     work.walkthrough = await walkthrough(context);
@@ -51,7 +59,7 @@ async function withWalkthrough(context, work) {
     // Only a saved walkthrough has anything to review once work has begun.
     work.canViewWalkthrough = ["matched","approved","kept"].includes((await walkthrough(context)).status);
   }
-  return {...work,canManage:true};
+  return {...work,canManage:true,customer:customerContact(context.booking)};
 }
 
 // Activity lists include no file references. Media access is authorized on demand.
@@ -284,9 +292,16 @@ async function cleaner(request, response, context, verify) {
     if (request.method !== "GET" || request.query.operation !== "visit-work") {
       throw db.fail("Only the assigned shift leader can manage this visit.",403);
     }
-    const {phase,workedMinutes} = summary(await shiftRow(context));
+    const row = await shiftRow(context);
+    // Today's assignment can differ from the roster saved at clock-in.
+    // Never project a previous team's hours onto a newly assigned cleaner.
+    const credited = row?.credited_employee_ids?.includes(context.employeeId);
+    const events = credited ? row.events.filter(event => clockActions.has(event.action))
+      .map(({id,action,at}) => ({id,action,at})) : [];
+    const {phase,workedMinutes} = summary(credited ? {phase:row.phase,events} : null);
     await verify();
-    return json(response,200,{canManage:false, phase, workedMinutes, closed, events:[], lastClock:null});
+    return json(response,200,{canManage:false,phase,workedMinutes,closed:closed || row?.phase === "done" && !credited,
+      customer:customerContact(context.booking),events,lastClock:null});
   }
   if (request.method === "POST") {
     if (closed) throw db.fail("This visit is complete.");
