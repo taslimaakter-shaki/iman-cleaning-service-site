@@ -264,3 +264,12 @@ input[type=checkbox] { flex-shrink: 0; accent-color: var(--teal); width: 21px; h
 .shiftHistory li span { font-weight:650; }
 .shiftHistory time { color:#356064; font-variant-numeric:tabular-nums; }
 .shiftHistory p { font-size:.92rem; margin-top:12px; }
+
+.customerContact .contactActions { grid-template-columns:2fr 3fr; margin-top:4px; }
+.contactActions button { background:var(--mint); border:1px solid var(--line); border-radius:12px; }
+.contactActions svg { width:19px; height:19px; }
+#contactSheet { padding:0; width:min(100%,510px); height:min(90vh,780px); height:min(90dvh,780px); max-height:none; max-width:none; overflow:hidden; }
+#contactSheet iframe { display:block; width:100%; height:100%; border:0; }
+@media (max-width:540px) {
+  #contactSheet { height:100vh; height:100dvh; border-radius:0; }
+}

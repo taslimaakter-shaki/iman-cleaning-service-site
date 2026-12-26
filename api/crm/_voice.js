@@ -54,17 +54,25 @@ async function provisionVoiceCredential() {
   return cachedCredential;
 }
 
-async function createBrowserVoiceToken() {
+function createBrowserVoiceToken() {
+  return voiceToken("iman-crm-owner", 3600);
+}
+
+function createStaffVoiceToken(id) {
+  if (!/^[a-f0-9]{32}$/.test(id)) throw new Error("Invalid call ID.");
+  return voiceToken("iman_shift_" + id, 120);
+}
+
+async function voiceToken(identity, ttl) {
   const accountSid = requiredEnv("TWILIO_ACCOUNT_SID");
   const { apiKeySid, apiKeySecret, twimlAppSid } = await provisionVoiceCredential();
   const fromNumber = normalizeDialNumber(requiredEnv("TWILIO_FROM_NUMBER"));
   const AccessToken = twilio.jwt.AccessToken;
   const token = new AccessToken(accountSid, apiKeySid, apiKeySecret, {
-    identity: "iman-crm-owner",
-    ttl: 3600
+    identity, ttl
   });
   token.addGrant(new AccessToken.VoiceGrant({ outgoingApplicationSid: twimlAppSid }));
-  return { token: token.toJwt(), identity: "iman-crm-owner", expiresIn: 3600, fromNumber };
+  return { token: token.toJwt(), identity, expiresIn: ttl, fromNumber };
 }
 
 async function readFormBody(request) {
@@ -102,19 +110,39 @@ async function handleVoiceCall(request, response) {
     return response.end(JSON.stringify({ error: "Invalid Twilio signature." }));
   }
 
-  const destination = normalizeDialNumber(params.To);
   const fromNumber = normalizeDialNumber(requiredEnv("TWILIO_FROM_NUMBER"));
+  const reject = () => { response.statusCode = 403; return response.end("Call unavailable."); };
+  if (params.AccountSid !== requiredEnv("TWILIO_ACCOUNT_SID")) return reject();
+  if (params.ParentCallSid && params.From === fromNumber) {
+    await require("./_staff-contact").callStatus(params);
+    response.statusCode = 204;
+    return response.end();
+  }
+  // The SDK identity comes from the signed voice grant. Never use a
+  // user-supplied To for a Staff Desk call, even on a valid Twilio request.
+  if (params.Caller && params.Caller !== params.From) return reject();
+  const staff = /^client:iman_shift_([a-f0-9]{32})$/.exec(params.From);
+  let destination;
+  if (staff) {
+    destination = await require("./_staff-contact").claimDial(staff[1], params.CallSid, fromNumber);
+    if (!destination) return reject();
+  } else if (params.From === "client:iman-crm-owner") {
+    destination = normalizeDialNumber(params.To);
+  } else return reject();
   if (destination === fromNumber) {
     throw Object.assign(new Error("The business number cannot call itself."), { statusCode: 400 });
   }
 
   const twiml = new twilio.twiml.VoiceResponse();
   const dial = twiml.dial({ callerId: fromNumber, answerOnBridge: true, timeout: 30 });
-  dial.number(destination);
+  if (staff) {
+    dial.number({ statusCallback:webhookUrl(request), statusCallbackMethod:"POST",
+      statusCallbackEvent:["answered","completed"] }, destination);
+  } else dial.number(destination);
   response.statusCode = 200;
   response.setHeader("Content-Type", "text/xml; charset=utf-8");
   response.setHeader("Cache-Control", "no-store");
   return response.end(twiml.toString());
 }
 
-module.exports = { createBrowserVoiceToken, handleVoiceCall, normalizeDialNumber, provisionVoiceCredential, webhookUrl };
+module.exports = { createBrowserVoiceToken, createStaffVoiceToken, handleVoiceCall, normalizeDialNumber, provisionVoiceCredential, webhookUrl };

@@ -21,7 +21,7 @@ function customerPhone(value) {
   return normalized;
 }
 
-async function sendCustomerMessage(body = {}) {
+async function sendCustomerMessage(body = {}, {beforeSend, staffSms = false} = {}) {
   const phone = customerPhone(body.phone);
   const messageBody = cleanText(body.message, 1600);
   if (!messageBody) throw error("Enter a text message.");
@@ -29,13 +29,17 @@ async function sendCustomerMessage(body = {}) {
   if (!config.accountSid || !config.authToken || !config.from) throw error("Twilio texting is not configured.", 503);
 
   let session = await getLatestSessionByContact(phone);
+  // A website chat can have the same contact number. Staff texts must stay
+  // in a server-created SMS thread that the public chat cannot open.
+  if (staffSms && (!session?.id?.startsWith("STAFF-SMS-") ||
+      session.page_url !== "sms:" + normalizePhoneNumber(config.from))) session = null;
   if (!session) {
     session = await createSession({
       visitorName: cleanText(body.customerName, 120),
       visitorContact: phone,
       pageUrl: `sms:${normalizePhoneNumber(config.from)}`,
-      referrer: "CRM customer message"
-    });
+      referrer: staffSms ? "IMAN Staff Desk" : "CRM customer message"
+    }, staffSms);
   } else {
     session = await updateSession(session.id, {
       status: "active",
@@ -47,6 +51,7 @@ async function sendCustomerMessage(body = {}) {
     });
   }
 
+  if (beforeSend) await beforeSend();
   const sent = await twilioRequest({
     accountSid: config.accountSid,
     authToken: config.authToken,
@@ -68,10 +73,10 @@ async function sendCustomerMessage(body = {}) {
   return { sessionId: session.id, messageId: cleanText(sent.sid, 80), phone };
 }
 
-async function startCustomerCall(body = {}) {
+async function startCustomerCall(body = {}, staffCall) {
   const phone = customerPhone(body.phone);
   const now = new Date().toISOString();
-  const id = `CRM-CALL-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
+  const id = staffCall?.id || `CRM-CALL-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
   const row = {
     raw_event_type: "crm_outbound_call",
     event_timestamp: now,
@@ -85,7 +90,7 @@ async function startCustomerCall(body = {}) {
     customer_name: cleanText(body.customerName, 160),
     call_type: "Team member outbound call",
     summary: cleanText(body.sourceLabel, 300),
-    metadata: {
+    metadata: staffCall?.metadata || {
       source: "crm_browser_dialer",
       source_id: cleanText(body.sourceId, 160),
       source_type: cleanText(body.sourceType, 80)

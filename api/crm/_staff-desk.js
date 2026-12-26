@@ -197,6 +197,24 @@ async function assignmentDetails(query) {
 
 const available = task => task && !task.deletedAt && !task.deleted_at && !/^(cancelled|canceled|deleted)$/i.test(task.status);
 
+// A dial request arrives separately from Twilio, after the browser receives
+// its voice token. Require the same active session, assignment and visit.
+async function dialBooking({source_id:taskId, employee_id:id, visit, web, session_binding}) {
+  checkTask({kind:"booking",taskId});
+  if (!validEmployeeId(id) || !["1","2"].includes(visit)) throw denied();
+  const key = web ? "web_session" : "session";
+  const [row, assignment, booking] = await Promise.all([
+    first(`${employees}?${eq("id",id)}&active=eq.true&is_shift_leader=eq.true&${key}_expires_at=gt.${encodeURIComponent(new Date().toISOString())}&select=${key}_hash`),
+    first(`${assignments}?kind=eq.booking&${eq("task_id",taskId)}&employee_ids=cs.{${id}}&${eq("leader_id",id)}&select=task_id`),
+    getBooking(taskId)
+  ]);
+  const session = row?.[key + "_hash"];
+  const schedule = visit === "2" ? booking?.estimate?.secondVisitSchedule : booking?.schedule;
+  if (!assignment || !session || hash(session) !== session_binding || !available(booking) ||
+      booking.id !== taskId || !schedule || !Number.isFinite(Date.parse(schedule))) throw denied();
+  return booking;
+}
+
 async function assignedVisit(request, response) {
   const employee = await currentEmployee(request);
   const { taskId, visit = "1" } = request.query;
@@ -221,6 +239,7 @@ async function assignedVisit(request, response) {
   }
   if (request.query.operation !== "visit-pdf") {
     const context = { taskId, visit, booking, canManage, employeeId:employee.id, session:sessionHash(request), web:isWeb(request) };
+    if (request.query.operation === "visit-contact") return require("./_staff-contact").handle(request, response, context, verify);
     if (request.query.operation === "visit-quote") return require("./_visit-quote").cleaner(request, response, context, verify);
     return require("./_staff-work").cleaner(request, response, context, verify);
   }
@@ -265,8 +284,8 @@ async function staffDesk(request, response) {
       await currentEmployee(request);
       throw db.fail("Only CRM administrators can manage assignments.", 403);
     }
-    if ((request.method === "GET" && ["visit-pdf","visit-work","visit-photo","visit-video","visit-quote"].includes(operation)) ||
-        (request.method === "POST" && ["visit-work","visit-quote"].includes(operation))) {
+    if ((request.method === "GET" && ["visit-pdf","visit-work","visit-photo","visit-video","visit-quote","visit-contact"].includes(operation)) ||
+        (request.method === "POST" && ["visit-work","visit-quote","visit-contact"].includes(operation))) {
       return await assignedVisit(request, response);
     }
     if (request.method === "GET" && operation === "tasks") {
@@ -342,6 +361,11 @@ async function staffDesk(request, response) {
     return json(response, 200, { ...(isWeb(request) ? {} : { token: session }), employeeId: id, role: staffRole });
   } catch (error) {
     const code = error.statusCode || 500;
+    if (request.query?.operation === "visit-contact") {
+      const message = code === 502 ? "Could not confirm sending. Check the conversation before trying again."
+        : code >= 500 ? "Customer contact is temporarily unavailable. Try again later." : error.message;
+      return json(response,code,{error:message, status:code});
+    }
     return json(response, code, { error: code >= 500 && code !== 503 ? "Staff Desk is temporarily unavailable." : error.message });
   }
 }
@@ -395,4 +419,4 @@ async function adminStaffDesk(request, response) {
   return json(response, 200, { ok: true });
 }
 
-module.exports = { staffDesk, adminStaffDesk, requireUnstaffed };
+module.exports = { staffDesk, adminStaffDesk, requireUnstaffed, dialBooking };

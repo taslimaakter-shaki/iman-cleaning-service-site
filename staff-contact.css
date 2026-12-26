@@ -1,0 +1,53 @@
+:root {
+  --ink:#10383e; --teal:#086575; --muted:#506c70; --line:#d7e5e2;
+  background:white; color:var(--ink); font:100%/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+}
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+html,body { height:100%; margin:0; }
+body { display:flex; flex-direction:column; overflow:hidden; padding-top:env(safe-area-inset-top); }
+button,textarea { font:inherit; }
+button { background:transparent; color:var(--teal); border:0; font-weight:650; padding:0 12px; min-height:44px; cursor:pointer; border-radius:12px; }
+button:disabled { opacity:.5; cursor:default; }
+button:enabled:active { filter:brightness(.87); }
+:focus-visible { outline:3px solid #4499a9; outline-offset:-3px; }
+header { padding:18px 18px 0; }
+.top,.tools,form,#calling,#calling div,.call { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+h1 { margin:0; font-size:1.4rem; line-height:1.2; letter-spacing:-.03em; overflow-wrap:anywhere; }
+#number { display:block; margin-top:4px; color:var(--muted); font-variant-numeric:tabular-nums; }
+#done { background:#edf5f4; }
+nav { display:grid; grid-template-columns:1fr 1fr; padding:4px; border-radius:15px; background:#ebf3f1; margin-top:15px; }
+[aria-pressed=true] { background:white; box-shadow:0 1px 5px #072a3520; }
+.tools { color:var(--muted); padding:0 10px 0 20px; border-bottom:1px solid var(--line); font-size:.87rem; }
+main { flex:1; overflow-y:auto; overscroll-behavior:contain; background:#f7faf9; padding:0 18px; }
+ol { list-style:none; margin:0; padding:0; }
+#empty { margin:42px auto; text-align:center; color:var(--muted); }
+#older { display:block; margin:4px auto; font-size:.9rem; }
+li { margin:14px 0; }
+time,.call small { display:block; font-size:.8rem; color:var(--muted); }
+time { margin:5px 1px; }
+.sms { width:fit-content; max-width:88%; }
+.sms p { margin:0; padding:10px 14px; background:white; border:1px solid var(--line); border-radius:17px 17px 17px 4px; overflow-wrap:anywhere; white-space:pre-wrap; }
+.sms.outbound { margin-left:auto; }
+.sms.outbound time { text-align:right; }
+.sms.outbound p { border:0; background:var(--teal); color:white; border-radius:17px 17px 4px; }
+.call { margin:0; padding:16px 0; border-bottom:1px solid var(--line); }
+.call time { text-align:right; }
+.call strong { font-size:.96rem; }
+#calling { background:#e0f4ea; border-radius:12px; margin-top:10px; padding:6px 8px 6px 14px; font-size:.92rem; }
+#mute { background:white; }
+#end { background:#ad3334; color:white; }
+footer { padding:14px 16px calc(14px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); }
+footer:has(form[hidden]):has(#dial[hidden]):has(#notice:empty) { display:none; }
+#notice:not(:empty) { margin:0 0 8px; font-size:.94rem; }
+.error { color:#a22526; }
+textarea { flex:1; min-width:0; border:1px solid #b0c7c6; border-radius:12px; padding:10px 12px; color:var(--ink); resize:none; }
+#send,#dial { background:var(--teal); color:white; padding:0 18px; min-height:48px; }
+#dial { width:100%; }
+@media(max-height:520px) {
+  header { padding-top:6px; }
+  nav { margin-top:4px; }
+  footer { padding-block:6px; }
+  .tools { display:none; }
+  #number { font-size:.85rem; }
+}

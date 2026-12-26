@@ -26,7 +26,30 @@
   let employeeId = "", generation = 0, requestNumber = 0, recovery = false;
   let kind = "booking", current = null, tasks = [];
   let selected = "", recordURL = "", clockTick;
+  const contactSheet = $("contactSheet");
+  function closeContact() {
+    contactSheet.close();
+    contactSheet.replaceChildren();
+  }
+  function openContact(query, channel) {
+    const frame = node("iframe");
+    frame.title = "Customer calls and texts";
+    frame.allow = "microphone 'self'";
+    frame.src = "/staff-contact.html?" + new URLSearchParams({...query, channel});
+    contactSheet.replaceChildren(frame);
+    contactSheet.showModal();
+  }
+  contactSheet.oncancel = event => {
+    event.preventDefault();
+    contactSheet.firstChild?.contentWindow?.postMessage("dismiss-contact",location.origin);
+  };
+  window.addEventListener("message", event => {
+    if (event.origin === location.origin && event.source === contactSheet.firstChild?.contentWindow &&
+        event.data === "close-contact") closeContact();
+  });
+  window.addEventListener("pagehide",closeContact);
   function clearRecord() {
+    closeContact();
     if (recordURL) URL.revokeObjectURL(recordURL);
     recordURL = "";
   }
@@ -326,6 +349,8 @@
     refresh:"M20 10a8 8 0 1 0-.8 6 M20 4v6h-6",
     start:"M8 5v14l11-7z", pause:"M8 5v14 M16 5v14", stop:"M6 6h12v12H6z",
     check:"M4 12l5 5L20 6", note:"M13 5H5v15h15v-8 M19 3l2 2-10 10-3 1 1-3z",
+    phone:"M6 3h3l2 5-2.5 2.5a13 13 0 0 0 5 5L16 13l5 2v3a3 3 0 0 1-3 3A17 17 0 0 1 3 6a3 3 0 0 1 3-3Z",
+    message:"M3 4h18v13H9l-6 4V4Z M7 9h10 M7 12h6",
     video:"M3 5h12v14H3z M15 10l6-4v12l-6-4Z",
     photo:"M3 7h4l2-3h6l2 3h4v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z"
   };
@@ -593,11 +618,21 @@
       for (const [title,text] of [["Phone",phone],["Email",email]]) {
         if (!text) continue;
         const line = node("div");
-        const link = node("a",text);
-        link.href = title === "Phone" ? "tel:" + text.replace(/[^+0-9]/g,"") : "mailto:" + encodeURIComponent(text).replace(/%40/g,"@");
-        line.append(node("span",title),link);
+        const value = node(title === "Phone" ? "strong" : "a", text);
+        if (title === "Email") value.href = "mailto:" + encodeURIComponent(text).replace(/%40/g,"@");
+        line.append(node("span",title),value);
         contact.append(line);
       }
+      if (phone) {
+        const group = node("div",null,"contactActions");
+        for (const [title,channel,icon] of [["Calls","calls","phone"],["Text messages","texts","message"]]) {
+          const action = node("button",title);
+          action.prepend(symbol(icon));
+          action.onclick = () => openContact(query,channel);
+          group.append(action);
+        }
+        contact.append(group);
+      } else closeContact();
       contact.hidden = !contact.childElementCount;
     }
     function showMyShift(events) {

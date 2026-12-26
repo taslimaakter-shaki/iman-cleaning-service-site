@@ -160,7 +160,7 @@ function makeShortCode() {
 
 async function getSession(sessionId) {
   const id = cleanText(sessionId, 80);
-  if (!id) return null;
+  if (!id || id.startsWith("STAFF-SMS-")) return null;
   const records = await supabaseRequest(
     "live_chat_sessions",
     `?select=*&id=eq.${encodeURIComponent(id)}&limit=1`
@@ -259,10 +259,10 @@ async function makeUniqueShortCode() {
   return `C${Date.now().toString(16).toUpperCase().slice(-5)}`;
 }
 
-async function createSession({ visitorName = "", visitorContact = "", pageUrl = "", referrer = "" } = {}) {
+async function createSession({ visitorName = "", visitorContact = "", pageUrl = "", referrer = "" } = {}, staffSms = false) {
   const now = new Date().toISOString();
   const payload = {
-    id: makeSessionId(),
+    id: staffSms ? "STAFF-SMS-" + crypto.randomUUID() : makeSessionId(),
     short_code: await makeUniqueShortCode(),
     status: "active",
     visitor_name: cleanText(visitorName, 120),

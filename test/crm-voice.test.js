@@ -30,7 +30,7 @@ async function run() {
   assert.equal(issued.token.split(".").length, 3);
 
   const url = "https://www.imancleaningservice.com/api/crm/voice-call";
-  const params = { To: "+12125550123", AccountSid: process.env.TWILIO_ACCOUNT_SID };
+  const params = { From: "client:iman-crm-owner", To: "+12125550123", AccountSid: process.env.TWILIO_ACCOUNT_SID };
   const request = {
     method: "POST",
     body: params,

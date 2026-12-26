@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.twilio.com wss://*.twilio.com; media-src 'self' blob: https://sdk.twilio.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Customer contact · IMAN Staff Desk</title>
+  <link rel="stylesheet" href="/staff-contact.css">
+  <script src="/assets/crm-voice-sdk.min.js?v=20260908-voice-v1" defer></script>
+  <script src="/staff-contact.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="top">
+      <div><h1 id="name">Customer contact</h1><span id="number">IMAN Staff Desk</span></div>
+      <button id="done" hidden>Done</button>
+    </div>
+    <nav aria-label="Customer history">
+      <button id="texts" aria-pressed="true">Text messages</button>
+      <button id="calls" aria-pressed="false">Calls</button>
+    </nav>
+    <div id="calling" hidden>
+      <strong id="state" role="status"></strong>
+      <div><button id="mute" disabled>Mute</button><button id="end">End call</button></div>
+    </div>
+  </header>
+  <div class="tools">
+    <span>New York time</span>
+    <button id="refresh">Refresh</button>
+  </div>
+  <main id="history" tabindex="0" aria-label="Conversation history">
+    <button id="older" hidden>Show earlier messages</button>
+    <ol id="items"></ol>
+    <p id="empty">Loading history…</p>
+  </main>
+  <footer>
+    <div id="notice" role="status"></div>
+    <form id="compose" hidden>
+      <textarea id="draft" rows="2" placeholder="Text from IMAN…" aria-label="Text message" maxlength="1600"></textarea>
+      <button id="send" disabled>Send</button>
+    </form>
+    <button id="dial" hidden>Call from IMAN</button>
+  </footer>
+</body>
+</html>

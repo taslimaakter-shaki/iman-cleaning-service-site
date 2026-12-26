@@ -232,9 +232,11 @@ async function run() {
     assert.equal((await tasks({...web,origin:"https://different.test"})).status,403);
     const job = { kind:"booking", taskId:"visit_1" }, walk = { kind:"walkthrough", taskId:"walk_1" };
     const pdf = (session, taskId = job.taskId, visit = "1") => desk("visit-pdf",null,session,{taskId,visit});
+    assert.equal((await desk("visit-contact",null,{},job)).status,401);
     assert.equal((await pdf({})).status,401);
     assert.equal((await pdf(web)).status,404);
     for (const session of [web,native,cleaner]) {
+      assert.equal((await desk("visit-contact",null,session,job)).status,404);
       assert.equal((await desk("visit-quote",null,session,{taskId:job.taskId})).status,404);
       assert.equal((await desk("visit-quote",{action:"confirm"},session,{taskId:job.taskId})).status,404);
       assert.equal((await call("employees",{operation:"visit-quote",taskId:job.taskId},null,session)).status,401);
@@ -262,6 +264,15 @@ async function run() {
     assert.equal((await tasks(native)).body.isShiftLeader,true);
     assert.equal((await desk("visit-quote",null,cleaner,job)).status,403);
     assert.equal((await desk("visit-quote",{action:"confirm"},cleaner,job)).status,403);
+    for (const body of [null,{action:"history"},{action:"call"},{action:"text",message:"test"}]) {
+      assert.equal((await desk("visit-contact",body,cleaner,job)).status,403);
+    }
+    const sha = string => crypto.createHash("sha256").update(string).digest("hex");
+    const dial = { source_id:job.taskId, visit:"1", employee_id:legacy, web:true,
+      session_binding:sha(sha(web.cookie.split("=")[1])) };
+    const {dialBooking} = require("../api/crm/_staff-desk");
+    assert.equal((await dialBooking(dial)).id,job.taskId);
+    await assert.rejects(dialBooking({...dial,session_binding:"stale"}),{statusCode:401});
     for (const session of [web,native]) {
       const limited = (await tasks(session)).body;
       assert.deepEqual(limited.bookings.map(x=>x.id),[job.taskId]);
@@ -351,6 +362,8 @@ async function run() {
     assert.equal((await work(cleaner)).body.canManage,false);
     assert.equal((await desk("visit-quote",null,cleaner,job)).status,403);
     assert.equal((await admin({operation:"assign",...job,employeeIds:[worker,legacy],leaderId:worker})).status,200);
+    assert.equal((await desk("visit-contact",null,web,job)).status,403);
+    await assert.rejects(dialBooking(dial),{statusCode:401});
     assert.equal((await work(cleaner)).body.lastClock,active.lastClock);
     assert.equal((await work(web,{action:"break_in",lastClock:active.lastClock,id:crypto.randomUUID()})).status,403);
     assert.equal((await admin({operation:"assign",...job,employeeIds:[worker,legacy],leaderId:legacy})).status,200);
