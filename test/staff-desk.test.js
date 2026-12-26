@@ -52,7 +52,8 @@ async function fixture() {
   await pg.exec(mediaSql);
   for (const migration of ["20261225040000_staff_visit_quotes","20261225050000_staff_walkthrough_clock",
     "20261225060000_optional_staff_walkthrough","20261225070000_staff_final_walkthrough","20261225080000_staff_team_shift",
-    "20261225090000_staff_assignment_text","20261225100000_staff_edit_work_note","20261225110000_staff_visit_approval_sms"]) {
+    "20261225090000_staff_assignment_text","20261225100000_staff_edit_work_note","20261225110000_staff_visit_approval_sms",
+    "20261225120000_pending_walkthrough_clock"]) {
     const code = fs.readFileSync(require.resolve("../supabase/migrations/" + migration + ".sql"),"utf8");
     await pg.exec(code);
     await pg.exec(code);
@@ -113,7 +114,7 @@ async function fixture() {
   };
   store.request = async (path, options={}) => {
     const [table,qs] = path.split("?");
-    assert.ok(["staff_desk_employees","staff_desk_assignments","staff_desk_visit_work","staff_desk_shift_credits","staff_visit_quotes"].includes(table));
+    assert.ok(["staff_desk_employees","staff_desk_assignments","staff_desk_visit_work","staff_desk_shift_credits","staff_visit_quotes","staff_desk_plan_decisions"].includes(table));
     const params = new URLSearchParams(qs);
     const args = [];
     const bind = value => "$" + args.push(value);
@@ -292,6 +293,17 @@ async function run() {
     assert.equal((await tasks(cleaner)).body.isShiftLeader,false);
     assert.equal((await tasks(native)).body.isShiftLeader,true);
     assert.equal((await desk("visit-quote",null,cleaner,job)).status,403);
+    assert.equal((await desk("plan-decisions",null,{})).status,401);
+    await pg.exec("begin");
+    await pg.query("insert into staff_visit_quotes (booking_id,version,employee_id,snapshot,status,decided_at) values ('visit_1','example','IMAN-000001','{}','kept',now())");
+    for (const session of [web,native]) {
+      const result = (await desk("plan-decisions",null,session)).body;
+      assert.equal(result.decisions[0].taskId,"visit_1");
+      assert.equal(result.decisions[0].status,"kept");
+      assert.deepEqual(Object.keys(result.decisions[0]).sort(),["decidedAt","status","taskId"]);
+    }
+    assert.deepEqual((await desk("plan-decisions",null,cleaner)).body.decisions,[]);
+    await pg.exec("rollback");
     assert.equal((await desk("visit-quote",{action:"confirm"},cleaner,job)).status,403);
     for (const body of [null,{action:"history"},{action:"call"},{action:"text",message:"test"}]) {
       assert.equal((await desk("visit-contact",body,cleaner,job)).status,403);

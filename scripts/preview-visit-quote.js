@@ -19,7 +19,7 @@ for (const kind of Object.keys(require("../booking-conditions").definitions)) {
 }
 const types = {".html":"text/html", ".js":"application/javascript", ".css":"text/css", ".jpg":"image/jpeg", ".png":"image/png", ".svg":"image/svg+xml"};
 async function start() {
-  const {staff,service,sent,bookings,reset,acknowledgments,work,store} = await fixture();
+  const {staff,service,sent,bookings,reset,acknowledgments,work,store,pg} = await fixture();
   const current = async id => effective(bookings.get(id),await store.find("booking_id",id));
   await reset("sample-review");
   await reset("sample-discount");
@@ -78,6 +78,10 @@ async function start() {
       }
       if (filename === "api/crm/staff-desk") {
         switch (url.searchParams.get("operation")) {
+          case "plan-decisions": {
+            const {rows:decisions} = await pg.query('select booking_id as "taskId",status,decided_at as "decidedAt" from staff_desk_plan_decisions');
+            return json(res,200,{decisions});
+          }
           case "tasks": {
             const rows = [];
             for (const key of bookings.keys()) {

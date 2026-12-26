@@ -2,7 +2,7 @@ const crypto = require("node:crypto");
 const db = require("../booking/_additional-store");
 const { json, readJsonBody, getBooking } = require("../booking/_shared");
 const { cleanerSections } = require("../booking/_cleaner-pdf");
-const { notify, sendAcknowledgment } = require("./_visit-messages");
+const { notify, sendAcknowledgment, sendLeaderDecision } = require("./_visit-messages");
 const pricing = require("./_visit-pricing");
 const billing = require("./_visit-billing");
 const table = "staff_visit_quotes";
@@ -17,6 +17,11 @@ const repository = {
   async write(args) {
     const result = await db.rpc("staff_visit_quote_transition", args);
     return Array.isArray(result) ? result[0] : result;
+  },
+  async decisionLeader(row) {
+    const rows = await db.request("staff_desk_plan_decisions?booking_id=eq." + encodeURIComponent(row.booking_id) +
+      "&version=eq." + encodeURIComponent(row.version) + "&status=eq." + row.status + "&select=leader_email");
+    return rows[0]?.leader_email;
   },
   // The approval transition reserves this legacy field as "preparing".
   // Prefix new delivery results to distinguish them from historical invoices.
@@ -51,7 +56,18 @@ function customerComparison({ original, revised, grease, changes }) {
   return { original:choice(original), revised:choice(revised), grease,
     changes:changes.map(({label, before, after}) => ({label, before:answer(before), after:answer(after)})) };
 }
-function create({store = repository, send = notify, lookup = getBooking, stripe, deliver, deliverSms, syncCalendar} = {}) {
+function create({store = repository, send = notify, lookup = getBooking, stripe, deliver, deliverSms, deliverLeader, syncCalendar} = {}) {
+  // Only a committed, final choice reaches this path. Views and retries never send.
+  async function alertLeader(booking, row) {
+    try {
+      const email = await store.decisionLeader(row);
+      if (email && !await sendLeaderDecision(booking,row,email,deliverLeader)) {
+        console.warn("Staff Desk decision email skipped. Check the assigned leader’s email address.");
+      }
+    } catch {
+      console.warn("Staff Desk decision email could not be confirmed.");
+    }
+  }
   async function finish(row) {
     // Only the winning approval sends confirmations. A delivery failure must
     // never retry payment. Only completion sends the paid invoice.
@@ -59,7 +75,10 @@ function create({store = repository, send = notify, lookup = getBooking, stripe,
     try {
       const fresh = await lookup(row.booking_id);
       if (open(fresh) && pricing.fingerprint(fresh) === row.version) {
-        acknowledgment = await sendAcknowledgment(fresh, row.version, deliver, deliverSms);
+        [acknowledgment] = await Promise.all([
+          sendAcknowledgment(fresh, row.version, deliver, deliverSms),
+          alertLeader(fresh, row)
+        ]);
         if (syncCalendar) await syncCalendar(fresh);
         else await require("../booking/_shared").updateBookingGoogleCalendar(fresh, "reschedule", {notifyCustomer:false});
       }
@@ -143,6 +162,7 @@ function create({store = repository, send = notify, lookup = getBooking, stripe,
       const decision = {tokenHash, priorities, grease:body.grease === true};
       if (body.action === "kept") {
         row = await store.write(transition(booking, row.version, "kept", decision));
+        await alertLeader(booking, row);
       } else {
         const plan = billing.plan(booking, row);
         if (["office","declined"].includes(plan)) throw db.fail("Contact IMAN before changing this booking.");

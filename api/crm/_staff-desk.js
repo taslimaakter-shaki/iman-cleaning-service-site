@@ -328,6 +328,16 @@ async function staffDesk(request, response) {
         (request.method === "POST" && ["visit-work","visit-quote","visit-contact"].includes(operation))) {
       return await assignedVisit(request, response);
     }
+    if (request.method === "GET" && operation === "plan-decisions") {
+      const row = await currentEmployee(request);
+      if (!row.is_shift_leader) return json(response,200,{decisions:[]});
+      const since = new Date(Date.now() - 24 * 3600000).toISOString();
+      const records = await db.request("staff_desk_plan_decisions?" + eq("leader_id",row.id) +
+        "&select=booking_id,status,decided_at&decided_at=gt." + encodeURIComponent(since) + "&order=decided_at.asc");
+      return json(response,200,{decisions:records.map(r => ({
+        taskId:r.booking_id, status:r.status, decidedAt:r.decided_at
+      }))});
+    }
     if (request.method === "GET" && operation === "tasks") {
       const row = await currentEmployee(request);
       const selected = await assignedRows(row.id);

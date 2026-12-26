@@ -9,15 +9,18 @@ const fixture = require("./visit-quote-preview-store");
 module.exports = async function clockFixture(options) {
   const f = await fixture(options);
   const {pg,ctx} = f;
-  await pg.exec(`alter table staff_desk_employees add primary key (id), add column name text;
+  await pg.exec(`alter table staff_desk_employees add primary key (id), add column name text, add column email text;
     create schema storage;
     create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);`);
   for (const name of ["20261225020000_staff_visit_work","20261225030000_staff_visit_media",
     "20261225050000_staff_walkthrough_clock","20261225060000_optional_staff_walkthrough",
-    "20261225070000_staff_final_walkthrough","20261225080000_staff_team_shift","20261225100000_staff_edit_work_note"]) {
+    "20261225070000_staff_final_walkthrough","20261225080000_staff_team_shift","20261225100000_staff_edit_work_note",
+    "20261225120000_pending_walkthrough_clock"]) {
     await pg.exec(fs.readFileSync(require.resolve("../supabase/migrations/" + name + ".sql"),"utf8"));
   }
-  await pg.exec("update staff_desk_employees set is_shift_leader=true where id='IMAN-000001'; update staff_desk_assignments set leader_id='IMAN-000001';");
+  await pg.exec("update staff_desk_employees set is_shift_leader=true,email='leader@example.test' where id='IMAN-000001'; update staff_desk_assignments set leader_id='IMAN-000001';");
+  f.store.decisionLeader = async row => (await pg.query("select leader_email from staff_desk_plan_decisions where booking_id=$1 and version=$2 and status=$3",
+    [row.booking_id,row.version,row.status])).rows[0]?.leader_email;
   db.request = async path => {
     const [table,qs] = path.split("?");
     if (table !== "staff_desk_visit_work") throw Error("Sample work only");

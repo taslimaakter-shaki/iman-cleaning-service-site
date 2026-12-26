@@ -200,6 +200,14 @@ input[type=checkbox] { flex-shrink: 0; accent-color: var(--teal); width: 21px; h
 #clockReview.skipWalkthrough h2 { font-size:1.32rem; line-height:1.25; text-wrap:balance; }
 #clockReview.skipWalkthrough .primary { flex-grow:2; }
 #clockReview.skipWalkthrough .workActions { flex-wrap:wrap; }
+#clockReview.pendingPlan .clockSymbol { color:#875612; background:#ffedc6; }
+#decisionAlert { width:min(390px,90vw); text-align:center; padding:26px 22px; }
+#decisionAlert .clockSymbol { margin:0 auto 16px; }
+#decisionAlert h2 { font-size:1.4rem; text-wrap:balance; }
+#decisionVisit { font-weight:650; color:var(--ink); }
+#decisionDone { width:100%; margin-top:10px; }
+.shiftPlan { border-top:1px solid #b5ccc8; margin-top:12px; padding-top:12px; display:grid; gap:4px; line-height:1.4; }
+.shiftPlan small { font-size:.92rem; }
 #clockReview.skipWalkthrough .workActions button { flex-basis:auto; }
 #clockReview.ending .clockSymbol { color:#943a39; background:#fce9e7; }
 #clockReview.ending .primary { background:#a23f3d; }

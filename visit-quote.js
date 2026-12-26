@@ -89,16 +89,16 @@
   function status() {
     const state = record.status, pending = state === "pending";
     const text = {
-      processing:"Clock-in stays locked until approval finishes processing.",
+      processing:"Approval is still processing. The original plan stays in effect.",
       pending: (record.delivery === "failed" ? "Delivery failed. Contact the office. " : record.delivery === "sending" ? "Sending the review link. " :
           "Review link sent by " + (record.delivery === "both" ? "text and email. " : record.delivery === "email" ? "email. " : "text. ")) +
-        "Wait for the customer to approve the revision or keep the original plan before clocking in.",
+        (record.delivery === "failed" ? "" : "You can clock in from the visit. Follow the original plan until the customer approves a change."),
       matched:"Walkthrough complete. Return to the visit to clock in.",
       approved:"Use the revised scope and work time for this visit.",
       kept:"The original price and work time stay in place. Focus on the customer's priorities.",
-      expired:"No customer decision was received. Contact the office before clocking in."
+      expired:"No customer decision was received. Contact the office and keep to the original plan."
     }[state];
-    return '<div class="alert ' + (pending || state === "processing" ? '' : 'good') + '">' + '<h3>' + esc(labels[state]) + '</h3>' +
+    return '<div role="alert" class="alert ' + (pending || state === "processing" ? '' : 'good') + '">' + '<h3>' + esc(labels[state]) + '</h3>' +
       esc(text) + (pending ? '<br>Respond by ' + esc(new Date(record.expiresAt).toLocaleString("en-US",
         {timeZone:"America/New_York",hour:"numeric",minute:"2-digit",month:"short",day:"numeric"})) + ' New York time.' : '') + '</div>' +
       (record.priorities ? '<div class="instructions"><b>Customer priorities</b><p>' + esc(record.priorities) + '</p></div>' : '');

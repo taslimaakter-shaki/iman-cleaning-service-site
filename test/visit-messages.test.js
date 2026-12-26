@@ -6,14 +6,16 @@ const booking = {client_name:"Avery R",email:"avery@example.test",phone:"+121255
 const token = "test_visit_decision", url = "https://www.imancleaningservice.com/visit-quote.html#" + token;
 const offer = buildMessages(url,booking.client_name);
 assert.equal(offer.sms,"Hi Avery, our team has completed the initial walkthrough and prepared a few recommendations for your cleaning. " +
-  "Before we begin, please review your options and confirm whether you'd like to proceed with the recommended cleaning plan or your original booking.\n\n" +
+  "Please review your options and confirm whether you'd like to proceed with the recommended cleaning plan or your original booking. " +
+  "Your original plan stays in effect until you approve a change.\n\n" +
   url + "\n\nThank you for choosing IMAN Cleaning Service!");
 assert.equal(offer.subject,"Your Cleaning Plan – Ready for Review");
 assert.match(offer.text,/^Hi Avery,\n\nFollowing our initial walkthrough/);
-assert.ok(offer.text.includes("Before our team begins the service, please take a moment to review your options and confirm your preferred cleaning plan. You are welcome to approve the recommended plan or continue with your original booking."));
-assert.ok(offer.text.includes("Once we receive your confirmation, our team can proceed with your cleaning service."));
+assert.ok(offer.text.includes("Please take a moment to review your options and confirm your preferred cleaning plan. You are welcome to approve the recommended plan or continue with your original booking."));
 assert.ok(offer.text.endsWith("Warm regards,\nIMAN Cleaning Service LLC\n\nReview My Cleaning Plan\n" + url));
 for (const message of [offer.sms,offer.text,offer.html]) {
+  assert.match(message,/Your original plan stays in effect until you approve a change\./);
+  assert.doesNotMatch(message,/before we begin|before our team begins|once we receive your confirmation/i);
   assert.doesNotMatch(message,/Avery R|\$|minutes|hours|bedroom|pet fee|payment|card|hold|grease/i);
 }
 assert.match(buildMessages(url,"  Ana-María Rose  ").sms,/^Hi Ana-María,/);

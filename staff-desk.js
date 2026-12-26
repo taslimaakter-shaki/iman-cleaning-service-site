@@ -27,6 +27,51 @@
   let kind = "booking", current = null, tasks = [];
   let selected = "", recordURL = "", clockTick;
   const contactSheet = $("contactSheet");
+  const decisionAlert = $("decisionAlert");
+  let decisionTimer, checkingDecisions = false, leader = false;
+  const seenDecisions = new Set();
+  function stopDecisions() {
+    leader = false;
+    clearInterval(decisionTimer);
+    decisionTimer = null;
+    decisionAlert.close();
+    $("decisionVisit").textContent = "";
+  }
+  async function checkDecisions() {
+    if (!leader || checkingDecisions || document.hidden || decisionAlert.open || contactSheet.open || review.open) return;
+    const attempt = generation;
+    checkingDecisions = true;
+    try {
+      const {decisions} = await api("plan-decisions");
+      if (!leader || document.hidden || attempt !== generation || contactSheet.open || review.open) return;
+      for (const decision of decisions) {
+        const task = tasks.find(t => t.taskId === decision.taskId && t.visit === 1);
+        if (!task) continue;
+        const key = "iman.decision." + employeeId + "." + task.taskId;
+        const stamp = decision.decidedAt;
+        if (seenDecisions.has(key + stamp)) continue;
+        try { if (localStorage.getItem(key) === stamp) continue; } catch {}
+        const approved = decision.status === "approved";
+        $("decisionIcon").replaceChildren(symbol("check"));
+        $("decisionTitle").textContent = approved ? "Customer approved the recommended plan" : "Customer kept the original plan";
+        $("decisionVisit").textContent = [task.name,dayLabel(task),task.time].join(" · ");
+        $("decisionDetail").textContent = approved ? "Follow the updated cleaning instructions and work time in the visit." :
+          "Keep the original work time and check the customer’s priorities in the walkthrough.";
+        const dismiss = () => {
+          seenDecisions.add(key + stamp);
+          try { localStorage.setItem(key,stamp); } catch {}
+          decisionAlert.close();
+          checkDecisions();
+        };
+        $("decisionDone").onclick = dismiss;
+        decisionAlert.oncancel = event => { event.preventDefault(); dismiss(); };
+        decisionAlert.showModal();
+        refresh();
+        break;
+      }
+    } catch { /* The foreground poll retries without interrupting shift work. */ }
+    finally { checkingDecisions = false; }
+  }
   function closeContact() {
     contactSheet.close();
     contactSheet.replaceChildren();
@@ -67,6 +112,7 @@
     $("taskTitle").textContent = "";
   }
   function lock(message = "") {
+    stopDecisions();
     media.clear();
     generation++;
     employeeId = "";
@@ -217,12 +263,23 @@
       tasks = [...result.bookings.flatMap(visits), ...result.quotes.map(walkthrough)]
         .sort((a,b) => (a.date || "9999-12-31").localeCompare(b.date || "9999-12-31") || a.sort.localeCompare(b.sort));
       media.retain(tasks);
+      if (result.isShiftLeader && !leader) {
+        leader = true;
+        decisionTimer = setInterval(checkDecisions,12000);
+        checkDecisions();
+      } else if (!result.isShiftLeader && leader) stopDecisions();
       $("identity").textContent = employeeId + (result.isShiftLeader ? " · Shift Leader Cleaner" : " · Cleaner");
       if (current) {
         const updated = tasks.find(task => taskKey(current) === taskKey(task));
         if (!updated) closeTask();
-        else if (JSON.stringify(current) !== JSON.stringify(updated)) showTask(updated);
-        else $("info").querySelector(".myWork")?.dispatchEvent(new Event("sync"));
+        else if (JSON.stringify({...current,minutes:updated.minutes}) !== JSON.stringify(updated)) showTask(updated);
+        else {
+          // The approved duration can change while an unsaved note or upload is open.
+          current.minutes = updated.minutes;
+          const length = $("info").querySelector(".scheduledLength");
+          if (length) length.textContent = duration(updated.minutes,true);
+          $("info").querySelector(".myWork")?.dispatchEvent(new Event("sync"));
+        }
       } else {
         const params = new URLSearchParams(location.search);
         if (params.has("taskId")) {
@@ -405,16 +462,20 @@
     if (review.open) return;
     const [title, icon, effect] = clockChoices[action];
     const skipWalkthrough = action === "clock_in" && ["optional","skipped"].includes(walkthroughStatus);
+    const pending = action === "clock_in" && walkthroughStatus === "pending";
     $("reviewIcon").replaceChildren(symbol(icon));
     const finishing = action === "clock_out";
     $("reviewTitle").textContent = finishing ? "Final walkthrough" :
+      pending ? "The customer hasn’t approved the recommended plan yet." :
       skipWalkthrough ? "You haven’t completed the walkthrough yet." : title + "?";
     $("reviewVisit").textContent = task.name + "\n" + dayLabel(task) + " · " + task.time + " (New York)";
     const otherDay = action === "clock_in" && task.date !== dateKey(new Date());
-    const explanation = skipWalkthrough ? "This starts the team clock on the original booking." : effect;
+    const explanation = pending ? "Do you want to clock in and start the team on the original plan while you wait?" :
+      skipWalkthrough ? "This starts the team clock on the original booking." : effect;
     $("reviewEffect").textContent = (otherDay ? "This visit isn’t scheduled for today. " : "") + explanation;
-    $("confirmClock").textContent = skipWalkthrough ? "Continue to clock in" : title;
-    review.classList.toggle("skipWalkthrough",skipWalkthrough);
+    $("confirmClock").textContent = pending ? "Yes, clock in" : skipWalkthrough ? "Continue to clock in" : title;
+    review.classList.toggle("skipWalkthrough",skipWalkthrough || pending);
+    review.classList.toggle("pendingPlan",pending);
     review.classList.toggle("ending",action === "clock_out");
     finalReview.hidden = !finishing;
     if (finishing && draft) {
@@ -428,7 +489,7 @@
       const answer = finishing ? finalAnswer() : null;
       if (finishing && !answer) return;
       dismissReview();
-      commit(answer);
+      commit(pending ? true : answer);
     };
     review.showModal();
     review.scrollTop = 0;
@@ -601,7 +662,10 @@
     compose.append(addNote,notes,save);
     tools.append(node("h3","Photos, videos & notes"),photos,
       node("small","Up to 200 photos and 10 videos each for before and after. Videos up to 60 seconds. Audio is removed.","mediaHint"),uploads,compose);
-    clock.append(role,head,actions);
+    const shiftPlan = node("div",null,"shiftPlan");
+    shiftPlan.setAttribute("role","status");
+    shiftPlan.hidden = true;
+    clock.append(role,head,shiftPlan,actions);
     panel.append(clock,message,shift,tools,history,prep);
     async function toggleMedia(b, item, event) {
       const old = item.querySelector("img,video");
@@ -675,7 +739,13 @@
         dismissReview();
         report("The team clock has changed. Review its current status before continuing.",true);
       }
-      const newlyApproved = step?.status === "approved" && work?.walkthrough?.status !== "approved";
+      const plan = value.canManage && value.plan;
+      const newlyApproved = (step || plan)?.status === "approved" && (work?.walkthrough || work?.plan)?.status !== "approved";
+      if (plan?.status !== work?.plan?.status) {
+        shiftPlan.hidden = !plan;
+        shiftPlan.replaceChildren();
+        if (plan) shiftPlan.append(node("strong",plan.title),node("small",plan.detail));
+      }
       work = value;
       if (!work.canManage || work.closed || work.phase === "done") {
         editing = null;
@@ -691,11 +761,11 @@
       const icons = {ready:"clock",working:"start",break:"pause",done:"check",closed:"check"};
       const completed = ["matched","approved","kept"].includes(step?.status);
       role.textContent = work.canManage ? "Team clock · You’re the shift leader" : "My shift · View only";
-      view.hidden = !work.canManage || !(work.canViewWalkthrough || completed);
+      view.hidden = !work.canManage || !(work.canViewWalkthrough || completed || step?.status === "pending");
       icon.replaceChildren(symbol(step?.status === "required" ? "verify" :
         completed ? "check" : icons[phase]));
       clock.dataset.phase = phase;
-      clock.classList.toggle("waiting", !!step && !step.canStart && step.status !== "required");
+      clock.classList.toggle("waiting", step?.status === "pending" || (!!step && !step.canStart && step.status !== "required"));
       status.textContent = step?.title || captions[phase];
       const last = work.events.find(event => event.id === work.lastClock);
       const since = last ? "Since " + timeLabel(new Date(last.at)) + " · " : "";
@@ -843,6 +913,7 @@
       try {
         report("Saving…");
         const body = {id:crypto.randomUUID(), action, lastClock:work.lastClock};
+        if (action === "clock_in" && answer === true) body.confirmPending = true;
         if (action === "clock_out") body.finalWalkthrough = answer;
         if (action === "note") body.note = notes.value.trim();
         if (action === "edit_note") {
@@ -885,7 +956,7 @@
     const appointment = node("div",null,"appointment");
     const meta = (name, text) => {
       const line = node("div");
-      line.append(symbol(name),node("span",text));
+      line.append(symbol(name),node("span",text,name === "clock" ? "scheduledLength" : ""));
       appointment.append(line);
     };
     info.replaceChildren();
@@ -929,7 +1000,7 @@
   $("walks").onclick = () => { kind = "walkthrough"; render(); };
   $("find").oninput = $("dates").onchange = render;
   $("refresh").onclick = refresh;
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && employeeId) refresh(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && employeeId) { refresh(); checkDecisions(); } });
   window.addEventListener("pageshow", event => { if (event.persisted && employeeId) refresh(); });
   try {
     const id = sessionStorage.getItem(sessionKey);

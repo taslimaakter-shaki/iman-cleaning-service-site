@@ -54,6 +54,7 @@ async function fixture({call, deliver, calendar = false} = {}) {
     await pg.query("insert into staff_desk_assignments values('booking',$1,'{IMAN-000001,IMAN-000002}')",[id]);
   }
   const store = {
+    async decisionLeader() { return "leader@example.test"; },
     async find(key, value) {
       if (!["booking_id","token_hash"].includes(key)) throw Error("Invalid key");
       return (await pg.query("select * from staff_visit_quotes where " + key + "=$1",[value])).rows[0];
@@ -83,8 +84,9 @@ async function fixture({call, deliver, calendar = false} = {}) {
     if (!holds.has(key)) holds.set(key,intent);
     return call ? call(path,options,holds.get(key)) : holds.get(key);
   }
-  const confirmationTexts = [];
+  const confirmationTexts = [], leaderEmails = [];
   const service = create({store, lookup, send, stripe, syncCalendar:async () => {},
+    deliverLeader:async message => {leaderEmails.push(message);},
     deliverSms:async (phone, body) => {
       confirmationTexts.push({phone,body});
       return {status:"sent"};
@@ -114,6 +116,6 @@ async function fixture({call, deliver, calendar = false} = {}) {
       await staff(id,{action:"confirm",edits,version,digest});
     }
   }
-  return {pg, store, bookings, sent, staff, service, ctx, reset, acknowledgments, confirmationTexts, holds};
+  return {pg, store, bookings, sent, staff, service, ctx, reset, acknowledgments, confirmationTexts, leaderEmails, holds};
 }
 module.exports = fixture;

@@ -17,14 +17,14 @@ const steps = {
   optional:["Not clocked in", "Clock in with the booked plan or do a walkthrough first."],
   skipped:["Booked plan", "The shift has started."],
   required:["Arrival walkthrough", "Check the home, extras and conditions against the quote before clocking in."],
-  pending:["Waiting for the customer", "Clock-in unlocks when the customer approves the revision or keeps the original plan."],
+  pending:["Waiting for the customer", "Follow the original plan until the customer approves a change."],
   processing:["Confirming approval", "Wait for the customer’s approval to finish processing."],
   failed:["Review link undelivered", "Contact the office before clocking in."],
   expired:["Review link expired", "No customer decision was received. Contact the office before clocking in."],
   outdated:["Booking changed", "The previous walkthrough is out of date. Contact the office before clocking in."],
   matched:["Walkthrough complete", "Everything matches the booked plan."],
-  approved:["Revised plan approved", "Follow the updated scope and work time."],
-  kept:["Original plan confirmed", "Follow the booked time and the customer’s priorities."],
+  approved:["Customer approved the recommended plan", "Follow the updated scope and work time."],
+  kept:["Customer kept the original plan", "Follow the booked time and the customer’s priorities."],
   exempt:["Not clocked in", "Start the team clock when you arrive."]
 };
 
@@ -36,7 +36,7 @@ async function walkthrough(context, start = null) {
   const result = await db.rpc("staff_desk_walkthrough", {
     p_booking:booking.id, p_visit:Number(visit), p_version:pricing.fingerprint(booking),
     p_editable:visit === "1" && pricing.editable(booking),
-    p_start:start && {employee:employeeId, session, web, id:start.id, lastClock:start.lastClock,
+    p_start:start && {employee:employeeId, session, web, id:start.id, lastClock:start.lastClock, confirmPending:start.confirmPending === true,
       expected:{schedule, service, estimate, phone, email, client_name, address}}
   });
   if (start) return result;
@@ -56,8 +56,13 @@ async function withWalkthrough(context, work) {
   if (!work.closed && ["ready","traveling"].includes(work.phase)) {
     work.walkthrough = await walkthrough(context);
   } else if (!work.closed && context.visit === "1" && pricing.eligible(context.booking)) {
-    // Only a saved walkthrough has anything to review once work has begun.
-    work.canViewWalkthrough = ["matched","approved","kept"].includes((await walkthrough(context)).status);
+    const plan = await walkthrough(context);
+    work.canViewWalkthrough = ["matched","approved","kept","pending","processing","expired"].includes(plan.status);
+    if (["approved","kept","pending","processing","expired","failed","outdated"].includes(plan.status)) {
+      const detail = plan.status === "processing" ? "Keep working on the original plan while approval is processed." :
+        ["expired","failed","outdated"].includes(plan.status) ? "Keep to the original plan and contact the office." : plan.detail;
+      work.plan = {status:plan.status,title:plan.title,detail};
+    }
   }
   return {...work,canManage:true,customer:customerContact(context.booking)};
 }
@@ -250,7 +255,7 @@ async function save(context, body) {
   if (!isId(body.id) || (lastClock !== null && !isId(lastClock)) ||
     !(clockActions.has(action) || action === "prep" || action === "note" || action === "edit_note" || photoActions.has(action))) throw db.fail("Invalid visit update.",400);
   const id = body.id.toLowerCase();
-  if (action === "clock_in") return summary(await walkthrough(context,{id,lastClock}));
+  if (action === "clock_in") return summary(await walkthrough(context,{id,lastClock,confirmPending:body.confirmPending}));
   if (action === "clock_out") {
     return summary(await db.rpc("staff_desk_clock_out", {
       p_booking:taskId, p_visit:Number(visit), p_employee:employeeId, p_session:session, p_web:web,
