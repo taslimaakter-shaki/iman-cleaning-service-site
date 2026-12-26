@@ -19,7 +19,7 @@ const assignmentSms = buildCleanerAssignmentSms(
   { schedule: "2026-11-08T13:00:00.000Z" },
   ["Fatimah", "Aisha"]
 );
-assert.match(assignmentSms, /professionals are Fatimah and Aisha/i);
+assert.match(assignmentSms, /professionals are Aisha and Fatimah/i);
 assert.match(assignmentSms, /November 8, 2026/i);
 assert.match(assignmentSms, /Reply STOP/i);
 
@@ -28,7 +28,7 @@ for (const confirmationStatus of ["pending", undefined, "confirmed"]) {
   const sms = buildCleanerAssignmentSms({
     schedule: "2026-11-09T02:00:00.000Z",
     estimate: { arrivalPreference: { flexible: true, confirmationStatus } }
-  }, ["Fatimah"]);
+  }, ["Fatimah", "Aisha"]);
   assert.match(sms, /November 8, 2026/, "Use the New York service date");
   if (confirmationStatus === "confirmed") {
     assert.match(sms, /9:00 PM/);

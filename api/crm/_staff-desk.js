@@ -1,6 +1,8 @@
 const crypto = require("node:crypto");
 const { promisify } = require("node:util");
 const db = require("../booking/_additional-store");
+const { buildCleanerAssignmentSms, canNotifyPair, pairKey } = require("./_assignment-text");
+const communications = require("./_communications");
 const { visitText, withoutContact } = require("../booking/_staff-text");
 const { getBooking, json, readJsonBody } = require("../booking/_shared");
 const { load: loadQuote } = require("./_quote-admin");
@@ -173,16 +175,53 @@ function checkTask({ kind, taskId }) {
   }
 }
 
+const teamPath = taskId => `${assignments}?kind=eq.booking&${eq("task_id",taskId)}`;
 async function teamOverview(taskId) {
   checkTask({kind:"booking",taskId});
-  const assignment = await first(`${assignments}?kind=eq.booking&${eq("task_id", taskId)}&select=leader_id,employee_ids`);
-  const leaderId = assignment?.leader_id;
-  const leader = leaderId && await first(`${employees}?${eq("id",leaderId)}&active=eq.true&is_shift_leader=eq.true&select=name`);
-  return {count:assignment?.employee_ids.length || 0, leader:leader?.name || ""};
+  const team = await first(teamPath(taskId) + "&select=leader_id,employee_ids,notice_status");
+  const ids = team?.employee_ids || [];
+  const people = ids.length ? await db.request(`${employees}?id=in.(${ids.join(",")})&select=id,name,active,is_shift_leader&order=name.asc,id.asc`) : [];
+  const leader = people.find(person => person.id === team.leader_id && person.active && person.is_shift_leader);
+  return {count:ids.length, leader:leader?.name || "", names:people.map(person => person.name), noticeStatus:team?.notice_status || ""};
 }
 
 async function requireUnstaffed(taskId) {
-  if ((await teamOverview(taskId)).count) throw db.fail("The shift leader manages this visit in Staff Desk.");
+  checkTask({kind:"booking",taskId});
+  const team = await first(teamPath(taskId) + "&select=employee_ids");
+  if (team?.employee_ids.length) throw db.fail("The shift leader manages this visit in Staff Desk.");
+}
+
+// A change of leader alone never issues a claim. A concurrent second save of
+// the same two employees cannot send another text.
+async function sendPairNotice(taskId, saved) {
+  if (!saved.claim) return {status:saved.changed ? "not_applicable" : "unchanged"};
+  const path = teamPath(taskId) + "&" + eq("notice_id",saved.claim) + "&notice_status=eq.sending";
+  let status;
+  try {
+    const [booking, team] = await Promise.all([getBooking(taskId),teamOverview(taskId)]);
+    const manual = booking?.estimate?.assignment;
+    if (!booking || !canNotifyPair(booking, team.names)) status = "not_applicable";
+    else if (saved.firstTeam && manual?.customerNotification?.status === "sent" &&
+        Array.isArray(manual.cleanerNames) && pairKey(manual.cleanerNames) === pairKey(team.names)) {
+      status = "already_sent";
+    } else {
+      const beforeSend = async () => {
+        if (!await first(path + "&select=task_id")) throw db.fail("Assignment changed.");
+      };
+      await beforeSend();
+      await communications.sendCustomerMessage({
+        phone:booking.phone, customerName:booking.client_name, message:buildCleanerAssignmentSms(booking,team.names)
+      },{staffSms:true,beforeSend});
+      status = "sent";
+    }
+  } catch { status = "failed"; }
+  try {
+    const rows = await write(path,"PATCH",{notice_status:status});
+    return {status:rows.length ? status : "superseded"};
+  } catch {
+    // Don't repeat the SMS when its provider result could not be stored.
+    return {status:"unknown"};
+  }
 }
 
 async function assignmentDetails(query) {
@@ -265,12 +304,13 @@ async function saveAssignment(body) {
   if (!available(task)) throw db.fail("This task is unavailable.", 404);
   const leaderId = body.leaderId || null;
   if (leaderId && (!ids.includes(leaderId) || kind !== "booking")) throw db.fail("Choose a leader from the assigned cleaners.",400);
-  const saved = kind === "booking" ? await db.rpc("save_staff_desk_team", {
-    p_task_id:taskId, p_employee_ids:ids, p_leader:leaderId
+  const saved = kind === "booking" ? await db.rpc("save_staff_desk_pair", {
+    p_task_id:taskId, p_employee_ids:ids, p_leader:leaderId, p_retry:body.retryNotice === true
   }) : await db.rpc("save_staff_desk_assignment", {
     p_kind: kind, p_task_id: taskId, p_employee_ids: ids, p_manager_session: null
   });
   if (!saved) throw denied();
+  if (kind === "booking") return sendPairNotice(taskId, saved);
 }
 
 async function staffDesk(request, response) {
@@ -387,8 +427,8 @@ async function adminStaffDesk(request, response) {
   if (request.method !== "POST") return json(response, 405, { error: "Method not allowed." });
   const body = await readJsonBody(request, 8192);
   if (body.operation === "assign") {
-    await saveAssignment(body);
-    return json(response, 200, { ok: true });
+    const customerNotification = await saveAssignment(body);
+    return json(response, 200, { ok: true, customerNotification });
   }
   if (body.operation === "create") {
     const name = String(body.name || "").trim();

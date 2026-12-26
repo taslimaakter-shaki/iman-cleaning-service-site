@@ -2216,7 +2216,7 @@
         </div>
         <div data-work-result role="status"></div>
       </section>
-      <section class="crm-detail-section crm-assignment-section">
+      <section class="crm-detail-section crm-assignment-section" hidden>
         <div class="crm-section-heading"><div><h3>Assigned cleaners</h3><p>Add the cleaner or team members scheduled for this customer.</p></div>${assignment.cleanerNames.length ? `<span class="crm-assignment-count">${assignment.cleanerNames.length} assigned</span>` : ""}</div>
         ${assignment.cleanerNames.length ? `<div class="crm-cleaner-chips">${assignment.cleanerNames.map((name) => `<span>${escapeHtml(name)}</span>`).join("")}</div>` : '<p class="crm-additional-copy">No cleaners have been assigned yet.</p>'}
         <form class="crm-assignment-form" data-assignment-form>
@@ -2225,7 +2225,7 @@
           </div>
           <button class="crm-primary" type="submit">Save cleaners</button>
         </form>
-        <p class="crm-additional-copy">When the assignment changes, the customer receives a text naming the assigned cleaner or team.</p>
+        <p class="crm-additional-copy">Saving a pair of cleaning professionals texts both names to the customer. Other team sizes do not send a text.</p>
         <p class="crm-action-status" data-assignment-status role="status"></p>
       </section>
       <section class="crm-detail-section crm-time-section" hidden>
@@ -2439,8 +2439,7 @@
     const booking = state.bookings.find((item) => item.id === id);
     if (!booking) return;
     state.selectedId = id;
-    $("[data-booking-detail]").innerHTML = detailMarkup(booking);
-    void loadTeamOverview(booking.id);
+    renderBookingDetail(booking);
     void loadVisitQuote(booking.id, $("[data-visit-quote]"));
     loadAdditionalApprovals(booking);
     if (!dialog.open) dialog.showModal();
@@ -2554,7 +2553,7 @@
       if (refreshed) {
         const savedMessage = actionStatus.textContent;
         const savedClass = actionStatus.className;
-        $("[data-booking-detail]").innerHTML = detailMarkup(refreshed);
+        renderBookingDetail(refreshed);
         await loadAdditionalApprovals(refreshed);
         if (status === 'Completed' && sendAdditionalWork) {
           const additionalForm = $('[data-additional-staff-form]', dialog);
@@ -2597,7 +2596,7 @@
       await loadBookings({ quiet: true });
       const refreshed = state.bookings.find((item) => item.id === booking.id);
       if (refreshed) {
-        $("[data-booking-detail]").innerHTML = detailMarkup(refreshed);
+        renderBookingDetail(refreshed);
         loadAdditionalApprovals(refreshed);
       }
       const refreshedStatus = $("[data-arrival-confirmation-status]", dialog);
@@ -2668,7 +2667,7 @@
       await loadBookings({ quiet: true });
       const refreshed = state.bookings.find((item) => item.id === booking.id);
       if (refreshed) {
-        $("[data-booking-detail]").innerHTML = detailMarkup(refreshed);
+        renderBookingDetail(refreshed);
         loadAdditionalApprovals(refreshed);
         const refreshedForm = $("[data-booking-edit-form]", dialog);
         refreshedForm.hidden = false;
@@ -2736,7 +2735,7 @@
       await loadBookings({ quiet: true });
       const refreshed = state.bookings.find((item) => item.id === booking.id);
       if (refreshed) {
-        $("[data-booking-detail]").innerHTML = detailMarkup(refreshed);
+        renderBookingDetail(refreshed);
         await loadAdditionalApprovals(refreshed);
         if (status === 'Completed' && sendAdditionalWork) {
           const additionalForm = $('[data-additional-staff-form]', dialog);
@@ -2776,7 +2775,7 @@
       await loadBookings({ quiet: true });
       const refreshed = state.bookings.find((item) => item.id === booking.id);
       if (refreshed) {
-        $("[data-booking-detail]").innerHTML = detailMarkup(refreshed);
+        renderBookingDetail(refreshed);
         await loadAdditionalApprovals(refreshed);
         const refreshedStatus = $("[data-clock-status]", dialog);
         refreshedStatus.className = "crm-action-status is-success";
@@ -2809,7 +2808,7 @@
       await loadBookings({ quiet: true });
       const refreshed = state.bookings.find((item) => item.id === booking.id);
       if (refreshed) {
-        $("[data-booking-detail]").innerHTML = detailMarkup(refreshed);
+        renderBookingDetail(refreshed);
         await loadAdditionalApprovals(refreshed);
         if (status === 'Completed' && sendAdditionalWork) {
           const additionalForm = $('[data-additional-staff-form]', dialog);
@@ -2821,6 +2820,8 @@
         refreshedStatus.className = `crm-action-status ${notificationStatus === "failed" ? "is-error" : "is-success"}`;
         refreshedStatus.textContent = !data.cleanerNames.length
           ? "Cleaner assignment removed."
+          : notificationStatus === "not_applicable"
+            ? "Assignment saved. No customer text sent."
           : notificationStatus === "sent"
             ? `Cleaner assignment saved and the customer was texted. Booking status: ${data.status}.`
             : notificationStatus === "already_sent"
@@ -3058,15 +3059,33 @@
     }, 15000);
   }
 
+  function renderBookingDetail(booking) {
+    $("[data-booking-detail]").innerHTML = detailMarkup(booking);
+    void loadTeamOverview(booking.id);
+  }
+
   async function loadTeamOverview(taskId) {
     const section = $("[data-booking-detail] [data-staff-assignment]");
     if (!section || section.dataset.taskId !== taskId) return;
     const summary = $("[data-team-overview]",section);
     try {
-      const {count,leader} = await api("/api/crm/employees?" + new URLSearchParams({operation:"team",taskId}),{cache:"no-store"});
+      const {count,leader,names = [],noticeStatus} = await api("/api/crm/employees?" + new URLSearchParams({operation:"team",taskId}),{cache:"no-store"});
       if (!section.isConnected) return;
       summary.textContent = count ? (leader ? leader + " · Shift leader" : "Choose a shift leader") +
         " · " + count + " assigned" : "No Staff Desk team assigned.";
+      const roster = $("[data-team-names]",section);
+      roster.replaceChildren(...names.map(name => {
+        const tag = document.createElement("span");
+        tag.textContent = name;
+        return tag;
+      }));
+      roster.hidden = !names.length;
+      section.dataset.notice = noticeStatus || "";
+      const manual = $(".crm-assignment-section",dialog);
+      if (manual) manual.hidden = !!count || !!noticeStatus;
+      if (noticeStatus === "failed") {
+        $("[data-staff-assignment-status]", section).textContent = "The last customer text failed. Open the team to retry.";
+      }
       $(".crm-time-section",dialog).hidden = !!count;
       $(".crm-quality-section",dialog).dataset.teamUpload = count ? "off" : "on";
     } catch { summary.textContent = "Couldn’t load the team. Refresh this booking."; }
@@ -3183,10 +3202,11 @@
 
   function staffAssignmentsMarkup(kind, id) {
     return `<section class="crm-detail-section" data-staff-assignment data-kind="${kind}" data-task-id="${escapeHtml(id)}">
-      <h3>Staff Desk assignments</h3>
-      <p>Choose which cleaners see this ${kind === "booking" ? "booking" : "walkthrough"} in Staff Desk. Saving here won’t send a customer message.</p>
+      <h3>${kind === "booking" ? "Assigned cleaning professionals" : "Staff Desk assignments"}</h3>
+      <p>${kind === "booking" ? "Save a team of two to text the customer both names. The shift leader counts toward the two. Roles stay private." : "Choose who sees this walkthrough in Staff Desk. Saving here won’t send a customer message."}</p>
+      <div class="crm-cleaner-chips" data-team-names hidden></div>
       ${kind === "booking" ? '<p data-team-overview role="status"></p>' : ""}
-      <button type="button" class="crm-row-button" data-staff-load>Assign cleaners</button>
+      <button type="button" class="crm-row-button" data-staff-load>${kind === "booking" ? "Assign professionals" : "Assign cleaners"}</button>
       <p role="status" data-staff-assignment-status></p>
       <form data-staff-assign hidden></form>
     </section>`;
@@ -3232,13 +3252,19 @@
           picker.replaceChildren(new Option("Select a shift leader",""),...leaders.map(person =>
             new Option(person.name + " · " + person.id,person.id)));
           picker.value = leaders.some(person => person.id === previous) ? previous : leaders.length === 1 ? leaders[0].id : "";
+          const sameTeam = ids.length === employeeIds.length && ids.every(id => employeeIds.includes(id));
+          const retry = sameTeam && ids.length === 2 && section.dataset.notice === "failed" && picker.value === leaderId;
+          const submit = $('button[type="submit"]',form);
+          submit.dataset.retry = String(retry);
+          submit.textContent = retry ? "Save and retry customer text" :
+            ids.length === 2 && !sameTeam ? "Save team and text customer" : "Save team";
           picker.required = ids.length > 0;
           picker.parentElement.hidden = !ids.length;
           picker.nextElementSibling.textContent = leaders.length ?
             "Only this cleaner can run the visit. Everyone assigned gets the same work hours, excluding breaks." :
             "Select an assigned Shift Leader Cleaner. You can give a cleaner this role in Employees.";
         };
-        form.onchange = event => { if (event.target.name === "employee") updateLeaders(); };
+        form.onchange = event => { if (["employee","leaderId"].includes(event.target.name)) updateLeaders(); };
         updateLeaders();
       }
       $("[data-staff-search]", form).oninput = event => {
@@ -3246,7 +3272,8 @@
         form.querySelectorAll("label:not([for])").forEach(label => { label.hidden = !label.textContent.toLowerCase().includes(term); });
       };
       form.hidden = false;
-      status.textContent = active.length ? "Search by name or ID. Clear all selections to unassign everyone." : "Add active employees in Employees.";
+      status.textContent = section.dataset.notice === "failed" ? "The last customer text failed. Check the conversation before retrying." :
+        active.length ? "Search by name or ID. Clear all selections to unassign everyone." : "Add active employees in Employees.";
     } catch (error) { status.textContent = error.message; }
     finally { button.disabled = false; }
   }
@@ -3281,12 +3308,26 @@
     const button = $('button[type="submit"]', form);
     const data = new FormData(form);
     const body = creating ? { operation: "create", name: data.get("name"), email: data.get("email") } :
-      { operation: "assign", kind: section.dataset.kind, taskId: section.dataset.taskId, employeeIds: data.getAll("employee"), leaderId:data.get("leaderId") || null };
+      { operation: "assign", kind: section.dataset.kind, taskId: section.dataset.taskId, employeeIds: data.getAll("employee"), leaderId:data.get("leaderId") || null, retryNotice:button.dataset.retry === "true" };
     button.disabled = true;
     try {
       const result = await api("/api/crm/employees", { method: "POST", body: JSON.stringify(body) });
       if (creating) { form.reset(); await loadStaffEmployees(); }
-      else if (body.kind === "booking") await loadTeamOverview(body.taskId);
+      else if (body.kind === "booking") {
+        form.hidden = true;
+        await loadTeamOverview(body.taskId);
+        const messages = {
+          sent:"Team saved. The customer was texted both names.",
+          unchanged:"Team saved. The same team is assigned, so no new text was sent.",
+          already_sent:"Team saved. The customer already received these names.",
+          not_applicable:"Team saved. No customer text sent.",
+          failed:"Team saved. The customer text failed. Check the conversation before retrying.",
+          unknown:"Team saved. Check the conversation to confirm whether the text was sent.",
+          superseded:"The team changed again. Reopen the booking to check the assignment."
+        };
+        status.textContent = messages[result.customerNotification?.status] || "Team saved.";
+        return;
+      }
       status.textContent = creating ? `Employee ${result.employee.id} created. Send their setup invitation below.` : "Staff Desk assignments saved.";
     } catch (error) { status.textContent = error.message; }
     finally { button.disabled = false; }
@@ -3650,7 +3691,7 @@
       const result = section.querySelector("[data-reschedule-status]");
       section.querySelectorAll("button").forEach(button => { button.disabled = true; });
       api("/api/crm/bookings", { method: "PATCH", body: JSON.stringify({ bookingAction: "reschedule_decision", id: rescheduleDecision.dataset.bookingId, requestId: rescheduleDecision.dataset.requestId, decision }) })
-        .then(async () => { await loadBookings({ quiet: true }); const updated = state.bookings.find(item => item.id === rescheduleDecision.dataset.bookingId); if (updated) $("[data-booking-detail]").innerHTML = detailMarkup(updated); })
+        .then(async () => { await loadBookings({ quiet: true }); const updated = state.bookings.find(item => item.id === rescheduleDecision.dataset.bookingId); if (updated) renderBookingDetail(updated); })
         .catch(error => { result.textContent = error.message; section.querySelectorAll("button").forEach(button => { button.disabled = false; }); });
       return;
     }

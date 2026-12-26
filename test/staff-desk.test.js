@@ -27,6 +27,7 @@ async function fixture() {
   await pg.exec("create role anon; create role authenticated; create role service_role bypassrls;");
   await pg.exec(sql);
   await pg.exec(sql);
+  await pg.exec("alter table staff_desk_assignments alter column employee_ids drop default");
   const numbering = fs.readFileSync(require.resolve("../supabase/migrations/20261225010000_sequential_staff_ids.sql"), "utf8");
   // Rehearse an upgrade from one legacy ID and one manually selected ID.
   await pg.exec(`
@@ -50,7 +51,8 @@ async function fixture() {
   await pg.exec(mediaSql);
   await pg.exec(mediaSql);
   for (const migration of ["20261225040000_staff_visit_quotes","20261225050000_staff_walkthrough_clock",
-    "20261225060000_optional_staff_walkthrough","20261225070000_staff_final_walkthrough","20261225080000_staff_team_shift"]) {
+    "20261225060000_optional_staff_walkthrough","20261225070000_staff_final_walkthrough","20261225080000_staff_team_shift",
+    "20261225090000_staff_assignment_text","20261225100000_staff_edit_work_note"]) {
     const code = fs.readFileSync(require.resolve("../supabase/migrations/" + migration + ".sql"),"utf8");
     await pg.exec(code);
     await pg.exec(code);
@@ -128,6 +130,10 @@ async function fixture() {
       const where = [];
       for (const [key,value] of params) {
         if (["select","order","offset","limit"].includes(key)) continue;
+        if (key === "id" && value.startsWith("in.(")) {
+          where.push("id=any(" + bind(value.slice(4,-1).split(",")) + "::text[])");
+          continue;
+        }
         const op = {eq:"=",gt:">",cs:"@>"}[value.slice(0,2)];
         assert.ok(op);
         where.push(key + op + bind(value.slice(3)));
@@ -145,7 +151,7 @@ async function fixture() {
     }
   };
   store.rpc = async (name, args) => {
-    assert.ok(["save_staff_desk_assignment","save_staff_desk_team","consume_staff_desk_limit","staff_desk_log_work","staff_desk_walkthrough","staff_desk_clock_out"].includes(name));
+    assert.ok(["save_staff_desk_assignment","save_staff_desk_team","save_staff_desk_pair","staff_desk_edit_note","consume_staff_desk_limit","staff_desk_log_work","staff_desk_walkthrough","staff_desk_clock_out"].includes(name));
     const keys = Object.keys(args).map((key,i) => key + " => $" + (i+1)).join();
     try { return (await pg.query("select " + name + "(" + keys + ") as result",Object.values(args))).rows[0].result; }
     catch (error) { if (error.code === "P0001") throw store.fail(error.message); throw error; }
@@ -184,6 +190,16 @@ async function fixture() {
 async function run() {
   const { photos, pg, call, admin, desk, create, setup, store, latestLink } = await fixture();
   try {
+    const texts = [];
+    const communication = require("../api/crm/_communications");
+    let failText = false;
+    communication.sendCustomerMessage = async (body,options) => {
+      assert.equal(options.staffSms,true);
+      await options.beforeSend();
+      if (failText) throw Error("Simulated provider failure");
+      texts.push(body);
+      return {messageId:"fake"};
+    };
     const legacy = await create("Morgan"), worker = await create("Drew"), other = await create("Sam","employee");
     assert.deepEqual([legacy,worker,other], ["IMAN-000001","IMAN-000002","IMAN-000003"]);
     // A previously elevated account still signs in as a cleaner only.
@@ -253,9 +269,22 @@ async function run() {
     for (const employeeId of [legacy,other]) assert.equal((await admin({operation:"promote",employeeId})).status,200);
     assert.equal((await admin({operation:"assign",...job,employeeIds:[worker],leaderId:legacy})).status,400);
     assert.equal((await admin({operation:"assign",...job,employeeIds:["IMAN-999999"]})).status,409);
-    assert.equal((await admin({operation:"assign",...job,employeeIds:[worker,legacy],leaderId:legacy})).status,200);
+    const teamSave = {operation:"assign",...job,employeeIds:[worker,legacy],leaderId:legacy};
+    assert.equal((await admin({...teamSave,employeeIds:[legacy]})).status,200);
+    assert.equal(texts.length,0);
+    const pairResults = await Promise.all([admin(teamSave),admin({...teamSave,employeeIds:[legacy,worker]})]);
+    assert.deepEqual(pairResults.map(result=>result.body.customerNotification.status).sort(),["sent","unchanged"]);
+    assert.equal(texts.length,1);
+    assert.equal(texts[0].phone,"555-555-0000");
+    assert.match(texts[0].message,/assigned cleaning professionals are Drew and Morgan/);
+    assert.doesNotMatch(texts[0].message,/leader|manager|cleaner|IMAN-000|@/i);
+    assert.equal((await admin(teamSave)).status,200);
+    const teamData = (await admin(null,{operation:"team",taskId:job.taskId})).body;
+    assert.deepEqual(teamData.names,["Drew","Morgan"]);
+    assert.equal(teamData.noticeStatus,"sent");
     assert.equal((await admin({operation:"assign",kind:"booking",taskId:"visit_2",employeeIds:[other],leaderId:other})).status,200);
     assert.equal((await admin({operation:"assign",...walk,employeeIds:[worker]})).status,200);
+    assert.equal(texts.length,1,"single and walkthrough assignments must be silent");
     const team = (await admin(null, job)).body;
     assert.deepEqual(team.employeeIds,[worker,legacy]);
     assert.equal(team.leaderId,legacy);
@@ -376,11 +405,33 @@ async function run() {
     assert.equal(paused.phase,"break");
     assert.equal((await work(cleaner)).body.phase,"break");
     assert.equal((await work(native,{id:crypto.randomUUID(),action:"clock_out",lastClock:paused.lastClock,finalWalkthrough:{outcome:"satisfied"}})).status,409);
+    assert.equal(texts.length,1,"changing leaders must not text the customer");
     const note = {id:crypto.randomUUID(),action:"note",note:"Locker is empty"};
     await work(native,note);
     const retry = await work(web,note);
     assert.equal(retry.body.events.filter(e=>e.note).length,1);
     assert.equal(retry.body.lastClock,paused.lastClock);
+    const editNote = (previousNote,noteText) => ({id:crypto.randomUUID(),action:"edit_note",noteId:note.id,previousNote,note:noteText});
+    const at = retry.body.events.find(e=>e.id===note.id).at;
+    const firstEdit = editNote(note.note,"Locker is locked");
+    assert.equal((await work(cleaner,firstEdit)).status,403);
+    assert.equal((await work(web,firstEdit,"2")).status,409);
+    assert.equal((await work(native,{...firstEdit,noteId:paused.lastClock})).status,409);
+    assert.equal((await work(web,{...firstEdit,note:" "})).status,400);
+    assert.equal((await work(web,{...firstEdit,note:"a".repeat(2001)})).status,400);
+    assert.equal((await work(native,firstEdit)).status,200);
+    assert.equal((await work(web,firstEdit)).status,200);
+    assert.equal((await work(web,editNote(note.note,"Stale edit"))).status,409);
+    let latestNote=firstEdit.note;
+    for (let n=1; n<=12; n++) {
+      const nextNote = "Locker checked " + n;
+      const result = await work(n%2 ? web : native,editNote(latestNote,nextNote));
+      assert.equal(result.status,200, JSON.stringify(result.body));
+      assert.equal(result.body.phase,"break");
+      assert.equal(result.body.lastClock,paused.lastClock);
+      assert.deepEqual(result.body.events.filter(e=>e.action==="note"),[{id:note.id,at,action:"note",note:nextNote}]);
+      latestNote = nextNote;
+    }
     const breakHistory = (await work(cleaner)).body;
     assert.deepEqual(breakHistory.events.map(e=>e.action),["clock_in","break_in"]);
     assert.doesNotMatch(JSON.stringify(breakHistory),/Locker|prep|note|[Pp]rice|totalCents|payment|\$/);
@@ -461,6 +512,8 @@ async function run() {
     const finished = await work(native,{...finishVisit,finalWalkthrough:{...report,steps:" "+report.steps+" "}});
     assert.equal(finished.body.phase,"done");
     assert.deepEqual(finished.body.events.at(-1).finalWalkthrough, report);
+    assert.equal((await work(web,editNote(latestNote,"After clock-out"))).status,409);
+    assert.equal((await work(native)).body.events.find(e=>e.id===note.id).note,latestNote);
     await act(web,"note",null,{note:"Supplies returned."});
     const retried = await work(web,{...finishVisit,finalWalkthrough:report});
     assert.equal(retried.body.events.filter(e=>e.finalWalkthrough).length,1);
@@ -486,6 +539,7 @@ async function run() {
     for (const event of personal.events) assert.deepEqual(Object.keys(event).sort(),["action","at","id"]);
     assert.doesNotMatch(JSON.stringify(personal),/Recleaned|concerns|Walkthrough|Locker|photo|video|actorId|IMAN-|[Pp]rice|payment|\$/);
     assert.equal((await admin({operation:"assign",...job,employeeIds:[legacy,worker,other],leaderId:legacy})).status,200);
+    assert.equal(texts.length,1,"three professionals must be silent");
     await setup(other,password);
     const late = await signin(other,password);
     const notCredited = (await work(late)).body;
@@ -498,6 +552,14 @@ async function run() {
     assert.deepEqual(adminLog.body.work.find(e=>e.employeeId===legacy).events.find(e=>e.action==="clock_out").finalWalkthrough,report);
     assert.equal((await call("employees",{operation:"visit-work",taskId:job.taskId},null,web)).status,401);
     assert.doesNotMatch(JSON.stringify(adminLog.body),/storage\.example|session_hash|password_hash/);
+    failText = true;
+    const replacement = {...teamSave,employeeIds:[legacy,other]};
+    assert.equal((await admin(replacement)).body.customerNotification.status,"failed");
+    failText = false;
+    assert.equal((await admin({...replacement,retryNotice:true})).body.customerNotification.status,"sent");
+    assert.match(texts.at(-1).message,/Morgan and Sam/);
+    assert.equal((await admin({...replacement,retryNotice:true})).body.customerNotification.status,"unchanged");
+    assert.equal((await admin(teamSave)).body.customerNotification.status,"sent");
     original.status = "Completed";
     assert.equal((await work(web)).body.closed,true);
     assert.deepEqual((await work(cleaner)).body,{...personal,closed:true});

@@ -248,7 +248,7 @@ async function save(context, body) {
   const { taskId, visit, employeeId, session, web } = context;
   const { action, lastClock = null } = body;
   if (!isId(body.id) || (lastClock !== null && !isId(lastClock)) ||
-    !(clockActions.has(action) || action === "prep" || action === "note" || photoActions.has(action))) throw db.fail("Invalid visit update.",400);
+    !(clockActions.has(action) || action === "prep" || action === "note" || action === "edit_note" || photoActions.has(action))) throw db.fail("Invalid visit update.",400);
   const id = body.id.toLowerCase();
   if (action === "clock_in") return summary(await walkthrough(context,{id,lastClock}));
   if (action === "clock_out") {
@@ -257,10 +257,18 @@ async function save(context, body) {
       p_id:id, p_last_clock:lastClock, p_final:finalReview(body.finalWalkthrough)
     }));
   }
-  const note = ["note","prep"].includes(action) && typeof body.note === "string" ? body.note.trim() : null;
+  const note = ["note","edit_note","prep"].includes(action) && typeof body.note === "string" ? body.note.trim() : null;
   if (action === "prep" && !/^(access|supplies|arrival):[01]$/.test(note)) throw db.fail("Invalid preparation step.",400);
-  if (action === "note" && (!note || note.length > 2000 || note.includes("\0"))) {
+  if (["note","edit_note"].includes(action) && (!note || note.length > 2000 || note.includes("\0"))) {
     throw db.fail("Enter a note of up to 2,000 characters.",400);
+  }
+  if (action === "edit_note") {
+    if (!isId(body.noteId) || typeof body.previousNote !== "string" || body.previousNote.length > 2000 ||
+        body.previousNote.includes("\0")) throw db.fail("Open a saved work note to edit it.",400);
+    return summary(await db.rpc("staff_desk_edit_note", {
+      p_booking:taskId, p_visit:Number(visit), p_employee:employeeId, p_session:session, p_web:web,
+      p_note_id:body.noteId, p_previous:body.previousNote, p_note:note
+    }));
   }
   let photo = null;
   if (photoActions.has(action)) {

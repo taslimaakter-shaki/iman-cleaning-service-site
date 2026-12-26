@@ -1,5 +1,8 @@
 const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
 const { Readable } = require("node:stream");
+const { serviceSections } = require("../api/booking/_confirmation-pdf");
+const { cleanerSections } = require("../api/booking/_cleaner-pdf");
 const availability = require("../api/booking/_availability");
 const checkout = require("../api/booking/_checkout");
 const { validateAndPrice } = require("../api/booking/_saved-quote");
@@ -47,10 +50,30 @@ async function request(handler, body, query) {
 
   const unit = { bedrooms: 1, fullBathrooms: 1, halfBathrooms: 0, kitchens: 1,
     livingRooms: 1, diningRooms: 0, livingDining: "living_only", additionalRooms: 0 };
+  const deepUnit = { ...unit, refrigerator: "no", oven: "no", cabinets: "no" };
+  const deep = calculateResidentialUnitPrice(deepUnit, 0, "deep");
+  assert.doesNotMatch(JSON.stringify([...deep.baseItems, ...deep.addOns]), /window/i);
+  for (const key of ["windowCleaning", "exteriorWindows"]) {
+    assert.throws(() => calculateResidentialUnitPrice({ ...deepUnit, [key]: "yes" }, 0, "deep"), isGone);
+  }
+  const booking = { service: "deep", service_label: "Deep Cleaning/Detail Cleaning",
+    estimate: { eligibility: { requestedService: "deep" }, units: [deep] } };
+  for (const sections of [serviceSections(booking), cleanerSections(booking)]) {
+    assert.match(JSON.stringify(sections), /bedroom/i);
+    assert.doesNotMatch(JSON.stringify(sections), /window/i);
+  }
+  const page = readFileSync(require.resolve("../deep-cleaning.html"), "utf8");
+  const [included, excluded] = page.split("What’s Not Included");
+  assert.doesNotMatch(included.slice(included.indexOf("<main")), /window/i);
+  assert.match(excluded, /Interior and exterior window cleaning/);
+  assert.match(excluded, /Windowsill and window track cleaning/);
+
   const moving = calculateResidentialUnitPrice(unit, 0, "move");
   assert.deepEqual(moving.baseItems.find(item => item.key === "interior_windows"),
     { key: "interior_windows", label: "Reachable interior window cleaning, including sills and tracks", amount: 0, included: true });
   assert.throws(() => calculateResidentialUnitPrice({ ...unit, exteriorWindows: "yes" }, 0, "move"), isGone);
+  const movingPage = readFileSync(require.resolve("../move-in-move-out-cleaning.html"), "utf8");
+  assert.equal(movingPage.match(/Interior Windows, Sills &amp; Tracks/g)?.length, 3);
   assert.equal(validateQuoteFormFields({ "Service Type": "Move-In/Move-Out Cleaning", Details: "Reachable interior windows" }).Details, "Reachable interior windows");
   for (const zip of ["11432", "11004", "11005"]) assert.equal(isNYCServiceZip(zip), true);
   for (const zip of ["11001", "11040", "11096", "11501", "11701", "11801", "11901"]) assert.equal(isNYCServiceZip(zip), false);

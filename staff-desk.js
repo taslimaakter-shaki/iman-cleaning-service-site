@@ -541,7 +541,7 @@
     const labels = {clock_in:"Clocked in",break_in:"Break started",
       break_out:"Break ended",clock_out:"Clocked out",note:"Work note",before:"Before photo",after:"After photo",
       before_video:"Before video",after_video:"After video"};
-    let work, saving = false, version = 0, retryReview;
+    let work, saving = false, version = 0, retryReview, editing;
     const refreshClock = button("", () => load());
     refreshClock.setAttribute("aria-label","Refresh work status");
     refreshClock.title = "Refresh work status";
@@ -557,6 +557,24 @@
       if (!notes.value.trim()) { notes.focus(); return report("Enter a note first.",true); }
       send("note");
     });
+    const editor = node("div",null,"noteEditor");
+    const revision = node("textarea");
+    revision.maxLength = 2000;
+    revision.setAttribute("aria-label","Edit work note");
+    const editStatus = node("small");
+    editStatus.setAttribute("role","status");
+    const saveChanges = button("Save changes",() => {
+      if (!revision.value.trim()) {
+        editStatus.textContent = "Enter a note first.";
+        return revision.focus();
+      }
+      send("edit_note");
+    },true);
+    const cancelEdit = button("Cancel",() => {
+      editing = null;
+      draw(work);
+    });
+    editor.append(revision,editStatus,cancelEdit,saveChanges);
     const uploads = media.panel(task.key);
     for (const action of ["before","after","before_video","after_video"]) {
       const video = action.endsWith("_video");
@@ -659,6 +677,10 @@
       }
       const newlyApproved = step?.status === "approved" && work?.walkthrough?.status !== "approved";
       work = value;
+      if (!work.canManage || work.closed || work.phase === "done") {
+        editing = null;
+        revision.value = "";
+      }
       showContact(work.canManage === true ? work.customer : undefined);
       shift.hidden = work.canManage === true;
       if (shift.hidden) shift.replaceChildren();
@@ -755,6 +777,7 @@
       const events = work.events.filter(e => Object.hasOwn(labels,e.action));
       history.hidden = !events.length;
       historyLabel.textContent = "Team activity (" + events.length + ")";
+      const refocus = document.activeElement === revision;
       log.replaceChildren();
       for (const event of events.reverse()) {
         const item = node("div");
@@ -765,7 +788,24 @@
           item.append(b);
         } else item.append(node("strong",labels[event.action]));
         item.append(node("small",when));
-        if (event.action === "note") item.append(node("p",event.note));
+        if (event.action === "note") {
+          if (editing?.id === event.id) {
+            item.append(editor);
+            if (editing.note !== event.note) editStatus.textContent = "This note changed. Cancel to see the latest version.";
+          } else {
+            item.append(node("p",event.note));
+            if (!editing && !work.closed && work.phase !== "done") {
+              item.append(button("Edit note",() => {
+                if (saving) return;
+                editing = event;
+                revision.value = event.note;
+                editStatus.textContent = "";
+                draw(work);
+                revision.focus();
+              }));
+            }
+          }
+        }
         if (event.finalWalkthrough) {
           const {outcome,steps} = event.finalWalkthrough;
           item.append(node("p",outcome === "not_completed" ? "No final walkthrough" :
@@ -774,6 +814,7 @@
         }
         log.append(item);
       }
+      if (refocus && editing) revision.focus({preventScroll:true});
     }
     async function load(quiet = false) {
       if (saving) return;
@@ -793,21 +834,33 @@
       if (!active() || saving || !work?.canManage || work.closed) return;
       saving = true;
       ++version;
-      const disable = value => panel.querySelectorAll(".clockCard button,.workNote button,textarea,input[type=checkbox]").forEach(el => el.disabled = value);
+      const disable = value => {
+        panel.querySelectorAll(".clockCard button,.workNote button,textarea,input[type=checkbox]").forEach(el => el.disabled = value);
+        // Saving redraws the log and detaches this reusable editor.
+        revision.disabled = saveChanges.disabled = cancelEdit.disabled = value;
+      };
       disable(true);
       try {
         report("Saving…");
         const body = {id:crypto.randomUUID(), action, lastClock:work.lastClock};
         if (action === "clock_out") body.finalWalkthrough = answer;
         if (action === "note") body.note = notes.value.trim();
+        if (action === "edit_note") {
+          body.noteId = editing.id;
+          body.previousNote = editing.note;
+          body.note = revision.value.trim();
+          editStatus.textContent = "Saving…";
+        }
         if (action === "prep") body.note = answer;
         const value = await api("visit-work",body,query);
         if (!active()) return;
         if (action === "note") { notes.value = ""; compose.open = false; history.open = true; }
+        if (action === "edit_note") { editing = null; revision.value = ""; }
         draw(value);
-        report(action === "note" ? "Note saved." : "");
+        report(action === "note" || action === "edit_note" ? "Note saved." : "");
       } catch (err) {
         if (action === "clock_out") retryReview = answer;
+        if (action === "edit_note") editStatus.textContent = err.message;
         report(err.message,true);
         queuedRefresh = true;
       } finally {

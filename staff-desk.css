@@ -273,3 +273,9 @@ input[type=checkbox] { flex-shrink: 0; accent-color: var(--teal); width: 21px; h
 @media (max-width:540px) {
   #contactSheet { height:100vh; height:100dvh; border-radius:0; }
 }
+
+.workLog .noteEditor { width:100%; display:grid; grid-template-columns:1fr 2fr; gap:8px; }
+.noteEditor textarea,.noteEditor small { grid-column:1/-1; width:100%; }
+.noteEditor textarea { min-height:100px; font:inherit; padding:10px; color:var(--ink); border-radius:10px; border:1px solid var(--line); }
+.noteEditor small:empty { display:none; }
+.workLog p { white-space:pre-wrap; }

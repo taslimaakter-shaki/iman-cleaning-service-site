@@ -31,6 +31,7 @@ const { listCallbacks, updateCallback } = require("./_callbacks");
 const { listCalls } = require("./_calls");
 const { listCrmConversations } = require("./_conversations");
 const { finishCustomerCall, sendCustomerMessage, startCustomerCall } = require("./_communications");
+const { bookingScheduleLabel, buildCleanerAssignmentSms, canNotifyPair, pairKey } = require("./_assignment-text");
 const { listConcerns, updateConcern } = require("./_concerns");
 const { createBrowserVoiceToken, handleVoiceCall } = require("./_voice");
 const { listSameDayRequests, updateSameDayRequest } = require("../booking/_same-day");
@@ -194,17 +195,6 @@ function numberBetween(value, minimum, maximum, label) {
   return parsed;
 }
 
-function bookingScheduleLabel(schedule, { dateOnly = false } = {}) {
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/New_York",
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-    ...(dateOnly ? {} : { hour: "numeric", minute: "2-digit" })
-  }).format(new Date(schedule));
-}
-
 function resetFlexibleArrivalForReschedule(preference = {}, schedule = "") {
   const { confirmedAt, confirmedSchedule, confirmedBy, ...rest } = preference;
   return {
@@ -238,25 +228,6 @@ function buildDirectRescheduleSms(booking, { schedule, secondStart = "", service
     "Service: " + effectiveService + ".",
     effectiveAddress ? "Address: " + effectiveAddress + "." : "",
     "Questions or changes? Call (929) 232-1930. Reply STOP to opt out."
-  ].filter(Boolean).join(" ");
-}
-
-function cleanerNamesLabel(cleanerNames = []) {
-  if (cleanerNames.length < 2) return cleanerNames[0] || "your assigned cleaning professional";
-  if (cleanerNames.length === 2) return `${cleanerNames[0]} and ${cleanerNames[1]}`;
-  return `${cleanerNames.slice(0, -1).join(", ")}, and ${cleanerNames.at(-1)}`;
-}
-
-function buildCleanerAssignmentSms(booking, cleanerNames) {
-  const arrival = booking.estimate?.arrivalPreference;
-  const dateOnly = arrival?.flexible === true && arrival.confirmationStatus !== "confirmed";
-  const appointment = !booking.schedule ? "" : dateOnly
-    ? `Service date: ${bookingScheduleLabel(booking.schedule, { dateOnly: true })}.`
-    : `Appointment: ${bookingScheduleLabel(booking.schedule)} (New York time).`;
-  return [
-    `IMAN Cleaning Service: Your assigned cleaning professional${cleanerNames.length === 1 ? " is" : "s are"} ${cleanerNamesLabel(cleanerNames)}.`,
-    appointment,
-    "Questions? Call (929) 232-1930. Reply STOP to opt out."
   ].filter(Boolean).join(" ");
 }
 
@@ -915,6 +886,7 @@ async function updateCleanerAssignment(body, response) {
     return json(response, 409, { error: "Cleaners can be assigned only after the 25% deposit is paid." });
   }
 
+  await require("./_staff-desk").requireUnstaffed(id);
   const cleanerNames = parseCleanerNames(body.cleanerNames);
   if (cleanerNames.length > 4) return json(response, 400, { error: "Assign no more than four cleaners." });
   if (cleanerNames.length > 20) {
@@ -927,17 +899,16 @@ async function updateCleanerAssignment(body, response) {
   const now = new Date().toISOString();
   const estimate = booking.estimate && typeof booking.estimate === "object" ? booking.estimate : {};
   const priorAssignment = estimate.assignment && typeof estimate.assignment === "object" ? estimate.assignment : {};
-  const fingerprint = cleanerNames.map((name) => name.toLowerCase()).join("|");
-  const priorFingerprint = Array.isArray(priorAssignment.cleanerNames)
-    ? priorAssignment.cleanerNames.map((name) => String(name).toLowerCase()).join("|")
-    : "";
+  const fingerprint = pairKey(cleanerNames);
+  const priorFingerprint = pairKey(Array.isArray(priorAssignment.cleanerNames) ? priorAssignment.cleanerNames : []);
+  const eligible = canNotifyPair(booking, cleanerNames);
   const assignmentChanged = fingerprint !== priorFingerprint;
   const assignment = {
     ...priorAssignment,
     cleanerNames,
     assignedAt: cleanerNames.length ? (priorAssignment.assignedAt || now) : "",
     updatedAt: now,
-    customerNotification: cleanerNames.length ? priorAssignment.customerNotification : { status: "not_applicable" }
+    customerNotification: eligible ? (assignmentChanged ? {status:"not_sent"} : priorAssignment.customerNotification) : { status: "not_applicable" }
   };
   await updateBookingEstimate(id, { ...estimate, assignment });
 
@@ -947,25 +918,21 @@ async function updateCleanerAssignment(body, response) {
   if (status !== booking.status) await updateBooking(id, { status });
 
   let customerNotification = assignment.customerNotification || { status: "not_sent" };
-  const shouldNotifyCustomer = cleanerNames.length && (
-    assignmentChanged ||
-    customerNotification.status !== "sent" ||
-    customerNotification.fingerprint !== fingerprint
-  );
+  const shouldNotifyCustomer = eligible && (assignmentChanged || customerNotification.status !== "sent");
   if (shouldNotifyCustomer) {
     try {
       const sent = await sendCustomerMessage({
         phone: booking.phone,
         customerName: booking.client_name,
         message: buildCleanerAssignmentSms(booking, cleanerNames)
-      });
+      }, {staffSms:true});
       customerNotification = { status: "sent", fingerprint, sentAt: new Date().toISOString(), messageId: sent.messageId || "" };
     } catch (error) {
       customerNotification = { status: "failed", fingerprint, attemptedAt: new Date().toISOString(), error: error.message || "Customer text could not be sent." };
     }
     assignment.customerNotification = customerNotification;
     await updateBookingEstimate(id, { ...estimate, assignment });
-  } else if (cleanerNames.length) {
+  } else if (eligible) {
     customerNotification = { ...customerNotification, status: "already_sent" };
   }
 
@@ -1262,7 +1229,7 @@ async function handler(request, response) {
     if (request.method === "PATCH") {
       const body = await readJsonBody(request);
       if (body.clockAction) return await updateClock(body, response);
-      if (body.assignmentAction === "save") return updateCleanerAssignment(body, response);
+      if (body.assignmentAction === "save") return await updateCleanerAssignment(body, response);
       if (body.additionalWorkAction === "resend") return resendAdditionalWork(body, request, response);
       if (body.bookingAction === "confirm_arrival") return confirmFlexibleArrival(body, response);
       if (body.bookingAction === "reschedule_decision") {

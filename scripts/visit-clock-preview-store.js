@@ -14,7 +14,7 @@ module.exports = async function clockFixture(options) {
     create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);`);
   for (const name of ["20261225020000_staff_visit_work","20261225030000_staff_visit_media",
     "20261225050000_staff_walkthrough_clock","20261225060000_optional_staff_walkthrough",
-    "20261225070000_staff_final_walkthrough","20261225080000_staff_team_shift"]) {
+    "20261225070000_staff_final_walkthrough","20261225080000_staff_team_shift","20261225100000_staff_edit_work_note"]) {
     await pg.exec(fs.readFileSync(require.resolve("../supabase/migrations/" + name + ".sql"),"utf8"));
   }
   await pg.exec("update staff_desk_employees set is_shift_leader=true where id='IMAN-000001'; update staff_desk_assignments set leader_id='IMAN-000001';");
@@ -26,12 +26,12 @@ module.exports = async function clockFixture(options) {
       ["booking_id","visit"].map(k => q.get(k).slice(3)))).rows;
   };
   db.rpc = async (name,args) => {
-    if (!["staff_desk_log_work","staff_desk_walkthrough","staff_desk_clock_out"].includes(name)) throw Error("Sample work only");
+    if (!["staff_desk_log_work","staff_desk_edit_note","staff_desk_walkthrough","staff_desk_clock_out"].includes(name)) throw Error("Sample work only");
     const keys = Object.keys(args).map((key,i) => key + " => $" + (i+1)).join();
     return (await pg.query("select " + name + "(" + keys + ") as result",Object.values(args))).rows[0].result;
   };
   async function work(id,body,employee) {
-    if (body && (body.media || !["note","prep","clock_in","break_in","break_out","clock_out"].includes(body.action))) {
+    if (body && (body.media || !["note","edit_note","prep","clock_in","break_in","break_out","clock_out"].includes(body.action))) {
       throw Error("Media uploads are disabled in the local preview.");
     }
     const req = Object.assign(Readable.from(body ? [JSON.stringify(body)] : []), {
