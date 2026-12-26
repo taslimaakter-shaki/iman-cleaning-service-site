@@ -27,6 +27,11 @@ assert.doesNotMatch(page,/id="approve"|id="keep"|price breakdown|respond by|subt
 const approval = review.confirmation(record,true);
 const approved = review.page({...record,status:"approved",acknowledgmentSent:true});
 assert.match(approved,/We emailed your confirmation/);
+assert.match(review.page({...record,status:"approved",acknowledgmentSent:true,acknowledgmentSmsSent:true}),/confirmation by text and email/);
+const textOnly = review.page({...record,status:"approved",acknowledgmentSent:false,acknowledgmentSmsSent:true});
+assert.match(textOnly,/We texted your confirmation/);
+assert.doesNotMatch(textOnly,/emailed your confirmation|text and email/);
+assert.doesNotMatch(review.page({...record,status:"approved",acknowledgmentSent:false,acknowledgmentSmsSent:false}),/texted your confirmation|confirmation by text/);
 assert.match(approved,/final invoice will follow after the cleaning is complete/);
 assert.doesNotMatch(approved,/emailed your updated invoice/);
 assert.doesNotMatch(review.page({...record,status:"approved",acknowledgmentSent:false}),/emailed your confirmation/);

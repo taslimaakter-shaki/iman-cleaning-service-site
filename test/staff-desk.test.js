@@ -52,7 +52,7 @@ async function fixture() {
   await pg.exec(mediaSql);
   for (const migration of ["20261225040000_staff_visit_quotes","20261225050000_staff_walkthrough_clock",
     "20261225060000_optional_staff_walkthrough","20261225070000_staff_final_walkthrough","20261225080000_staff_team_shift",
-    "20261225090000_staff_assignment_text","20261225100000_staff_edit_work_note"]) {
+    "20261225090000_staff_assignment_text","20261225100000_staff_edit_work_note","20261225110000_staff_visit_approval_sms"]) {
     const code = fs.readFileSync(require.resolve("../supabase/migrations/" + migration + ".sql"),"utf8");
     await pg.exec(code);
     await pg.exec(code);

@@ -118,7 +118,7 @@ function messagePreview({subject,sms,html},link) {
   @media(max-width:760px){main{display:block;padding:22px 4%}section+section{margin-top:30px}section>div{padding-inline:0!important}}
   </style><header>IMAN · Local preview &nbsp; / &nbsp; No messages or payments will be sent</header>
   ${sms ? `<main><section><h2>Text message</h2><span class="from">IMAN Cleaning</span>
-  <article>${sms.split(link).map(escape).join('<a href="' + escape(link) + '">Open sample review link</a>')}</article></section>` :
+  <article>${link ? sms.split(link).map(escape).join('<a href="' + escape(link) + '">Open sample review link</a>') : escape(sms)}</article></section>` :
     '<main style="display:block;max-width:660px">'}
   <section><h2>Email</h2><span class="from">${escape(subject)}</span>${body}</section></main></html>`;
 }
@@ -141,7 +141,7 @@ function previewBar() {
     '<option value="sample-deep">Deep cleaning</option><option value="sample-review">Example revision</option>' +
     '<option value="sample-discount">5% discount</option>' +
     '<option value="sample-move">Moving</option><option value="sample-recurring">Two floors</option>' +
-    '<option value="sample-post">Post-construction</option></select><a id="switch" hidden></a><a id="messages" hidden target="_blank">Preview text and email</a><a id="sample-acknowledgment" hidden target="_blank">Preview confirmation email</a><button>Reset</button></div>';
+    '<option value="sample-post">Post-construction</option></select><a id="switch" hidden></a><a id="messages" hidden target="_blank">Preview text and email</a><a id="sample-acknowledgment" hidden target="_blank">Preview confirmation text and email</a><button>Reset</button></div>';
   const select = demo.querySelector("select");
   if (location.hash) {
     const tools = document.createElement("details");

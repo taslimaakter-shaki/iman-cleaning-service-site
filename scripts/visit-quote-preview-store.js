@@ -29,6 +29,9 @@ async function fixture({call, deliver, calendar = false} = {}) {
   const sql = fs.readFileSync(require.resolve("../supabase/migrations/20261225040000_staff_visit_quotes.sql"),"utf8");
   await pg.exec(sql);
   await pg.exec(sql);
+  const smsSql = fs.readFileSync(require.resolve("../supabase/migrations/20261225110000_staff_visit_approval_sms.sql"),"utf8");
+  await pg.exec(smsSql);
+  await pg.exec(smsSql);
   await pg.exec("insert into staff_desk_employees values('IMAN-000001',true,'test',now()+interval '1 day','test',now()+interval '1 day'),('IMAN-000002',true,'test',now()+interval '1 day','test',now()+interval '1 day')");
   const bookings = new Map();
   const sent = new Map(), original = new Map(), acknowledgments = new Map(), holds = new Map();
@@ -60,8 +63,8 @@ async function fixture({call, deliver, calendar = false} = {}) {
       bookings.get(p_booking).estimate = (await pg.query("select estimate from bookings where id=$1",[p_booking])).rows[0].estimate;
       return row;
     },
-    async recordAcknowledgment(id, status) {
-      await pg.query("update staff_visit_quotes set invoice_status=$2 where booking_id=$1 and invoice_status='preparing'",[id,"ack_" + status]);
+    async recordAcknowledgment(id, {email, sms}) {
+      await pg.query("update staff_visit_quotes set invoice_status=$2,approval_sms_status=$3 where booking_id=$1 and invoice_status='preparing'",[id,"ack_" + email,sms]);
     },
     async delivered(id, delivery) { await pg.query("update staff_visit_quotes set delivery=$2 where booking_id=$1",[id,delivery]); }
   };
@@ -80,7 +83,12 @@ async function fixture({call, deliver, calendar = false} = {}) {
     if (!holds.has(key)) holds.set(key,intent);
     return call ? call(path,options,holds.get(key)) : holds.get(key);
   }
+  const confirmationTexts = [];
   const service = create({store, lookup, send, stripe, syncCalendar:async () => {},
+    deliverSms:async (phone, body) => {
+      confirmationTexts.push({phone,body});
+      return {status:"sent"};
+    },
     deliver:deliver || (async data => {acknowledgments.set(data.booking.id,data);})});
   const ctx = (id, employeeId="IMAN-000001") => ({taskId:id,booking:bookings.get(id),visit:"1",employeeId,session:"test",web:true});
   const staff = (id,body,employee) => service.staff(ctx(id,employee),body,async () => {});
@@ -106,6 +114,6 @@ async function fixture({call, deliver, calendar = false} = {}) {
       await staff(id,{action:"confirm",edits,version,digest});
     }
   }
-  return {pg, store, bookings, sent, staff, service, ctx, reset, acknowledgments, holds};
+  return {pg, store, bookings, sent, staff, service, ctx, reset, acknowledgments, confirmationTexts, holds};
 }
 module.exports = fixture;

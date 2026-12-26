@@ -138,11 +138,14 @@ function createCustomerReview({esc, money, duration}) {
       " on your saved card. We’ll collect it when the visit is complete." :
       plan === "reduce" ? " We reduced your remaining balance by " + money(-change) + "." :
       plan === "same" ? " Your payment amount is unchanged." : "";
+    const confirmation = record.acknowledgmentSmsSent
+      ? (record.acknowledgmentSent ? " We sent your confirmation by text and email." : " We texted your confirmation.")
+      : (record.acknowledgmentSent ? " We emailed your confirmation." : "");
     const [title,description] = {
       pending:["Your cleaning plan",difference(comparison)],
       processing:["Checking your payment","We’re checking the hold with your bank. Your original plan stays in place until approval is confirmed."],
       approved:["New plan approved","Your team will follow the recommended plan." + payment +
-        (record.acknowledgmentSent ? " We emailed your confirmation." : "") + " Your final invoice will follow after the cleaning is complete."],
+        confirmation + " Your final invoice will follow after the cleaning is complete."],
       kept:["Original booking confirmed","Your cleaning time and price are unchanged."],
       expired:["Review link expired","No changes were approved. Please call us if you need help with your booking."]
     }[status];

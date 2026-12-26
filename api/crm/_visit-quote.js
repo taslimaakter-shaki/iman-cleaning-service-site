@@ -9,7 +9,7 @@ const table = "staff_visit_quotes";
 const unavailable = () => db.fail("This quote is no longer available. Please contact IMAN.", 404);
 const open = booking => booking && !booking.deletedAt && !booking.deleted_at &&
   !/^(completed|deleted|cancell?ed)$/i.test(booking.status);
-const columns = "booking_id,version,status,employee_id,snapshot,priorities,expires_at,decided_at,delivery,order_id,payment_failed,invoice_status";
+const columns = "booking_id,version,status,employee_id,snapshot,priorities,expires_at,decided_at,delivery,order_id,payment_failed,invoice_status,approval_sms_status";
 const repository = {
   async find(key, value) {
     return (await db.request(table + "?" + key + "=eq." + encodeURIComponent(value) + "&select=" + columns))[0];
@@ -20,9 +20,9 @@ const repository = {
   },
   // The approval transition reserves this legacy field as "preparing".
   // Prefix new delivery results to distinguish them from historical invoices.
-  async recordAcknowledgment(id, status) {
+  async recordAcknowledgment(id, {email, sms}) {
     await db.request(table + "?booking_id=eq." + encodeURIComponent(id) + "&invoice_status=eq.preparing",
-      {method:"PATCH", body:JSON.stringify({invoice_status:"ack_" + status})});
+      {method:"PATCH", body:JSON.stringify({invoice_status:"ack_" + email, approval_sms_status:sms})});
   },
   async delivered(id, status) {
     await db.request(table + "?booking_id=eq." + encodeURIComponent(id) + "&delivery=eq.sending",
@@ -51,21 +51,21 @@ function customerComparison({ original, revised, grease, changes }) {
   return { original:choice(original), revised:choice(revised), grease,
     changes:changes.map(({label, before, after}) => ({label, before:answer(before), after:answer(after)})) };
 }
-function create({store = repository, send = notify, lookup = getBooking, stripe, deliver, syncCalendar} = {}) {
+function create({store = repository, send = notify, lookup = getBooking, stripe, deliver, deliverSms, syncCalendar} = {}) {
   async function finish(row) {
-    // Only the winning approval sends this email. The paid invoice belongs
-    // exclusively to the completion flow. Never retry a payment on email failure.
-    let acknowledgment = "failed";
+    // Only the winning approval sends confirmations. A delivery failure must
+    // never retry payment. Only completion sends the paid invoice.
+    let acknowledgment = {email:"failed", sms:"failed"};
     try {
       const fresh = await lookup(row.booking_id);
       if (open(fresh) && pricing.fingerprint(fresh) === row.version) {
-        acknowledgment = await sendAcknowledgment(fresh, row.version, deliver);
+        acknowledgment = await sendAcknowledgment(fresh, row.version, deliver, deliverSms);
         if (syncCalendar) await syncCalendar(fresh);
         else await require("../booking/_shared").updateBookingGoogleCalendar(fresh, "reschedule", {notifyCustomer:false});
       }
     } catch { /* Surface the delivery state to the office separately. */ }
     await store.recordAcknowledgment(row.booking_id,acknowledgment).catch(() => {});
-    return {...row,invoice_status:"ack_" + acknowledgment};
+    return {...row,invoice_status:"ack_" + acknowledgment.email, approval_sms_status:acknowledgment.sms};
   }
   async function resolve(booking, row) {
     try {
@@ -161,7 +161,7 @@ function create({store = repository, send = notify, lookup = getBooking, stripe,
     const plan = status === "pending" ? billing.plan(booking, row) :
       status === "approved" ? (row.order_id ? "hold" : comparison.revised.total < comparison.original.total ? "reduce" : "same") : null;
     return {status, comparison:customerComparison(comparison), priorities, expiresAt, service:booking.service_label,
-      plan, acknowledgmentSent:row.invoice_status === "ack_sent"};
+      plan, acknowledgmentSent:row.invoice_status === "ack_sent", acknowledgmentSmsSent:row.approval_sms_status === "sent"};
   }
   return { staff, customer, resume };
 }
@@ -185,6 +185,7 @@ async function admin(id) {
   const booking = await getBooking(id);
   const order = booking?.estimate?.addedServices?.find(o => o.id === row.order_id);
   return {...detail(row), employeeId:row.employee_id, approvalEmail:row.invoice_status?.replace(/^ack_/, ""),
+    approvalSms:row.approval_sms_status,
     billing:row.payment_failed ? "declined" : order?.status, outdated:!booking || pricing.fingerprint(booking) !== row.version};
 }
 

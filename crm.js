@@ -3046,8 +3046,12 @@
         (billing ? "<p><strong>" + escapeHtml(billing) + "</strong></p>" : "") +
         (data.status === "approved" && !data.outdated ? "<p>" + (data.approvalEmail === "sent" ? "Approval confirmation emailed." :
           data.approvalEmail === "preparing" ? "Sending approval confirmation…" :
-          data.approvalEmail === "skipped" ? "Confirmation skipped. Check the customer’s email address." :
-          "Check delivery of the approval confirmation.") + "</p>" : "");
+          data.approvalEmail === "skipped" ? "Confirmation email skipped. Check the customer’s email address." :
+          "Check delivery of the confirmation email.") + "</p>" : "") +
+        (data.status === "approved" && !data.outdated && data.approvalSms ? "<p>" +
+          (data.approvalSms === "sent" ? "Approval confirmation text sent." :
+          data.approvalSms === "skipped" ? "Confirmation text skipped. Check the customer’s phone number." :
+          data.approvalSms === "failed" ? "Confirmation text failed." : "Check delivery of the confirmation text.") + "</p>" : "");
       if ((!["pending","processing"].includes(data.status) && data.approvalEmail !== "preparing") || data.outdated) return;
     } catch {
       if (!section.isConnected || state.token !== token) return;

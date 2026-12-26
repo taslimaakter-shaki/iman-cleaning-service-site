@@ -53,12 +53,17 @@ assert.ok(buildMessages("https://example.test/?a=1&b=2").html.includes('href="ht
     google.getGoogleClients = mock(async () => {throw Error("Unexpected email");});
     assert.equal(await notify({...booking,email:""},token),"sms");
     let acknowledgmentCount = 0;
-    texts.sendCustomerSms = async () => {throw Error("Unexpected approval text");};
+    const confirmations = [];
+    texts.sendCustomerSms = async (phone,body) => {
+      confirmations.push({phone,body});
+      return {status:"sent"};
+    };
     google.getGoogleClients = mock(async args => {
       acknowledgmentCount++;
       raw = Buffer.from(args.requestBody.raw,"base64url").toString();
     });
-    assert.equal(await sendAcknowledgment(booking,"sample-version"),"sent");
+    assert.deepEqual(await sendAcknowledgment(booking,"sample-version"),{email:"sent",sms:"sent"});
+    assert.deepEqual(confirmations,[{phone:booking.phone,body:"Hi Avery, thank you for approving the recommended cleaning plan. We'll email your final invoice after your cleaning is complete.\n\nIMAN Cleaning Service"}]);
     assert.match(raw,/Message-ID: <visit-sample-version@imancleaningservice.com>/);
     assert.doesNotMatch(raw,/attachment|application\/pdf|filename=|multipart\/mixed/i);
     const bodies = [...raw.matchAll(/Content-Transfer-Encoding: base64\r\n\r\n([A-Za-z0-9+\/=\r\n]+)/g)]
@@ -69,10 +74,17 @@ assert.ok(buildMessages("https://example.test/?a=1&b=2").html.includes('href="ht
       assert.match(content,/final invoice after your cleaning is complete/);
       assert.doesNotMatch(content,/attached|href=|\$|\.pdf|card|hold/i);
     }
-    assert.equal(await sendAcknowledgment({...booking,email:""},"sample-version"),"skipped");
+    assert.deepEqual(await sendAcknowledgment({...booking,email:""},"sample-version"),{email:"skipped",sms:"sent"});
     assert.equal(acknowledgmentCount,1);
+    assert.deepEqual(await sendAcknowledgment({...booking,phone:""},"sample-version"),{email:"sent",sms:"skipped"});
+    assert.equal(confirmations.length,2);
     google.getGoogleClients = mock(async () => {throw Error("Delivery not confirmed");});
-    assert.equal(await sendAcknowledgment(booking,"sample-version"),"uncertain");
+    assert.deepEqual(await sendAcknowledgment(booking,"sample-version"),{email:"uncertain",sms:"sent"});
+    google.getGoogleClients = mock(async () => {});
+    texts.sendCustomerSms = async () => {throw Error("Delivery not confirmed");};
+    assert.deepEqual(await sendAcknowledgment(booking,"sample-version"),{email:"sent",sms:"uncertain"});
+    texts.sendCustomerSms = async () => ({status:"failed"});
+    assert.deepEqual(await sendAcknowledgment(booking,"sample-version"),{email:"sent",sms:"failed"});
     console.log("Walkthrough messages passed. Both channels share one decision. All sends mocked.");
   } finally {
     texts.sendCustomerSms = send;

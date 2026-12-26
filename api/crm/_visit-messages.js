@@ -24,12 +24,16 @@ function buildMessages(link, clientName) {
 }
 
 function buildAcknowledgment(clientName) {
-  return composeEmail("Your cleaning plan is confirmed", [
-    greetingFor(clientName),
+  const greeting = greetingFor(clientName);
+  const sms = greeting + " thank you for approving the recommended cleaning plan. " +
+    "We'll email your final invoice after your cleaning is complete.\n\nIMAN Cleaning Service";
+  const email = composeEmail("Your cleaning plan is confirmed", [
+    greeting,
     "Thank you for approving the recommended cleaning plan. Our team will follow the updated plan for your visit.",
     "We’ll email your final invoice after your cleaning is complete.",
     "Warm regards,\nIMAN Cleaning Service LLC"
   ]);
+  return { ...email, sms };
 }
 
 function composeEmail(subject, paragraphs, link) {
@@ -74,18 +78,24 @@ async function sendEmail(to, messages, messageId, deliver) {
   return true;
 }
 
-async function sendAcknowledgment(booking, version, deliver) {
+async function sendAcknowledgment(booking, version, deliver, deliverSms) {
   const message = buildAcknowledgment(booking.client_name);
-  try {
-    const sent = await sendEmail(booking.email, message, "visit-" + version,
-      deliver && (raw => deliver({booking, raw, ...message})));
-    return sent ? "sent" : "skipped";
-  } catch { return "uncertain"; }
+  const [email, sms] = await Promise.allSettled([
+    sendEmail(booking.email, message, "visit-" + version,
+      deliver && (raw => deliver({booking, raw, ...message}))),
+    sendText(booking.phone, message.sms, deliverSms)
+  ]);
+  return {
+    email: email.status === "rejected" ? "uncertain" : email.value ? "sent" : "skipped",
+    sms: sms.status === "rejected" ? "uncertain" : sms.value
+  };
 }
 
-async function sendText(phone, body) {
-  const result = await require("../booking/_notifications").sendCustomerSms(phone,body);
-  return result.status === "sent";
+async function sendText(phone, body, deliverSms) {
+  if (!String(phone || "").trim()) return "skipped";
+  const send = deliverSms || require("../booking/_notifications").sendCustomerSms;
+  const result = await send(phone,body);
+  return ["sent","skipped"].includes(result.status) ? result.status : "failed";
 }
 
 async function notify({phone, email:recipient, client_name}, token) {
@@ -94,8 +104,8 @@ async function notify({phone, email:recipient, client_name}, token) {
   const [sms, email] = await Promise.allSettled([
     sendText(phone, messages.sms), sendEmail(recipient, messages)
   ]);
-  if (sms.value && email.value) return "both";
-  return sms.value ? "sms" : email.value ? "email" : "failed";
+  if (sms.value === "sent" && email.value) return "both";
+  return sms.value === "sent" ? "sms" : email.value ? "email" : "failed";
 }
 
 module.exports = {buildMessages, notify, sendAcknowledgment};
