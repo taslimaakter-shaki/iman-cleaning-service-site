@@ -13,9 +13,9 @@
   <link rel="manifest" href="/staff-desk.webmanifest">
   <link rel="icon" href="/assets/iman-crm-icon-192.png">
   <link rel="apple-touch-icon" href="/assets/iman-crm-apple-touch-icon.png">
-  <link rel="stylesheet" href="/staff-desk.css?v=optional-walkthrough">
+  <link rel="stylesheet" href="/staff-desk.css?v=team-shift-1">
   <script src="/staff-media.js?v=visit-media" defer></script>
-  <script src="/staff-desk.js?v=optional-walkthrough" defer></script>
+  <script src="/staff-desk.js?v=team-shift-1" defer></script>
 </head>
 <body>
   <main id="gate" class="gate">
@@ -96,6 +96,27 @@
       <div class="clockSymbol" aria-hidden="true" id="reviewIcon"></div>
       <h2 id="reviewTitle"></h2>
       <p id="reviewVisit"></p>
+      <form id="finalReview" hidden>
+        <fieldset>
+          <legend>Did the customer complete a final walkthrough?</legend>
+          <div class="reviewChoices">
+            <label><input type="radio" name="completed" value="yes"><span>Yes</span></label>
+            <label><input type="radio" name="completed" value="no"><span>No</span></label>
+          </div>
+        </fieldset>
+        <fieldset id="customerFeedback" hidden>
+          <legend>How did the customer feel about the cleaning?</legend>
+          <div class="reviewChoices">
+            <label><input type="radio" name="feedback" value="satisfied"><span>Satisfied</span></label>
+            <label><input type="radio" name="feedback" value="concerns"><span>Had concerns</span></label>
+          </div>
+        </fieldset>
+        <div id="concernDetails" hidden>
+          <label for="concernSteps">What concerns did they raise, and what did you do to address them?</label>
+          <textarea id="concernSteps" rows="3" maxlength="2000" aria-describedby="stepsHelp"></textarea>
+          <small id="stepsHelp">Let the office know if any follow-up is needed. This note stays internal.</small>
+        </div>
+      </form>
       <p id="reviewEffect"></p>
       <div class="workActions">
         <button type="button" class="workButton" id="cancelClock" autofocus>Cancel</button>

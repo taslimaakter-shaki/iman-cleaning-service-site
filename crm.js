@@ -2211,7 +2211,7 @@
       <section class="crm-detail-section" data-visit-quote hidden aria-live="polite"></section>
       <section class="crm-detail-section" data-visit-work="${escapeHtml(booking.id)}">
         <div class="crm-section-heading">
-          <div><h3>Cleaner activity</h3><p>Private work times, notes and photos from Staff Desk.</p></div>
+          <div><h3>Team shift</h3><p>Work hours, walkthrough, notes and media from Staff Desk.</p></div>
           <button type="button" class="crm-row-button" data-work-load>View activity</button>
         </div>
         <div data-work-result role="status"></div>
@@ -2228,7 +2228,7 @@
         <p class="crm-additional-copy">When the assignment changes, the customer receives a text naming the assigned cleaner or team.</p>
         <p class="crm-action-status" data-assignment-status role="status"></p>
       </section>
-      <section class="crm-detail-section crm-time-section">
+      <section class="crm-detail-section crm-time-section" hidden>
         <div class="crm-section-heading"><div><h3>Work time</h3><p>Team work and break times are private.</p></div><span class="crm-clock-state${tracking.activeEntry ? " is-active" : ""}">${tracking.activeBreak ? "On break" : tracking.activeEntry ? "Clocked in" : "Not clocked in"}</span></div>
         <div class="crm-time-summary">
           <div><span>Last clock in</span><strong>${escapeHtml(clockTime(tracking.lastClockInAt))}</strong></div>
@@ -2247,7 +2247,7 @@
         </div>
         <p class="crm-action-status" data-clock-status role="status"></p>
       </section>
-      <section class="crm-detail-section crm-quality-section">
+      <section class="crm-detail-section crm-quality-section" data-team-upload="off">
         <div class="crm-section-heading"><div><h3>Quality photos</h3><p>${qualityTotal} pictures uploaded · up to 200 Before and 200 After.</p></div>${qualityPhotos.folderLink ? `<a class="crm-row-button" href="${escapeHtml(qualityPhotos.folderLink)}" target="_blank" rel="noopener">Open folder</a>` : ""}</div>
         <p class="crm-additional-copy">Cleaners should photograph the condition at arrival and the finished work before leaving.</p>
         <div class="crm-quality-grid">
@@ -2440,6 +2440,7 @@
     if (!booking) return;
     state.selectedId = id;
     $("[data-booking-detail]").innerHTML = detailMarkup(booking);
+    void loadTeamOverview(booking.id);
     void loadVisitQuote(booking.id, $("[data-visit-quote]"));
     loadAdditionalApprovals(booking);
     if (!dialog.open) dialog.showModal();
@@ -3057,6 +3058,20 @@
     }, 15000);
   }
 
+  async function loadTeamOverview(taskId) {
+    const section = $("[data-booking-detail] [data-staff-assignment]");
+    if (!section || section.dataset.taskId !== taskId) return;
+    const summary = $("[data-team-overview]",section);
+    try {
+      const {count,leader} = await api("/api/crm/employees?" + new URLSearchParams({operation:"team",taskId}),{cache:"no-store"});
+      if (!section.isConnected) return;
+      summary.textContent = count ? (leader ? leader + " · Shift leader" : "Choose a shift leader") +
+        " · " + count + " assigned" : "No Staff Desk team assigned.";
+      $(".crm-time-section",dialog).hidden = !!count;
+      $(".crm-quality-section",dialog).dataset.teamUpload = count ? "off" : "on";
+    } catch { summary.textContent = "Couldn’t load the team. Refresh this booking."; }
+  }
+
   async function loadCleanerActivity(button) {
     const section = button.closest("[data-visit-work]");
     const taskId = section.dataset.visitWork;
@@ -3069,23 +3084,47 @@
       if (!result.isConnected || token !== state.token) return;
       result.textContent = work.length ? "" : "No cleaner activity yet.";
       button.textContent = "Refresh activity";
-      const phases = {ready:"Not clocked in",traveling:"On the way",working:"Clocked in",break:"On break",done:"Clocked out"};
-      const labels = {on_the_way:"On the way",clock_in:"Clock in",clock_out:"Clock out",break_in:"Break started",
+      const phases = {ready:"Not clocked in",traveling:"Not clocked in",working:"Clocked in",break:"On break",done:"Clocked out"};
+      const labels = {clock_in:"Clock in",clock_out:"Clock out",break_in:"Break started",
         break_out:"Break ended",note:"Work note",before:"Before photo",after:"After photo",
         before_video:"Before video",after_video:"After video"};
       for (const person of work) {
         const {employeeId,employeeName,visit} = person;
         const group = document.createElement("article");
         const title = document.createElement("h4");
-        title.textContent = [employeeName,employeeId,"Visit " + visit].join(" · ");
+        title.textContent = "Visit " + visit + " · Team clock";
         const summary = document.createElement("p");
         summary.textContent = phases[person.phase] + " · " + durationLabel(person.workedMinutes) + " worked, excluding breaks";
         group.append(title,summary);
+        if (person.credits?.length) {
+          const creditTitle = document.createElement("strong");
+          creditTitle.textContent = "Hours credited to each cleaner";
+          group.append(creditTitle);
+          for (const credit of person.credits) {
+            const line = document.createElement("p");
+            line.textContent = [credit.employeeName,credit.employeeId,durationLabel(credit.workedMinutes)].join(" · ");
+            group.append(line);
+          }
+        }
         for (const event of [...person.events].reverse()) {
           const item = document.createElement("div");
           const label = document.createElement("strong");
           label.textContent = labels[event.action] + " · " + clockTime(event.at);
           item.append(label);
+          if (event.action === "clock_out" && event.finalWalkthrough) {
+            const {outcome,steps} = event.finalWalkthrough;
+            const summary = document.createElement("p");
+            summary.textContent = outcome === "not_completed" ? "Final walkthrough not completed" :
+              outcome === "satisfied" ? "Final walkthrough completed · Customer satisfied" :
+              "Final walkthrough completed · Customer had concerns";
+            item.append(summary);
+            if (outcome === "concerns") {
+              const note = document.createElement("p");
+              note.textContent = steps;
+              note.style.whiteSpace = "pre-wrap";
+              item.append(note);
+            }
+          }
           if (event.action === "note") {
             const note = document.createElement("p");
             note.textContent = event.note;
@@ -3146,6 +3185,7 @@
     return `<section class="crm-detail-section" data-staff-assignment data-kind="${kind}" data-task-id="${escapeHtml(id)}">
       <h3>Staff Desk assignments</h3>
       <p>Choose which cleaners see this ${kind === "booking" ? "booking" : "walkthrough"} in Staff Desk. Saving here won’t send a customer message.</p>
+      ${kind === "booking" ? '<p data-team-overview role="status"></p>' : ""}
       <button type="button" class="crm-row-button" data-staff-load>Assign cleaners</button>
       <p role="status" data-staff-assignment-status></p>
       <form data-staff-assign hidden></form>
@@ -3161,8 +3201,9 @@
       const { employees } = await api("/api/crm/employees");
       list.innerHTML = employees.map(employee => `<section class="crm-detail-section">
         <h3>${escapeHtml(employee.name)} · ${escapeHtml(employee.id)}</h3>
-        <p><strong>Cleaner</strong> · ${escapeHtml(employee.email)} · ${employee.active ? (employee.hasPassword ? "Active" : "Password setup pending") : "Inactive"}</p>
+        <p><strong>${employee.isShiftLeader ? "Shift Leader Cleaner" : "Cleaner"}</strong> · ${escapeHtml(employee.email)} · ${employee.active ? (employee.hasPassword ? "Active" : "Password setup pending") : "Inactive"}</p>
         ${employee.active ? `<button type="button" class="crm-row-button" data-staff-operation="invite" data-employee-id="${escapeHtml(employee.id)}">${employee.hasPassword ? "Send password reset" : "Send setup invitation"}</button>
+        <button type="button" class="crm-row-button" data-staff-operation="${employee.isShiftLeader ? "demote" : "promote"}" data-employee-id="${escapeHtml(employee.id)}">${employee.isShiftLeader ? "Remove shift leader role" : "Make shift leader"}</button>
         <button type="button" class="crm-row-button" data-staff-operation="deactivate" data-employee-id="${escapeHtml(employee.id)}">Deactivate</button>` : ""}
       </section>`).join("");
       status.textContent = employees.length ? "" : "No employees yet.";
@@ -3176,14 +3217,33 @@
     const query = new URLSearchParams({ kind: section.dataset.kind, taskId: section.dataset.taskId });
     button.disabled = true;
     try {
-      const { employees, employeeIds } = await api(`/api/crm/employees?${query}`);
+      const { employees, employeeIds, leaderId } = await api(`/api/crm/employees?${query}`);
       const active = employees.filter(employee => employee.active);
       form.innerHTML = '<input type="search" data-staff-search aria-label="Find staff" placeholder="Find by name or IMAN ID">'
-        + active.map(employee => `<label><input type="checkbox" name="employee" value="${escapeHtml(employee.id)}" ${employeeIds.includes(employee.id) ? "checked" : ""}> <span><strong>${escapeHtml(employee.name)}</strong><br>${escapeHtml(employee.id)} · Cleaner</span></label>`).join("")
+        + active.map(employee => `<label><input type="checkbox" name="employee" value="${escapeHtml(employee.id)}" ${employeeIds.includes(employee.id) ? "checked" : ""}> <span><strong>${escapeHtml(employee.name)}</strong><br>${escapeHtml(employee.id)} · ${employee.isShiftLeader ? "Shift Leader Cleaner" : "Cleaner"}</span></label>`).join("")
+        + (section.dataset.kind === "booking" ? '<div class="crm-team-picker"><label for="teamLeader">Shift leader</label><select name="leaderId" id="teamLeader"></select><p></p></div>' : "")
         + '<button type="submit" class="crm-primary">Save Staff Desk assignments</button>';
+      const picker = form.elements.leaderId;
+      if (picker) {
+        const updateLeaders = () => {
+          const previous = picker.value || leaderId;
+          const ids = new FormData(form).getAll("employee");
+          const leaders = active.filter(person => person.isShiftLeader && ids.includes(person.id));
+          picker.replaceChildren(new Option("Select a shift leader",""),...leaders.map(person =>
+            new Option(person.name + " · " + person.id,person.id)));
+          picker.value = leaders.some(person => person.id === previous) ? previous : leaders.length === 1 ? leaders[0].id : "";
+          picker.required = ids.length > 0;
+          picker.parentElement.hidden = !ids.length;
+          picker.nextElementSibling.textContent = leaders.length ?
+            "Only this cleaner can run the visit. Everyone assigned gets the same work hours, excluding breaks." :
+            "Select an assigned Shift Leader Cleaner. You can give a cleaner this role in Employees.";
+        };
+        form.onchange = event => { if (event.target.name === "employee") updateLeaders(); };
+        updateLeaders();
+      }
       $("[data-staff-search]", form).oninput = event => {
         const term = event.target.value.trim().toLowerCase();
-        form.querySelectorAll("label").forEach(label => { label.hidden = !label.textContent.toLowerCase().includes(term); });
+        form.querySelectorAll("label:not([for])").forEach(label => { label.hidden = !label.textContent.toLowerCase().includes(term); });
       };
       form.hidden = false;
       status.textContent = active.length ? "Search by name or ID. Clear all selections to unassign everyone." : "Add active employees in Employees.";
@@ -3199,12 +3259,14 @@
     const button = event.target.closest("[data-staff-operation]");
     if (!button) return;
     const { staffOperation: operation, employeeId } = button.dataset;
+    if (operation === "demote" && !window.confirm("Remove this cleaner’s shift leader role from all bookings? Assign a replacement on upcoming visits.")) return;
+    if (operation === "promote" && !window.confirm("Make this cleaner eligible to lead shifts? Select them as shift leader on each booking they’ll run.")) return;
     if (operation === "deactivate" && !window.confirm(`Deactivate ${employeeId} and end their Staff Desk session?`)) return;
     button.disabled = true;
     try {
       await api("/api/crm/employees", { method: "POST", body: JSON.stringify({ operation, employeeId }) });
       await loadStaffEmployees();
-      $("[data-staff-status]").textContent = operation === "invite" ? "Employee email sent." : "Employee deactivated.";
+      $("[data-staff-status]").textContent = operation === "invite" ? "Employee email sent." : operation === "deactivate" ? "Employee deactivated." : "Cleaner role updated.";
     } catch (error) { $("[data-staff-status]").textContent = error.message; }
     finally { button.disabled = false; }
   });
@@ -3219,11 +3281,12 @@
     const button = $('button[type="submit"]', form);
     const data = new FormData(form);
     const body = creating ? { operation: "create", name: data.get("name"), email: data.get("email") } :
-      { operation: "assign", kind: section.dataset.kind, taskId: section.dataset.taskId, employeeIds: data.getAll("employee") };
+      { operation: "assign", kind: section.dataset.kind, taskId: section.dataset.taskId, employeeIds: data.getAll("employee"), leaderId:data.get("leaderId") || null };
     button.disabled = true;
     try {
       const result = await api("/api/crm/employees", { method: "POST", body: JSON.stringify(body) });
       if (creating) { form.reset(); await loadStaffEmployees(); }
+      else if (body.kind === "booking") await loadTeamOverview(body.taskId);
       status.textContent = creating ? `Employee ${result.employee.id} created. Send their setup invitation below.` : "Staff Desk assignments saved.";
     } catch (error) { status.textContent = error.message; }
     finally { button.disabled = false; }

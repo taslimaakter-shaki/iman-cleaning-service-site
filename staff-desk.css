@@ -203,6 +203,29 @@ input[type=checkbox] { flex-shrink: 0; accent-color: var(--teal); width: 21px; h
 #clockReview.skipWalkthrough .workActions button { flex-basis:auto; }
 #clockReview.ending .clockSymbol { color:#943a39; background:#fce9e7; }
 #clockReview.ending .primary { background:#a23f3d; }
+#clockReview.ending { width:min(440px,94vw); text-align:left; }
+#clockReview.ending .clockSymbol { display:none; }
+#clockReview.ending #reviewVisit { margin:8px 0 18px; font-size:.91rem; font-weight:500; color:var(--muted); }
+#clockReview.ending #reviewEffect { font-size:.88rem; margin-top:16px; }
+#clockReview.ending .primary:disabled { background:#e6ecec; color:#647478; opacity:1; cursor:not-allowed; }
+#clockReview.ending .workActions { margin-top:14px; }
+@media (max-height:740px) {
+  #clockReview.ending { padding:16px; scroll-padding-bottom:76px; }
+  #clockReview.ending .workActions { position:sticky; bottom:-16px; background:white; padding:10px 0 16px; margin:4px 0 -16px; border-top:1px solid var(--line); }
+  #clockReview.ending #reviewVisit { margin:6px 0 10px; }
+}
+#finalReview { border-top:1px solid var(--line); }
+#finalReview fieldset { margin:16px 0 0; padding:0; min-width:0; border:0; }
+#finalReview legend,#concernDetails label { padding:0; font-weight:650; line-height:1.35; }
+.reviewChoices { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; margin-top:10px; }
+.reviewChoices label { position:relative; padding:0; }
+.reviewChoices input { position:absolute; opacity:0; width:1px; height:1px; }
+.reviewChoices span { display:flex; justify-content:center; align-items:center; text-align:center; width:100%; min-height:46px; height:100%; font-size:.95rem; font-weight:600; padding:8px 4px; border:1px solid #aac5bf; border-radius:12px; }
+.reviewChoices input:checked + span { color:white; background:var(--teal); border-color:var(--teal); }
+.reviewChoices input:focus-visible + span { outline:3px solid #167785; outline-offset:3px; }
+#concernDetails { margin-top:18px; }
+#concernDetails textarea { display:block; width:100%; margin:10px 0 6px; padding:10px 12px; border:1px solid #aac5bf; border-radius:10px; color:inherit; font:inherit; resize:vertical; }
+#concernDetails small { line-height:1.35; }
 @media (max-width:385px) {
   .clockCard { padding:12px; }
   .clockCard .workActions { flex-wrap:wrap; }
@@ -225,3 +248,6 @@ input[type=checkbox] { flex-shrink: 0; accent-color: var(--teal); width: 21px; h
 .uploadResult small { flex-basis:100%; }
 .uploadLink { background:var(--mint); color:var(--teal); padding:12px; border-radius:10px; margin-bottom:8px; overflow-wrap:anywhere; }
 .workLog video { width:100%; max-height:360px; border-radius:10px; }
+
+.shiftRole { display:block; font-size:.82rem; font-weight:700; color:#096575; margin-bottom:.5rem; }
+.myWork [hidden] { display:none !important; }

@@ -22,7 +22,6 @@
   const calendarKey = date => date.toISOString().slice(0, 10);
   const fullDay = key => calendarDate(key).toLocaleDateString("en-US", {timeZone:"UTC",weekday:"long",month:"long",day:"numeric"});
   const clean = value => String(value || "").trim().toLowerCase();
-  const checklist = new Map();
   let employeeId = "", generation = 0, requestNumber = 0, recovery = false;
   let kind = "booking", current = null, tasks = [];
   let selected = "", recordURL = "", clockTick;
@@ -50,7 +49,6 @@
     kind = "booking";
     selected = "";
     tasks = [];
-    checklist.clear();
     try { sessionStorage.removeItem(sessionKey); } catch {}
     closeTask();
     clearSchedule();
@@ -195,7 +193,7 @@
       tasks = [...result.bookings.flatMap(visits), ...result.quotes.map(walkthrough)]
         .sort((a,b) => (a.date || "9999-12-31").localeCompare(b.date || "9999-12-31") || a.sort.localeCompare(b.sort));
       media.retain(tasks);
-      $("identity").textContent = employeeId + " · Cleaner";
+      $("identity").textContent = employeeId + (result.isShiftLeader ? " · Shift Leader Cleaner" : " · Cleaner");
       if (current) {
         const updated = tasks.find(task => taskKey(current) === taskKey(task));
         if (!updated) closeTask();
@@ -342,38 +340,72 @@
   }
 
   const review = $("clockReview");
+  const finalReview = $("finalReview");
+  function finalAnswer() {
+    const {completed,feedback} = finalReview.elements;
+    if (completed.value === "no") return {outcome:"not_completed"};
+    if (completed.value !== "yes") return null;
+    if (feedback.value === "satisfied") return {outcome:"satisfied"};
+    const steps = $("concernSteps").value.trim();
+    return feedback.value === "concerns" && steps && steps.length <= 2000 ? {outcome:"concerns",steps} : null;
+  }
+  function refreshReview() {
+    const {completed,feedback} = finalReview.elements;
+    const attended = completed.value === "yes";
+    if (!attended) finalReview.querySelectorAll('[name="feedback"]').forEach(input => input.checked = false);
+    $("customerFeedback").hidden = !attended;
+    $("concernDetails").hidden = feedback.value !== "concerns";
+    if ($("concernDetails").hidden) $("concernSteps").value = "";
+    $("confirmClock").disabled = !finalReview.hidden && !finalAnswer();
+  }
+  finalReview.oninput = refreshReview;
+  finalReview.onsubmit = event => event.preventDefault();
   const clockChoices = {
-    clock_in: ["Clock in","start","This starts your work timer for this visit."],
-    break_in: ["Start break","pause","Your work timer will pause until you end your break."],
-    break_out: ["End break","start","Your work timer will resume."],
-    clock_out: ["Clock out","stop","This ends your shift for this visit. You can still add photos and notes."]
+    clock_in: ["Clock in","start","This starts the clock for every assigned cleaner."],
+    break_in: ["Start break","pause","This pauses work time for the whole team."],
+    break_out: ["End break","start","This resumes work time for the whole team."],
+    clock_out: ["Clock out","stop","This ends the team’s shift. You can still add photos and notes."]
   };
   function dismissReview() {
     review.close();
+    finalReview.reset();
+    finalReview.hidden = true;
     $("confirmClock").onclick = null;
     $("reviewVisit").textContent = "";
   }
   $("cancelClock").onclick = dismissReview;
   review.oncancel = event => { event.preventDefault(); dismissReview(); };
-  function reviewClock(task, action, walkthroughStatus, commit) {
+  function reviewClock(task, action, walkthroughStatus, commit, draft) {
     if (review.open) return;
     const [title, icon, effect] = clockChoices[action];
     const skipWalkthrough = action === "clock_in" && ["optional","skipped"].includes(walkthroughStatus);
     $("reviewIcon").replaceChildren(symbol(icon));
-    $("reviewTitle").textContent = skipWalkthrough ? "You haven’t completed the walkthrough yet." : title + "?";
+    const finishing = action === "clock_out";
+    $("reviewTitle").textContent = finishing ? "Final walkthrough" :
+      skipWalkthrough ? "You haven’t completed the walkthrough yet." : title + "?";
     $("reviewVisit").textContent = task.name + "\n" + dayLabel(task) + " · " + task.time + " (New York)";
     const otherDay = action === "clock_in" && task.date !== dateKey(new Date());
-    const explanation = skipWalkthrough ? "You’ll start work on the original booking." : effect;
+    const explanation = skipWalkthrough ? "This starts the team clock on the original booking." : effect;
     $("reviewEffect").textContent = (otherDay ? "This visit isn’t scheduled for today. " : "") + explanation;
     $("confirmClock").textContent = skipWalkthrough ? "Continue to clock in" : title;
     review.classList.toggle("skipWalkthrough",skipWalkthrough);
     review.classList.toggle("ending",action === "clock_out");
+    finalReview.hidden = !finishing;
+    if (finishing && draft) {
+      finalReview.elements.completed.value = draft.outcome === "not_completed" ? "no" : "yes";
+      finalReview.elements.feedback.value = draft.outcome;
+      $("concernSteps").value = draft.steps || "";
+    }
+    refreshReview();
     $("confirmClock").onclick = event => {
       if (!review.open || event.detail > 1) return;
+      const answer = finishing ? finalAnswer() : null;
+      if (finishing && !answer) return;
       dismissReview();
-      commit();
+      commit(answer);
     };
     review.showModal();
+    review.scrollTop = 0;
   }
   function openWalkthrough(task) {
     const query = new URLSearchParams({taskId:task.taskId, visit:task.visit});
@@ -439,7 +471,7 @@
     record.append(view);
     const panel = node("section",null,"myWork");
     const clock = node("div",null,"clockCard");
-    const status = node("strong","Loading your clock…");
+    const status = node("strong","Loading team clock…");
     const timing = node("small");
     const icon = node("div",null,"clockSymbol");
     const description = node("div",null,"clockStatus");
@@ -448,6 +480,9 @@
     icon.append(symbol("clock"));
     const message = node("small");
     message.setAttribute("role","status");
+    const role = node("small",null,"shiftRole");
+    const prep = node("section");
+    prep.hidden = true;
     const actions = node("div", null, "workActions");
     const tools = node("div", null, "workTools");
     const photos = node("div",null,"workActions");
@@ -458,7 +493,7 @@
     notes.rows = 2;
     const log = node("div", null, "workLog");
     const history = node("details",null,"activity");
-    const historyLabel = node("summary","My activity");
+    const historyLabel = node("summary","Team activity");
     history.append(historyLabel,log);
     history.hidden = true;
     const active = () => current === task && panel.isConnected;
@@ -475,7 +510,7 @@
     const labels = {clock_in:"Clocked in",break_in:"Break started",
       break_out:"Break ended",clock_out:"Clocked out",note:"Work note",before:"Before photo",after:"After photo",
       before_video:"Before video",after_video:"After video"};
-    let work, saving = false, version = 0;
+    let work, saving = false, version = 0, retryReview;
     const refreshClock = button("", () => load());
     refreshClock.setAttribute("aria-label","Refresh work status");
     refreshClock.title = "Refresh work status";
@@ -502,7 +537,7 @@
       input.onchange = () => {
         const files = Array.from(input.files);
         input.value = "";
-        if (!active() || !work || work.closed || !files.length) return;
+        if (!active() || !work?.canManage || work.closed || !files.length) return;
         try { media.add(task,uploads,work,action,files); report(""); }
         catch (err) { report(err.message,true); }
       };
@@ -517,8 +552,8 @@
     compose.append(addNote,notes,save);
     tools.append(node("h3","Photos, videos & notes"),photos,
       node("small","Up to 200 photos and 10 videos each for before and after. Videos up to 60 seconds. Audio is removed.","mediaHint"),uploads,compose);
-    clock.append(head,actions);
-    panel.append(clock,message,tools,history);
+    clock.append(role,head,actions);
+    panel.append(clock,message,tools,history,prep);
     async function toggleMedia(b, item, event) {
       const old = item.querySelector("img,video");
       const title = labels[event.action];
@@ -549,12 +584,11 @@
     }
     function draw(value) {
       const step = value.walkthrough;
-      if (review.open && (work?.lastClock !== value.lastClock || value.closed ||
+      if (review.open && (!value.canManage || work?.lastClock !== value.lastClock || value.closed ||
         work?.walkthrough?.status !== step?.status)) {
         dismissReview();
-        report("Your clock has changed. Review its current status before continuing.",true);
+        report("The team clock has changed. Review its current status before continuing.",true);
       }
-      // A teammate can finish the walkthrough while this cleaner is on the calendar.
       const newlyApproved = step?.status === "approved" && work?.walkthrough?.status !== "approved";
       work = value;
       // Visits marked as traveling in an older version still allow a normal clock-in.
@@ -562,7 +596,8 @@
       const captions = {ready:"Not clocked in",working:"Clocked in",break:"On break",done:"Clocked out",closed:"Visit complete"};
       const icons = {ready:"clock",working:"start",break:"pause",done:"check",closed:"check"};
       const completed = ["matched","approved","kept"].includes(step?.status);
-      view.hidden = !(work.canViewWalkthrough || completed);
+      role.textContent = work.canManage ? "Team clock · You’re the shift leader" : "Team clock · View only";
+      view.hidden = !work.canManage || !(work.canViewWalkthrough || completed);
       icon.replaceChildren(symbol(step?.status === "required" ? "verify" :
         completed ? "check" : icons[phase]));
       clock.dataset.phase = phase;
@@ -576,26 +611,51 @@
         const minutes = value.workedMinutes + extra;
         const hours = Math.floor(minutes / 60);
         const elapsed = (hours ? hours + " hr " : "") + minutes % 60 + " min worked";
-        timing.textContent = phase === "ready" ? (step?.detail || "Refresh to check walkthrough status.") :
+        timing.textContent = phase === "ready" ? (step?.detail || "The shift leader will start the team clock.") :
           ["working","break"].includes(phase) ? since + elapsed :
           phase === "closed" && !minutes ? "" : elapsed + " · Breaks excluded";
       }
       clearInterval(clockTick);
       showTime();
-      if (phase === "working") clockTick = setInterval(showTime,60000);
-      if (["optional","required","pending","processing","failed"].includes(step?.status)) {
+      if (!work.closed && (phase !== "done" || work.canManage)) {
         clockTick = setInterval(() => {
           if (active() && !document.hidden && !refreshClock.disabled) load(true);
         },15000);
       }
       actions.replaceChildren();
+      actions.hidden = !work.canManage;
+      prep.hidden = !work.canManage || work.closed;
+      prep.replaceChildren();
+      if (!work.canManage) {
+        tools.hidden = history.hidden = true;
+        log.replaceChildren();
+        notes.value = "";
+        retryReview = null;
+        return;
+      }
+      if (!work.closed) {
+        prep.append(node("h3","Visit preparation"));
+        for (const [key,text] of [["access","Review access instructions"],["supplies","Check supplies and equipment"],["arrival","Review the arrival plan"]]) {
+          const label = node("label"), box = node("input");
+          box.type = "checkbox";
+          box.checked = !!work.preparation?.[key];
+          box.onchange = () => {
+            const next = box.checked;
+            box.checked = !next;
+            send("prep",key + (next ? ":1" : ":0"));
+          };
+          label.append(box,text);
+          prep.append(label);
+        }
+      }
       function action(key) {
         const [title,mark] = clockChoices[key];
         const control = button(title, () => {
           const expected = work.lastClock;
-          reviewClock(task,key,step?.status,() => {
-            if (active() && expected === work.lastClock) send(key);
-          });
+          reviewClock(task,key,step?.status,answer => {
+            if (active() && expected === work.lastClock) send(key,answer);
+          },retryReview);
+          retryReview = null;
         }, key !== "clock_out");
         control.prepend(symbol(mark));
         actions.append(control);
@@ -618,7 +678,7 @@
       }
       const events = work.events.filter(e => Object.hasOwn(labels,e.action));
       history.hidden = !events.length;
-      historyLabel.textContent = "My activity (" + events.length + ")";
+      historyLabel.textContent = "Team activity (" + events.length + ")";
       log.replaceChildren();
       for (const event of events.reverse()) {
         const item = node("div");
@@ -630,6 +690,12 @@
         } else item.append(node("strong",labels[event.action]));
         item.append(node("small",when));
         if (event.action === "note") item.append(node("p",event.note));
+        if (event.finalWalkthrough) {
+          const {outcome,steps} = event.finalWalkthrough;
+          item.append(node("p",outcome === "not_completed" ? "No final walkthrough" :
+            outcome === "satisfied" ? "Final walkthrough · Customer satisfied" : "Final walkthrough · Customer had concerns"));
+          if (steps) item.append(node("p",steps));
+        }
         log.append(item);
       }
     }
@@ -647,22 +713,25 @@
       } finally { if (attempt === version) refreshClock.disabled = false; }
     }
     let queuedRefresh = false;
-    async function send(action) {
-      if (!active() || saving || !work || work.closed) return;
+    async function send(action,answer) {
+      if (!active() || saving || !work?.canManage || work.closed) return;
       saving = true;
       ++version;
-      const disable = value => panel.querySelectorAll(".clockCard button,.workNote button,textarea").forEach(el => el.disabled = value);
+      const disable = value => panel.querySelectorAll(".clockCard button,.workNote button,textarea,input[type=checkbox]").forEach(el => el.disabled = value);
       disable(true);
       try {
         report("Saving…");
         const body = {id:crypto.randomUUID(), action, lastClock:work.lastClock};
+        if (action === "clock_out") body.finalWalkthrough = answer;
         if (action === "note") body.note = notes.value.trim();
+        if (action === "prep") body.note = answer;
         const value = await api("visit-work",body,query);
         if (!active()) return;
         if (action === "note") { notes.value = ""; compose.open = false; history.open = true; }
         draw(value);
         report(action === "note" ? "Note saved." : "");
       } catch (err) {
+        if (action === "clock_out") retryReview = answer;
         report(err.message,true);
         queuedRefresh = true;
       } finally {
@@ -706,18 +775,7 @@
     info.append(appointment);
     if (task.kind === "booking") {
       const record = visitRecord(task);
-      info.append(record, workPanel(task,record), node("h3","Visit preparation"));
-      const done = checklist.get(task.key) || new Set();
-      checklist.set(task.key, done);
-      for (const step of ["Review access instructions","Check supplies and equipment","Review the arrival plan"]) {
-        const label = node("label"), box = node("input");
-        box.type = "checkbox";
-        box.checked = done.has(step);
-        box.onchange = () => box.checked ? done.add(step) : done.delete(step);
-        label.append(box, step);
-        info.append(label);
-      }
-      info.append(node("small", "Checklist progress stays in this tab until you reload or sign out."));
+      info.append(record, workPanel(task,record));
     }
     if (!$("detail").open) {
       $("detail").showModal();

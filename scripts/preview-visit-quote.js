@@ -86,7 +86,7 @@ async function start() {
                 serviceLabel:b.service_label + (key === "sample-discount" ? " · Discount" : key === "sample-review" ? " · Revision" : ""),
                 durationMinutes:Math.round(b.estimate.teamHours*60)});
             }
-            return json(res,200,{employeeId:"IMAN-000001",role:"employee",bookings:rows,quotes:[]});
+            return json(res,200,{employeeId:"IMAN-000001",role:"employee",isShiftLeader:true,bookings:rows,quotes:[]});
           }
           case "visit-work": return json(res,200,await work(id,body));
           case "visit-quote": return json(res,200,await staff(id,body));

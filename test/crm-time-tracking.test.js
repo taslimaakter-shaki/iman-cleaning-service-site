@@ -10,6 +10,11 @@ require("../api/crm/_communications").sendCustomerMessage = async data => { mess
 require("../api/booking/_additional-approval").clockOrder = async () => ({
   transitionApplied:true, timeTracking:{ entries:[{clockInAt:"2026-09-02T13:00:00Z",clockOutAt:"2026-09-02T14:00:00Z",seconds:3600}] }
 });
+let roster = [];
+require("../api/booking/_additional-store").request = async path => {
+  assert.match(path,/^staff_desk_assignments/);
+  return [{employee_ids:roster}];
+};
 const handler = require("../api/crm/[action]");
 const {
   buildTimeTracking,
@@ -74,7 +79,7 @@ assert.strictEqual(shouldResetAuthorizationForReschedule(
   rescheduleNow
 ), false);
 
-async function record(action,clockAction) {
+async function record(action,clockAction,expected = 200) {
   const body = {id:visit.id,bookingId:visit.id,orderId:"order",clockAction};
   const req = Object.assign(Readable.from([JSON.stringify(body)]),{
     method:action === "bookings" ? "PATCH" : "POST",query:{action},
@@ -82,7 +87,7 @@ async function record(action,clockAction) {
   });
   const res = {setHeader(){},end(data){this.body=JSON.parse(data);}};
   await handler(req,res);
-  assert.strictEqual(res.statusCode,200,JSON.stringify(res.body));
+  assert.strictEqual(res.statusCode,expected,JSON.stringify(res.body));
   assert.ok(!res.body.customerNotification);
 }
 
@@ -92,6 +97,9 @@ async function record(action,clockAction) {
   for (const event of ["clock_in","clock_out"]) await record("additional-work",event);
   assert.ok(visit.estimate.timeTracking.entries[0].clockOutAt);
   assert.ok(visit.estimate.timeTracking.entries[0].breaks[0].breakOutAt);
+  roster = ["IMAN-000001"];
+  await record("bookings","clock_in",409);
+  assert.strictEqual(visit.estimate.timeTracking.entries.length,1);
   assert.deepStrictEqual(messages,[]);
   console.log("CRM time tracking stays internal for team clocks, breaks and additional work.");
 })().catch(error => {console.error(error);process.exitCode=1;});

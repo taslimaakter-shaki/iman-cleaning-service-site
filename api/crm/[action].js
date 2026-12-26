@@ -873,6 +873,7 @@ async function updateClock(body, response) {
   const clockAction = String(body.clockAction || "").trim().toLowerCase();
   if (!id) return json(response, 400, { error: "Booking ID is required." });
 
+  await require("./_staff-desk").requireUnstaffed(id);
   const booking = await getBooking(id);
   if (!booking) return json(response, 404, { error: "Booking not found." });
   if (!allowedBookingStatuses(booking).some(status => status !== "Cancelled")) {
@@ -1141,10 +1142,14 @@ async function handler(request, response) {
     }
 
     if (request.method === "POST" && action === "photo-upload-url") {
-      return json(response, 200, await prepareQualityPhoto(await readJsonBody(request)));
+      const body = await readJsonBody(request);
+      await require("./_staff-desk").requireUnstaffed(String(body.bookingId || "").trim());
+      return json(response, 200, await prepareQualityPhoto(body));
     }
     if (request.method === "POST" && action === "photo-record") {
-      return json(response, 201, await recordQualityPhoto(await readJsonBody(request)));
+      const body = await readJsonBody(request);
+      await require("./_staff-desk").requireUnstaffed(String(body.bookingId || "").trim());
+      return json(response, 201, await recordQualityPhoto(body));
     }
     if (request.method === "POST" && action === "contacts") {
       return json(response, 201, { contact: await createManualContact(await readJsonBody(request)) });
@@ -1256,7 +1261,7 @@ async function handler(request, response) {
     }
     if (request.method === "PATCH") {
       const body = await readJsonBody(request);
-      if (body.clockAction) return updateClock(body, response);
+      if (body.clockAction) return await updateClock(body, response);
       if (body.assignmentAction === "save") return updateCleanerAssignment(body, response);
       if (body.additionalWorkAction === "resend") return resendAdditionalWork(body, request, response);
       if (body.bookingAction === "confirm_arrival") return confirmFlexibleArrival(body, response);

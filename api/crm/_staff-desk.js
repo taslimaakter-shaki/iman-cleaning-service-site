@@ -33,7 +33,7 @@ const write = (path, method, body, prefer = "return=representation") =>
 // accounts have cleaner access, regardless of any previously stored role.
 const staffRole = "employee";
 function publicEmployee(row) {
-  return { id: row.id, name: row.name, role: staffRole, email: row.email, active: row.active, hasPassword: Boolean(row.password_hash) };
+  return { id: row.id, name: row.name, role: staffRole, isShiftLeader: row.is_shift_leader === true, email: row.email, active: row.active, hasPassword: Boolean(row.password_hash) };
 }
 
 async function throttle(request, operation, id) {
@@ -104,7 +104,7 @@ function sessionFilter(request) {
 }
 
 async function currentEmployee(request) {
-  const row = await first(`${employees}?${sessionFilter(request)}&select=id`);
+  const row = await first(`${employees}?${sessionFilter(request)}&select=id,is_shift_leader`);
   if (!row || (isWeb(request) && row.id !== request.headers["x-employee-id"])) throw denied();
   return row;
 }
@@ -172,14 +172,26 @@ function checkTask({ kind, taskId }) {
   }
 }
 
+async function teamOverview(taskId) {
+  checkTask({kind:"booking",taskId});
+  const assignment = await first(`${assignments}?kind=eq.booking&${eq("task_id", taskId)}&select=leader_id,employee_ids`);
+  const leaderId = assignment?.leader_id;
+  const leader = leaderId && await first(`${employees}?${eq("id",leaderId)}&active=eq.true&is_shift_leader=eq.true&select=name`);
+  return {count:assignment?.employee_ids.length || 0, leader:leader?.name || ""};
+}
+
+async function requireUnstaffed(taskId) {
+  if ((await teamOverview(taskId)).count) throw db.fail("The shift leader manages this visit in Staff Desk.");
+}
+
 async function assignmentDetails(query) {
   const { kind, taskId } = query;
   if (kind || taskId) checkTask(query);
   const [rows, assignment] = await Promise.all([
-    db.request(`${employees}?select=id,name,email,active,password_hash&order=${taskId ? "name.asc,id.asc" : "id.asc"}`),
+    db.request(`${employees}?select=id,name,email,active,is_shift_leader,password_hash&order=${taskId ? "name.asc,id.asc" : "id.asc"}`),
     taskId ? first(`${assignments}?${eq("kind", kind)}&${eq("task_id", taskId)}`) : null
   ]);
-  return { employees: rows.map(publicEmployee), employeeIds: assignment?.employee_ids || [] };
+  return { employees: rows.map(publicEmployee), employeeIds: assignment?.employee_ids || [], leaderId: assignment?.leader_id || null };
 }
 
 const available = task => task && !task.deletedAt && !task.deleted_at && !/^(cancelled|canceled|deleted)$/i.test(task.status);
@@ -189,9 +201,13 @@ async function assignedVisit(request, response) {
   const { taskId, visit = "1" } = request.query;
   checkTask({ kind: "booking", taskId });
   if (!["1", "2"].includes(visit)) throw db.fail("Invalid visit.", 400);
-  const assigned = () => first(`${assignments}?kind=eq.booking&${eq("task_id", taskId)}&employee_ids=cs.{${employee.id}}&select=task_id`);
+  const assigned = () => first(`${assignments}?kind=eq.booking&${eq("task_id", taskId)}&employee_ids=cs.{${employee.id}}&select=task_id,leader_id`);
   const unavailable = () => db.fail("This visit is unavailable. Refresh your assignments.", 404);
-  if (!await assigned()) throw unavailable();
+  const assignment = await assigned();
+  if (!assignment) throw unavailable();
+  const canManage = employee.is_shift_leader === true && assignment.leader_id === employee.id;
+  const restricted = () => db.fail("Only the assigned shift leader can manage this visit.",403);
+  if (!canManage && (request.method !== "GET" || !["visit-work","visit-pdf"].includes(request.query.operation))) throw restricted();
   const booking = await getBooking(taskId);
   if (!available(booking) || booking.id !== taskId) throw unavailable();
   const schedule = visit === "2" ? booking.estimate?.secondVisitSchedule : booking.schedule;
@@ -200,9 +216,10 @@ async function assignedVisit(request, response) {
     const [current, stillAssigned] = await Promise.all([currentEmployee(request), assigned()]);
     if (current.id !== employee.id) throw denied();
     if (!stillAssigned) throw unavailable();
+    if (canManage && (!current.is_shift_leader || stillAssigned.leader_id !== employee.id)) throw restricted();
   }
   if (request.query.operation !== "visit-pdf") {
-    const context = { taskId, visit, booking, employeeId:employee.id, session:sessionHash(request), web:isWeb(request) };
+    const context = { taskId, visit, booking, canManage, employeeId:employee.id, session:sessionHash(request), web:isWeb(request) };
     if (request.query.operation === "visit-quote") return require("./_visit-quote").cleaner(request, response, context, verify);
     return require("./_staff-work").cleaner(request, response, context, verify);
   }
@@ -226,7 +243,11 @@ async function saveAssignment(body) {
   if (ids.length > 20 || ids.some(id => !validEmployeeId(id))) throw db.fail("Invalid employee IDs.", 400);
   const task = kind === "booking" ? await getBooking(taskId) : await getWalkthrough(taskId);
   if (!available(task)) throw db.fail("This task is unavailable.", 404);
-  const saved = await db.rpc("save_staff_desk_assignment", {
+  const leaderId = body.leaderId || null;
+  if (leaderId && (!ids.includes(leaderId) || kind !== "booking")) throw db.fail("Choose a leader from the assigned cleaners.",400);
+  const saved = kind === "booking" ? await db.rpc("save_staff_desk_team", {
+    p_task_id:taskId, p_employee_ids:ids, p_leader:leaderId
+  }) : await db.rpc("save_staff_desk_assignment", {
     p_kind: kind, p_task_id: taskId, p_employee_ids: ids, p_manager_session: null
   });
   if (!saved) throw denied();
@@ -266,7 +287,7 @@ async function staffDesk(request, response) {
       if (current.id !== row.id) throw denied();
       const currentBookings = new Set(currentAssignments.filter(task => task.kind === "booking").map(task => task.task_id));
       const currentQuotes = new Set(currentAssignments.filter(task => task.kind === "walkthrough").map(task => task.task_id));
-      return json(response, 200, { employeeId: row.id, role: staffRole,
+      return json(response, 200, { employeeId: row.id, role: staffRole, isShiftLeader:current.is_shift_leader === true,
         bookings: visits.filter(item => available(item) && currentBookings.has(item.id)).map(bookingView),
         quotes: quotes.filter(item => item?.walkthrough && available(item) && currentQuotes.has(item.id)).map(walkthroughView) });
     }
@@ -327,6 +348,7 @@ async function staffDesk(request, response) {
 async function adminStaffDesk(request, response) {
   response.setHeader("Cache-Control", "no-store");
   if (request.method === "GET") {
+    if (request.query?.operation === "team") return json(response,200,await teamOverview(request.query.taskId));
     if (request.query?.operation === "visit-quote") {
       checkTask({ kind:"booking", taskId:request.query.taskId });
       return json(response, 200, await require("./_visit-quote").admin(request.query.taskId));
@@ -362,11 +384,14 @@ async function adminStaffDesk(request, response) {
   const row = await account(employeeId(body.employeeId));
   if (!row) throw db.fail("Employee not found.", 404);
   if (body.operation === "invite") await sendSetupLink(row);
-  else if (body.operation === "deactivate") {
+  else if (["promote","demote"].includes(body.operation)) {
+    const changed = await write(`${employees}?${eq("id", row.id)}&active=eq.true`, "PATCH", {is_shift_leader:body.operation === "promote"});
+    if (!changed?.length) throw db.fail("Choose an active cleaner.");
+  } else if (body.operation === "deactivate") {
     await write(`${employees}?${eq("id", row.id)}`, "PATCH",
       { active: false, setup_hash: null, setup_expires_at: null, ...clearSessions });
   } else throw db.fail("Invalid employee action.", 400);
   return json(response, 200, { ok: true });
 }
 
-module.exports = { staffDesk, adminStaffDesk };
+module.exports = { staffDesk, adminStaffDesk, requireUnstaffed };

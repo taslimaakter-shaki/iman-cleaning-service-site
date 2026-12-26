@@ -500,3 +500,10 @@ a { color: inherit; }
 [data-work-result] article > div { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 0; border-top: 1px solid #d7e5e2; font-size: .88rem; }
 [data-work-result] article > div p { width: 100%; margin: 0; white-space: pre-wrap; }
 [data-work-result] video, [data-work-result] img { width: 100%; height: auto; border-radius: 10px; }
+
+[data-team-upload="off"] .crm-photo-upload, .crm-time-section[hidden] { display:none; }
+[data-team-overview] { color:var(--teal); font-weight:750; }
+.crm-team-picker { padding:14px; margin-top:12px; background:#edf6f4; border-radius:12px; }
+[data-staff-assign] .crm-team-picker label[for] { font-weight:750; border:0; padding:0 0 8px; }
+.crm-team-picker select { width:100%; min-height:44px; border:1px solid var(--line); border-radius:8px; background:white; font:inherit; color:var(--teal); }
+.crm-team-picker p { margin:8px 0 0; font-size:.86rem; }

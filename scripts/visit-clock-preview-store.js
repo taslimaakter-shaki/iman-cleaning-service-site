@@ -9,34 +9,38 @@ const fixture = require("./visit-quote-preview-store");
 module.exports = async function clockFixture(options) {
   const f = await fixture(options);
   const {pg,ctx} = f;
-  await pg.exec(`alter table staff_desk_employees add primary key (id);
+  await pg.exec(`alter table staff_desk_employees add primary key (id), add column name text;
     create schema storage;
     create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);`);
   for (const name of ["20261225020000_staff_visit_work","20261225030000_staff_visit_media",
-    "20261225050000_staff_walkthrough_clock","20261225060000_optional_staff_walkthrough"]) {
+    "20261225050000_staff_walkthrough_clock","20261225060000_optional_staff_walkthrough",
+    "20261225070000_staff_final_walkthrough","20261225080000_staff_team_shift"]) {
     await pg.exec(fs.readFileSync(require.resolve("../supabase/migrations/" + name + ".sql"),"utf8"));
   }
+  await pg.exec("update staff_desk_employees set is_shift_leader=true where id='IMAN-000001'; update staff_desk_assignments set leader_id='IMAN-000001';");
   db.request = async path => {
     const [table,qs] = path.split("?");
     if (table !== "staff_desk_visit_work") throw Error("Sample work only");
     const q = new URLSearchParams(qs);
-    return (await pg.query("select * from staff_desk_visit_work where booking_id=$1 and visit=$2 and employee_id=$3",
-      ["booking_id","visit","employee_id"].map(k => q.get(k).slice(3)))).rows;
+    return (await pg.query("select * from staff_desk_visit_work where booking_id=$1 and visit=$2",
+      ["booking_id","visit"].map(k => q.get(k).slice(3)))).rows;
   };
   db.rpc = async (name,args) => {
-    if (!["staff_desk_log_work","staff_desk_walkthrough"].includes(name)) throw Error("Sample work only");
+    if (!["staff_desk_log_work","staff_desk_walkthrough","staff_desk_clock_out"].includes(name)) throw Error("Sample work only");
     const keys = Object.keys(args).map((key,i) => key + " => $" + (i+1)).join();
     return (await pg.query("select " + name + "(" + keys + ") as result",Object.values(args))).rows[0].result;
   };
   async function work(id,body,employee) {
-    if (body && (body.media || !["note","clock_in","break_in","break_out","clock_out"].includes(body.action))) {
+    if (body && (body.media || !["note","prep","clock_in","break_in","break_out","clock_out"].includes(body.action))) {
       throw Error("Media uploads are disabled in the local preview.");
     }
     const req = Object.assign(Readable.from(body ? [JSON.stringify(body)] : []), {
       method:body ? "POST" : "GET", query:{operation:"visit-work"}
     });
     const res = {setHeader(){},end(data){this.result = JSON.parse(data);}};
-    await cleaner(req,res,ctx(id,employee),async () => {});
+    const context = ctx(id,employee);
+    context.canManage = context.employeeId === "IMAN-000001";
+    await cleaner(req,res,context,async () => {});
     return res.result;
   }
   async function reset(id) {

@@ -36,11 +36,11 @@ async function run() {
       assert.equal(direct.canViewWalkthrough,false);
       assert.deepEqual((await work(key,start)).events.map(event => event.action),["clock_in"]);
       const second = await work(key,null,partner);
-      assert.equal(second.walkthrough.status,"skipped");
-      assert.equal(second.walkthrough.canStart,true);
+      assert.equal(second.phase,"working");
+      assert.equal(second.walkthrough,undefined);
       // A form left open on a teammate's phone cannot send a late revision.
       await assert.rejects(staff(key,{action:"confirm",version,edits,digest},partner),/already clocked in/);
-      assert.equal((await work(key,{...start,id:randomUUID()},partner)).phase,"working");
+      await assert.rejects(work(key,{...start,id:randomUUID()},partner),/shift leader/);
       assert.equal((await pg.query("select 1 from staff_visit_quotes where booking_id=$1",[key])).rows.length,0);
       assert.deepEqual(bookings.get(key).estimate,estimate);
       assert.equal(sent.has(key),false);
@@ -50,27 +50,35 @@ async function run() {
     const {version} = await staff(id);
     const {digest} = await staff(id,{action:"calculate",version,edits:{}});
     assert.equal((await work(id,{action:"note",note:"Ready to check",id:randomUUID()})).walkthrough.canStart,true);
-    assert.equal((await work(id,null,partner)).walkthrough.status,"optional");
+    assert.equal((await work(id,null,partner)).walkthrough,undefined);
+    await assert.rejects(staff(id,{action:"confirm",version,digest,edits:{}},partner),/shift leader/);
     await staff(id,{action:"confirm",version,digest,edits:{}});
     assert.equal(sent.has(id),false);
-    assert.equal((await work(id,null,partner)).walkthrough.status,"matched");
+    assert.equal((await work(id)).walkthrough.status,"matched");
     assert.equal((await work(id,start)).phase,"working");
     assert.equal((await work(id)).canViewWalkthrough,true);
     assert.equal((await work(id,start)).events.length,2);
-    assert.equal((await work(id,null,partner)).phase,"ready");
+    assert.equal((await work(id,null,partner)).phase,"working");
     // A change between reading the booking and writing the clock cannot slip through.
     await pg.query("update bookings set address='Changed' where id=$1",[id]);
-    await assert.rejects(work(id,start,partner),/booking changed/);
+    await assert.rejects(work(id,start),/booking changed/);
     bookings.get(id).address = "Changed";
-    assert.equal((await work(id,null,partner)).walkthrough.status,"outdated");
-    await assert.rejects(work(id,start,partner),/Clock-in is locked/);
+    assert.equal((await work(id)).canViewWalkthrough,false);
+    await assert.rejects(work(id,start),/Clock-in is locked/);
     // An active cleaner can still take breaks and leave.
     let lastClock = start.id;
     for (const action of ["break_in","break_out","clock_out"]) {
-      const next = await work(id,{id:randomUUID(),action,lastClock});
+      const next = await work(id,{id:randomUUID(),action,lastClock,
+        ...(action === "clock_out" ? {finalWalkthrough:{outcome:"not_completed",steps:"discard"}} : {})});
       lastClock = next.lastClock;
     }
     assert.equal((await work(id)).phase,"done");
+    assert.deepEqual((await work(id)).events.at(-1).finalWalkthrough,{outcome:"not_completed"});
+    await reset("sample-move");
+    const checkedIn = await work("sample-move",start);
+    const happy = await work("sample-move",{id:randomUUID(),action:"clock_out",lastClock:checkedIn.lastClock,
+      finalWalkthrough:{outcome:"satisfied",steps:"discard"}});
+    assert.deepEqual(happy.events.at(-1).finalWalkthrough,{outcome:"satisfied"});
 
     await reset(revised);
     await blocked(revised,"pending");
@@ -87,8 +95,8 @@ async function run() {
       assert.equal(ready.status,action);
       assert.equal(ready.canStart,true);
       assert.equal((await work(revised,start)).phase,"working");
-      assert.equal((await work(revised,null,partner)).phase,"ready");
-      assert.equal((await work(revised,start,partner)).phase,"working");
+      assert.equal((await work(revised,null,partner)).phase,"working");
+      await assert.rejects(work(revised,start,partner),/shift leader/);
     }
     console.log("Staff Desk walkthrough, team clocks, customer decisions, expiry and booking changes passed.");
   } finally { await pg.close(); }

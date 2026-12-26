@@ -6,16 +6,16 @@ const pricing = require("./_visit-pricing");
 const table = "staff_desk_visit_work";
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const isId = value => typeof value === "string" && uuid.test(value);
-const clockActions = new Set(["on_the_way", "clock_in", "break_in", "break_out", "clock_out"]);
+const clockActions = new Set(["clock_in", "break_in", "break_out", "clock_out"]);
 const photoActions = new Set(["before", "after"]);
 const videoActions = new Set(["before_video", "after_video"]);
 const rows = taskId => table + "?booking_id=eq." + encodeURIComponent(taskId);
-const ownRow = async ({taskId, visit, employeeId}) =>
-  (await db.request(rows(taskId) + "&visit=eq." + visit + "&employee_id=eq." + employeeId))[0];
+const shiftRow = async ({taskId, visit}, owner) =>
+  (await db.request(rows(taskId) + "&visit=eq." + visit + (owner ? "&employee_id=eq." + owner : "")))[0];
 
 const steps = {
   optional:["Not clocked in", "Clock in with the booked plan or do a walkthrough first."],
-  skipped:["Booked plan", "Your team has started. Clock in when you’re ready."],
+  skipped:["Booked plan", "The shift has started."],
   required:["Arrival walkthrough", "Check the home, extras and conditions against the quote before clocking in."],
   pending:["Waiting for the customer", "Clock-in unlocks when the customer approves the revision or keeps the original plan."],
   processing:["Confirming approval", "Wait for the customer’s approval to finish processing."],
@@ -25,7 +25,7 @@ const steps = {
   matched:["Walkthrough complete", "Everything matches the booked plan."],
   approved:["Revised plan approved", "Follow the updated scope and work time."],
   kept:["Original plan confirmed", "Follow the booked time and the customer’s priorities."],
-  exempt:["Not clocked in", "Start your timer when you arrive."]
+  exempt:["Not clocked in", "Start the team clock when you arrive."]
 };
 
 // The clock and the display use the same decision. Never accept a status,
@@ -51,23 +51,30 @@ async function withWalkthrough(context, work) {
     // Only a saved walkthrough has anything to review once work has begun.
     work.canViewWalkthrough = ["matched","approved","kept"].includes((await walkthrough(context)).status);
   }
-  return work;
+  return {...work,canManage:true};
 }
 
 // Activity lists include no file references. Media access is authorized on demand.
 function summary(row, closed = false) {
+  const preparation = {};
   let started, elapsed = 0, lastClock = null;
-  const events = (row?.events || []).map(({ id, at, action, note }) => {
+  const events = (row?.events || []).map(({ id, at, action, note, finalWalkthrough }) => {
+    if (action === "prep") {
+      const [step,checked] = note.split(":");
+      preparation[step] = checked === "1";
+      return null;
+    }
     if (clockActions.has(action)) lastClock = id;
     if (action === "clock_in" || action === "break_out") started = Date.parse(at);
     if ((action === "break_in" || action === "clock_out") && started != null) {
       elapsed += Math.max(0, Date.parse(at) - started);
       started = null;
     }
-    return { id, at, action, ...(action === "note" ? { note } : {}) };
+    return { id, at, action, ...(action === "note" ? { note } : {}),
+      ...(action === "clock_out" && finalWalkthrough ? { finalWalkthrough } : {}) };
   });
   if (started != null) elapsed += Math.max(0, Date.now() - started);
-  return { phase: row?.phase || "ready", events, lastClock, closed, workedMinutes: Math.floor(elapsed / 60000) };
+  return { phase: row?.phase || "ready", preparation, events:events.filter(Boolean), lastClock, closed, workedMinutes: Math.floor(elapsed / 60000) };
 }
 
 function jpeg(value) {
@@ -157,7 +164,7 @@ async function media(context, {media,action,ids}) {
       !ids.every(isId)) throw db.fail("Invalid upload.",400);
   ids = ids.map(id=>id.toLowerCase());
   if (new Set(ids).size !== ids.length) throw db.fail("Duplicate upload.",400);
-  const events = (await ownRow(context))?.events || [];
+  const events = (await shiftRow(context))?.events || [];
   const pending = ids.filter(id => {
     const existing = events.find(e=>e.id === id);
     if (existing && existing.action !== action) throw db.fail("This update ID is already in use.");
@@ -193,7 +200,7 @@ async function media(context, {media,action,ids}) {
   } catch (error) {
     // A repeated request might already have committed. Never discard linked files.
     if ([400,409].includes(error.statusCode)) {
-      const latest = await ownRow(context);
+      const latest = await shiftRow(context);
       if (!latest?.events.some(e=>e.photo === object || e.video === object)) {
         await storage(object,"DELETE",undefined,video).catch(()=>console.error("Unlinked visit media cleanup failed."));
       }
@@ -216,21 +223,41 @@ function showPhoto(response, bytes) {
   return response.end(bytes);
 }
 
+function finalReview(answer) {
+  const outcome = answer?.outcome;
+  if (!["not_completed", "satisfied", "concerns"].includes(outcome)) {
+    throw db.fail("Answer the final walkthrough questions before clocking out. Refresh Staff Desk if you don't see them.",400);
+  }
+  if (outcome !== "concerns") return {outcome};
+  const steps = typeof answer.steps === "string" ? answer.steps.trim() : "";
+  if (!steps || steps.length > 2000 || steps.includes("\0")) {
+    throw db.fail("Describe the concerns and the steps you took in up to 2,000 characters.",400);
+  }
+  return {outcome, steps};
+}
+
 async function save(context, body) {
   const { taskId, visit, employeeId, session, web } = context;
   const { action, lastClock = null } = body;
   if (!isId(body.id) || (lastClock !== null && !isId(lastClock)) ||
-    !(clockActions.has(action) || action === "note" || photoActions.has(action))) throw db.fail("Invalid visit update.",400);
+    !(clockActions.has(action) || action === "prep" || action === "note" || photoActions.has(action))) throw db.fail("Invalid visit update.",400);
   const id = body.id.toLowerCase();
   if (action === "clock_in") return summary(await walkthrough(context,{id,lastClock}));
-  const note = action === "note" && typeof body.note === "string" ? body.note.trim() : null;
+  if (action === "clock_out") {
+    return summary(await db.rpc("staff_desk_clock_out", {
+      p_booking:taskId, p_visit:Number(visit), p_employee:employeeId, p_session:session, p_web:web,
+      p_id:id, p_last_clock:lastClock, p_final:finalReview(body.finalWalkthrough)
+    }));
+  }
+  const note = ["note","prep"].includes(action) && typeof body.note === "string" ? body.note.trim() : null;
+  if (action === "prep" && !/^(access|supplies|arrival):[01]$/.test(note)) throw db.fail("Invalid preparation step.",400);
   if (action === "note" && (!note || note.length > 2000 || note.includes("\0"))) {
     throw db.fail("Enter a note of up to 2,000 characters.",400);
   }
   let photo = null;
   if (photoActions.has(action)) {
     const bytes = jpeg(body.image);
-    const prior = await ownRow(context);
+    const prior = await shiftRow(context);
     if (prior?.events.some(e => e.id === id)) return summary(prior);
     if (prior?.events.filter(e => e.action === action).length >= 200) throw db.fail("Photo limit reached.");
     photo = randomUUID();
@@ -253,6 +280,14 @@ async function save(context, body) {
 
 async function cleaner(request, response, context, verify) {
   const closed = context.booking.status === "Completed";
+  if (!context.canManage) {
+    if (request.method !== "GET" || request.query.operation !== "visit-work") {
+      throw db.fail("Only the assigned shift leader can manage this visit.",403);
+    }
+    const {phase,workedMinutes} = summary(await shiftRow(context));
+    await verify();
+    return json(response,200,{canManage:false, phase, workedMinutes, closed, events:[], lastClock:null});
+  }
   if (request.method === "POST") {
     if (closed) throw db.fail("This visit is complete.");
     const body = await readJsonBody(request,3600000);
@@ -260,7 +295,7 @@ async function cleaner(request, response, context, verify) {
     await verify();
     return json(response,200,data);
   }
-  const row = await ownRow(context);
+  const row = await shiftRow(context);
   if (request.query.operation === "visit-video") {
     const video = await readVideo(row,request.query.eventId);
     await verify();
@@ -276,12 +311,17 @@ async function admin(request, response) {
   const { taskId, operation, employeeId, visit, eventId } = request.query;
   if (operation === "visit-photo" || operation === "visit-video") {
     if (typeof employeeId !== "string" || !/^IMAN-\d{6}$/.test(employeeId) || !["1","2"].includes(visit)) throw db.fail("Invalid visit.",400);
-    const row = await ownRow({taskId,employeeId,visit});
+    const row = await shiftRow({taskId,visit},employeeId);
     if (operation === "visit-video") return json(response,200,await readVideo(row,eventId));
     return showPhoto(response,await readPhoto(row,eventId));
   }
   const data = await db.request(rows(taskId) + "&select=*,staff_desk_employees(name)&order=visit.asc,employee_id.asc");
+  const credits = data.some(row => row.phase === "done") ? await db.request(
+    "staff_desk_shift_credits?booking_id=eq." + encodeURIComponent(taskId) + "&order=visit.asc,employee_id.asc") : [];
   return json(response,200,{ work:data.map(row => ({
+    credits:credits.filter(c => c.visit === row.visit).map(c => ({
+      employeeId:c.employee_id, employeeName:c.employee_name, workedMinutes:c.worked_minutes
+    })),
     employeeId:row.employee_id, employeeName:row.staff_desk_employees?.name, visit:row.visit, ...summary(row)
   })) });
 }
