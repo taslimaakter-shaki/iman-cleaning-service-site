@@ -1,7 +1,7 @@
 const { customerInformation, serviceSections, visitInstructions, renderBookingPdf } = require("./_confirmation-pdf");
 const { unitsFor } = require("./_document-details");
 const { confirmed } = require("./_added-services-model");
-const { visitText } = require("./_staff-text");
+const { visitText, withoutContact } = require("./_staff-text");
 
 // Start from the answers needed for the visit. The confirmation PDF also
 // prints arbitrary future answer keys and policy sections, so never slice it.
@@ -43,7 +43,7 @@ function visitUnit(unit) {
   return selected;
 }
 
-function cleanerSections(booking, schedule = booking.schedule) {
+function cleanerSections(booking, schedule = booking.schedule, {includeContact = false} = {}) {
   const estimate = booking.estimate || {};
   const eligibility = answers(estimate.eligibility, screening);
   const floors = estimate.eligibility?.houseFloorSelection;
@@ -68,19 +68,22 @@ function cleanerSections(booking, schedule = booking.schedule) {
       if (row[0] === "Pets counted toward the pet fee") row[0] = "Shedding pets";
     }
   }
+  const fields = new Set(["Customer","Service address","Service","Service date","Estimated arrival time"]);
+  if (includeContact) { fields.add("Phone"); fields.add("Email"); }
   const sections = [
-    { title: "Customer information", rows: rows.filter(([, value]) => value) },
+    { title: "Customer information", rows: rows.filter(([key,value]) => fields.has(key) && value) },
     ...scope,
     ...visitInstructions({ addons, estimate: { customerNotes } })
   ];
+  const text = value => visitText(includeContact ? value : withoutContact(value));
   return sections.map(section => ({...section,
-    title:visitText(section.title),
-    rows:section.rows.map(([label,value]) => [visitText(label),visitText(value)])
+    title:text(section.title),
+    rows:section.rows.map(([label,value]) => [text(label),text(value)])
   }));
 }
 
-function buildCleanerPdf(booking, schedule) {
-  return renderBookingPdf(cleanerSections(booking, schedule), {
+function buildCleanerPdf(booking, schedule, options) {
+  return renderBookingPdf(cleanerSections(booking, schedule, options), {
     title: "IMAN Cleaning Visit", subject: "Service details and customer instructions",
     heading: "Cleaning Visit", eyebrow: "IMAN STAFF DESK"
   });

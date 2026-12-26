@@ -1,7 +1,7 @@
 const crypto = require("node:crypto");
 const { promisify } = require("node:util");
 const db = require("../booking/_additional-store");
-const { visitText } = require("../booking/_staff-text");
+const { visitText, withoutContact } = require("../booking/_staff-text");
 const { getBooking, json, readJsonBody } = require("../booking/_shared");
 const { load: loadQuote } = require("./_quote-admin");
 const { hydrate: hydrateWalkthrough } = require("./_walkthroughs");
@@ -128,11 +128,11 @@ function bookingView(row) {
   // Never send the CRM notes summary. It contains pricing and labor details.
   // Older apps use Completed to exclude finished visits from Upcoming.
   return {
-    id: row.id, clientName: row.client_name, service: visitText(row.service), serviceLabel: visitText(row.service_label),
+    id: row.id, clientName: withoutContact(row.client_name), service: visitText(withoutContact(row.service)), serviceLabel: visitText(withoutContact(row.service_label)),
     ...(row.status === "Completed" ? { status: "Completed" } : {}),
-    schedule: row.schedule, durationMinutes: visitMinutes(row.estimate || {}), address: row.address,
+    schedule: row.schedule, durationMinutes: visitMinutes(row.estimate || {}), address: withoutContact(row.address),
     estimate: { arrivalPreference: arrivalPreference && {
-      windowLabel: visitText(arrivalPreference.windowLabel), flexible: arrivalPreference.flexible,
+      windowLabel: visitText(withoutContact(arrivalPreference.windowLabel)), flexible: arrivalPreference.flexible,
       confirmationStatus: arrivalPreference.confirmationStatus
     }, secondVisitSchedule }
   };
@@ -153,7 +153,7 @@ async function getWalkthrough(id) {
 
 function walkthroughView(row) {
   const { preferredDate, preferredTime, confirmation } = row.walkthrough;
-  return { id: row.id, businessName: row.businessName, customerName: row.customerName, address: row.address,
+  return { id: row.id, businessName: withoutContact(row.businessName), customerName: withoutContact(row.customerName), address: withoutContact(row.address),
     status: row.status, walkthrough: { preferredDate, preferredTime,
       confirmation: confirmation && { date: confirmation.date, time: confirmation.time } } };
 }
@@ -226,7 +226,7 @@ async function assignedVisit(request, response) {
   }
   const { buildCleanerPdf } = require("../booking/_cleaner-pdf");
   const [currentVisit] = await require("./_visit-quote").applied([booking]);
-  const pdf = await buildCleanerPdf(currentVisit, schedule);
+  const pdf = await buildCleanerPdf(currentVisit, schedule, {includeContact:canManage});
   // Permissions can change while loading the booking and rendering the PDF.
   await verify();
   response.statusCode = 200;

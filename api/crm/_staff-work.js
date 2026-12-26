@@ -300,8 +300,8 @@ async function cleaner(request, response, context, verify) {
       .map(({id,action,at}) => ({id,action,at})) : [];
     const {phase,workedMinutes} = summary(credited ? {phase:row.phase,events} : null);
     await verify();
-    return json(response,200,{canManage:false,phase,workedMinutes,closed:closed || row?.phase === "done" && !credited,
-      customer:customerContact(context.booking),events,lastClock:null});
+    return json(response,200,{canManage:false,phase,workedMinutes,closed:closed || (row?.phase === "done" && !credited),
+      events,lastClock:null});
   }
   if (request.method === "POST") {
     if (closed) throw db.fail("This visit is complete.");

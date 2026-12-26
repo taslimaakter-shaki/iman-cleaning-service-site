@@ -624,7 +624,7 @@
       }
       const newlyApproved = step?.status === "approved" && work?.walkthrough?.status !== "approved";
       work = value;
-      showContact(work.customer);
+      showContact(work.canManage === true ? work.customer : undefined);
       shift.hidden = work.canManage === true;
       if (shift.hidden) shift.replaceChildren();
       else showMyShift(work.events);

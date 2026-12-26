@@ -285,6 +285,18 @@ async function run() {
       assert.equal(copy.body.subarray(0,5).toString(),"%PDF-");
       assert.equal((await pdf(session,"visit_2")).status,404);
     }
+    const renderer = require("../api/booking/_cleaner-pdf");
+    const renderPdf = renderer.buildCleanerPdf;
+    const policies = [];
+    renderer.buildCleanerPdf = async (...args) => {
+      policies.push(args[2].includeContact);
+      return renderPdf(...args);
+    };
+    try {
+      await pdf(cleaner);
+      await pdf(web);
+      assert.deepEqual(policies,[false,true]);
+    } finally { renderer.buildCleanerPdf = renderPdf; }
     assert.equal((await pdf(cleaner,walk.taskId)).status,404);
     assert.equal((await pdf(web,"bad&id=1")).status,400);
     assert.equal((await pdf(web,job.taskId,"3")).status,400);
@@ -323,10 +335,11 @@ async function run() {
     const active = await act(native,"clock_in");
     assert.equal(active.phase,"working");
     assert.equal(active.canViewWalkthrough,false);
+    assert.deepEqual(active.customer,{phone:original.phone,email:original.email});
     const remaining = (await work(cleaner)).body;
     const start = active.events.find(e=>e.action === "clock_in");
     assert.deepEqual(remaining,{phase:"working",canManage:false,workedMinutes:0,closed:false,
-      customer:{phone:original.phone,email:original.email},events:[{action:"clock_in",at:start.at,id:start.id}],lastClock:null});
+      events:[{action:"clock_in",at:start.at,id:start.id}],lastClock:null});
     for (const action of ["clock_in","break_in","break_out","clock_out","note","prep","before","after"]) {
       assert.equal((await work(cleaner,{action,id:crypto.randomUUID(),canManage:true,employeeId:legacy})).status,403);
     }
@@ -454,6 +467,8 @@ async function run() {
     assert.deepEqual(adminLog.body.work[0].credits.map(c=>[c.employeeId,c.workedMinutes]).sort(),[[legacy,100],[worker,100]].sort());
     const personal = (await work(cleaner)).body;
     assert.equal(personal.workedMinutes,100);
+    assert.equal(personal.customer,undefined);
+    assert.doesNotMatch(JSON.stringify(personal),/555-555|example@example|email|phone/i);
     assert.deepEqual(personal.events.map(e=>e.action),["clock_in","break_in","break_out","clock_out"]);
     for (const event of personal.events) assert.deepEqual(Object.keys(event).sort(),["action","at","id"]);
     assert.doesNotMatch(JSON.stringify(personal),/Recleaned|concerns|Walkthrough|Locker|photo|video|actorId|IMAN-|[Pp]rice|payment|\$/);

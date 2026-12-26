@@ -101,7 +101,8 @@ function create({store = repository, send = notify, lookup = getBooking, stripe,
     if (current && current.version !== pricing.fingerprint(booking)) {
       throw db.fail("The booking changed after the last check. Please contact the office.");
     }
-    const sections = () => cleanerSections(current?.status === "approved" ? pricing.effective(booking, current) : booking).filter(s =>
+    const sections = () => cleanerSections(current?.status === "approved" ? pricing.effective(booking, current) : booking,
+      undefined,{includeContact:context.canManage === true}).filter(s =>
       /^(Customer information|Eligibility and prescreening answers|Selected priorities|Customer notes)/i.test(s.title));
     if (current) return { ...detail(current), seed:current.snapshot.seed, edits:current.snapshot.edits, sections:sections() };
     const action = body?.action || "view";

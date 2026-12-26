@@ -103,8 +103,16 @@ const record = {
   };
   const customer = buildSections({booking:example,record});
   const cleaner = cleanerSections(example);
-  assert.deepEqual(cleaner[0].rows, customer[0].rows.slice(3,10));
-  assert.deepEqual(cleaner[0].rows.map(row=>row[0]), ["Customer","Email","Phone","Service address","Service","Service date","Estimated arrival time"]);
+  const lead = cleanerSections(example,example.schedule,{includeContact:true});
+  assert.deepEqual(lead[0].rows,customer[0].rows.slice(3,10));
+  assert.deepEqual(cleaner[0].rows.map(row=>row[0]), ["Customer","Service address","Service","Service date","Estimated arrival time"]);
+  assert.doesNotMatch(JSON.stringify(cleaner),/amina@example|929-555|Email|Phone/);
+  const typed = {...example,estimate:{...example.estimate,
+    customerNotes:"Use gate 501. Call (929) 555-0188, +19295550188 or amina@example.com. Watch for the dog."}};
+  const safe = JSON.stringify(cleanerSections(typed));
+  assert.match(safe,/Use gate 501.*Watch for the dog/);
+  assert.doesNotMatch(safe,/0188|amina@/);
+  assert.match(JSON.stringify(cleanerSections(typed,typed.schedule,{includeContact:true})),/amina@example/);
   assert.match(JSON.stringify(customer), /100% Satisfaction Guarantee/);
   assert.deepEqual(cleaner.slice(1), customer.slice(
     customer.findIndex(s=>s.title.startsWith("Eligibility")),
