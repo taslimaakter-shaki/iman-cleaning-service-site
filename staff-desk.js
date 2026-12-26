@@ -26,6 +26,7 @@
   let employeeId = "", generation = 0, requestNumber = 0, recovery = false;
   let kind = "booking", current = null, tasks = [];
   let selected = "", recordURL = "", clockTick;
+  const checklistSheet = $("checklistSheet");
   const contactSheet = $("contactSheet");
   const decisionAlert = $("decisionAlert");
   let decisionTimer, checkingDecisions = false, leader = false;
@@ -38,12 +39,12 @@
     $("decisionVisit").textContent = "";
   }
   async function checkDecisions() {
-    if (!leader || checkingDecisions || document.hidden || decisionAlert.open || contactSheet.open || review.open) return;
+    if (!leader || checkingDecisions || document.hidden || decisionAlert.open || contactSheet.open || checklistSheet.open || review.open) return;
     const attempt = generation;
     checkingDecisions = true;
     try {
       const {decisions} = await api("plan-decisions");
-      if (!leader || document.hidden || attempt !== generation || contactSheet.open || review.open) return;
+      if (!leader || document.hidden || attempt !== generation || contactSheet.open || checklistSheet.open || review.open) return;
       for (const decision of decisions) {
         const task = tasks.find(t => t.taskId === decision.taskId && t.visit === 1);
         if (!task) continue;
@@ -93,7 +94,31 @@
         event.data === "close-contact") closeContact();
   });
   window.addEventListener("pagehide",closeContact);
+  function clearChecklist() {
+    checklistSheet.close();
+    checklistSheet.replaceChildren();
+  }
+  function openChecklist(query) {
+    if (checklistSheet.open) return;
+    const frame = node("iframe");
+    frame.title = "Cleaning checklist";
+    frame.src = "/staff-checklist.html?" + new URLSearchParams(query);
+    checklistSheet.replaceChildren(frame);
+    checklistSheet.showModal();
+  }
+  checklistSheet.oncancel = event => {
+    event.preventDefault();
+    checklistSheet.firstChild?.contentWindow?.postMessage("dismiss-checklist",location.origin);
+  };
+  window.addEventListener("message", event => {
+    if (event.origin === location.origin && event.source === checklistSheet.firstChild?.contentWindow &&
+        event.data === "close-checklist") {
+      clearChecklist();
+      $("info").querySelector(".myWork")?.dispatchEvent(new Event("sync"));
+    }
+  });
   function clearRecord() {
+    clearChecklist();
     closeContact();
     if (recordURL) URL.revokeObjectURL(recordURL);
     recordURL = "";
@@ -790,11 +815,13 @@
           if (active() && !document.hidden && !refreshClock.disabled) load(true);
         },15000);
       }
+      clock.querySelector(".checklistPrompt")?.remove();
       actions.replaceChildren();
       actions.hidden = !work.canManage;
       prep.hidden = !work.canManage || work.closed;
       prep.replaceChildren();
       if (!work.canManage) {
+        clearChecklist();
         tools.hidden = history.hidden = true;
         log.replaceChildren();
         notes.value = "";
@@ -828,6 +855,14 @@
         control.prepend(symbol(mark));
         actions.append(control);
       }
+      if ((phase === "working" && work.checklistStatus !== "submitted") ||
+          (phase === "done" && work.checklistStatus === "submitted")) {
+        const text = work.checklistStatus === "submitted" ? "View checklist report" :
+          work.checklistStatus === "draft" ? "Resume checklist" : work.checklistStatus === "outdated" ? "Check updated plan" : "Finish checklist";
+        const checklist = button(text,() => openChecklist(query),true);
+        checklist.prepend(symbol("verify"));
+        actions.append(checklist);
+      }
       if (phase === "ready" && step?.canStart) action("clock_in");
       const optional = step?.status === "optional";
       if (phase === "ready" && step && (optional || (!step.canStart && step.status !== "outdated"))) {
@@ -837,8 +872,15 @@
         check.prepend(symbol("verify"));
         actions.append(check);
       }
+      if (phase === "working" && work.checklistStatus !== "submitted") {
+        const prompt = node("small","Submit the checklist to unlock clock-out.","checklistPrompt");
+        actions.after(prompt);
+      }
       if (newlyApproved) refresh();
-      if (phase === "working") { action("break_in"); action("clock_out"); }
+      if (phase === "working") {
+        action("break_in");
+        if (work.checklistStatus === "submitted") action("clock_out");
+      }
       if (phase === "break") action("break_out");
       tools.hidden = work.closed;
       for (const stage of Object.keys(counts)) {

@@ -1,0 +1,726 @@
+{
+  "deep": {
+    "kitchen": [
+      {
+        "title": "Countertops, Sink & Backsplash",
+        "tasks": [
+          "Cleaning countertops, tables, and visible surfaces",
+          "Scrubbing sink, faucet, and surrounding areas",
+          "Removing accessible mineral deposits and hard water buildup",
+          "Cleaning and scrubbing backsplash"
+        ]
+      },
+      {
+        "title": "Stovetop & Range Hood",
+        "tasks": [
+          "Thoroughly cleaning stovetop, burners, grates, drip pans, and control knobs",
+          "Cleaning range hood exterior and underside",
+          "Degreasing safely removable range hood filters"
+        ]
+      },
+      {
+        "title": "Appliances",
+        "tasks": [
+          "Cleaning appliance exteriors and handles",
+          "Cleaning behind and underneath safely movable appliances",
+          "Cleaning inside microwave",
+          "Thoroughly cleaning refrigerator interior, including shelves, drawers, and door seals",
+          "Thoroughly cleaning oven interior, including racks, door, and glass"
+        ]
+      },
+      {
+        "title": "Cabinets & Drawers",
+        "tasks": [
+          "Cleaning cabinet doors, drawer fronts, and handles",
+          "Cleaning inside cabinets and drawers",
+          "Cleaning accessible cabinet tops, edges, corners, and toe kicks",
+          "Removing light to heavy grease buildup from accessible surfaces"
+        ]
+      },
+      {
+        "title": "Walls, Doors & Fixtures",
+        "tasks": [
+          "Removing accessible grease splatters from walls",
+          "Dusting ceiling corners and removing reachable cobwebs",
+          "Dusting accessible light fixtures and wiping ceiling fans",
+          "Cleaning light switches and electrical outlet covers",
+          "Cleaning doors, doorframes, and handles",
+          "Cleaning baseboards"
+        ]
+      },
+      {
+        "title": "Floors & Furniture",
+        "tasks": [
+          "Sweeping, vacuuming, and mopping floors",
+          "Scrubbing accessible floor stains, edges, and corners",
+          "Wiping tables, chairs, and furniture legs",
+          "Cleaning behind and underneath safely movable light furniture"
+        ]
+      },
+      {
+        "title": "Dishes & Trash",
+        "tasks": [
+          "Light dishwashing and cleaning dish drying racks",
+          "Emptying and cleaning trash cans",
+          "Replacing trash bags when provided"
+        ]
+      },
+      {
+        "title": "Disinfection",
+        "tasks": [
+          "Disinfecting appropriate countertops and high-touch surfaces after cleaning"
+        ]
+      }
+    ],
+    "bathroom": [
+      {
+        "title": "Toilet",
+        "tasks": [
+          "Thoroughly cleaning toilet bowl, rim, seat, lid, tank exterior, and base",
+          "Cleaning around and behind toilet",
+          "Removing accessible mineral deposits and stains"
+        ]
+      },
+      {
+        "title": "Sink, Countertop & Vanity",
+        "tasks": [
+          "Cleaning and scrubbing sink, faucet, drain surfaces, and countertops",
+          "Removing accessible mineral deposits and hard water buildup",
+          "Cleaning vanity exterior, including cabinet doors, drawer fronts, handles, edges, and toe kicks"
+        ]
+      },
+      {
+        "title": "Bathtub & Shower",
+        "tasks": [
+          "Scrubbing bathtub, shower floor, walls, edges, and corners",
+          "Cleaning shower glass doors, frames, and accessible tracks",
+          "Cleaning showerhead exterior, faucets, handles, and control knobs",
+          "Cleaning accessible drain covers, shower shelves, niches, and soap dishes",
+          "Removing light to heavy soap scum buildup from accessible surfaces",
+          "Removing accessible hard water stains and mineral deposits"
+        ]
+      },
+      {
+        "title": "Mirrors, Fixtures & Accessories",
+        "tasks": [
+          "Cleaning mirrors and mirror frames",
+          "Cleaning bathroom fixtures, towel racks, hooks, and toilet paper holders",
+          "Wiping accessible shelves and bathroom accessories"
+        ]
+      },
+      {
+        "title": "Walls, Ceilings & Doors",
+        "tasks": [
+          "Dusting bathroom walls and removing accessible splatters and residue",
+          "Dusting ceiling corners and removing reachable cobwebs",
+          "Dusting accessible light fixtures and exhaust vent exterior",
+          "Cleaning doors, doorframes, and handles",
+          "Cleaning light switches and electrical outlet covers",
+          "Washing baseboards"
+        ]
+      },
+      {
+        "title": "Floors",
+        "tasks": [
+          "Sweeping, vacuuming, and mopping floors",
+          "Scrubbing accessible floor stains, edges, and corners",
+          "Cleaning underneath safely movable light furniture and storage units",
+          "Cleaning underneath bathroom mats and vacuuming or shaking them out when appropriate"
+        ]
+      },
+      {
+        "title": "Straightening & Trash",
+        "tasks": [
+          "Light straightening of bathroom items",
+          "Cleaning accessible surfaces underneath toiletries",
+          "Emptying and cleaning trash bins",
+          "Replacing trash bags when provided"
+        ]
+      },
+      {
+        "title": "Disinfection",
+        "tasks": [
+          "Disinfecting toilet, sink, countertops, bathtub, shower, and appropriate high-touch surfaces after cleaning"
+        ]
+      }
+    ],
+    "living": [
+      {
+        "title": "Furniture & Surfaces",
+        "tasks": [
+          "Detailed dusting and cleaning of accessible surfaces, tables, desks, nightstands, dressers, and shelves",
+          "Dusting decorative items and picture frames",
+          "Cleaning furniture legs, edges, and corners",
+          "Cleaning wardrobe and closet exteriors",
+          "Dusting accessible cabinet and furniture tops",
+          "Dusting electronic exterior surfaces using appropriate methods",
+          "Cleaning mirrors and glass furniture surfaces"
+        ]
+      },
+      {
+        "title": "Walls, Ceilings & Fixtures",
+        "tasks": [
+          "Detailed dusting of walls and accessible ceiling corners",
+          "Removing reachable cobwebs",
+          "Cleaning accessible ceiling fans and blades",
+          "Dusting accessible light fixtures, lamps, lampshades, and air vent exteriors",
+          "Washing baseboards",
+          "Cleaning doors, doorframes, and handles",
+          "Cleaning light switches and electrical outlet covers"
+        ]
+      },
+      {
+        "title": "Beds & Upholstered Furniture",
+        "tasks": [
+          "Making beds if clean bedding is provided",
+          "Vacuuming accessible sofas, chairs, and underneath removable cushions",
+          "Removing accessible surface-level pet hair from upholstered furniture",
+          "Cleaning behind and underneath safely movable light furniture",
+          "Vacuuming and mopping underneath accessible beds"
+        ]
+      },
+      {
+        "title": "Floors & Carpets",
+        "tasks": [
+          "Sweeping, vacuuming, and mopping hard floors",
+          "Vacuuming carpets, rugs, and accessible areas underneath rugs",
+          "Scrubbing accessible floor stains, edges, and corners",
+          "Removing accessible dust and debris underneath furniture"
+        ]
+      },
+      {
+        "title": "Straightening & Trash",
+        "tasks": [
+          "Light straightening of visible areas",
+          "Arranging pillows, cushions, and throw blankets",
+          "Emptying and cleaning trash bins",
+          "Replacing trash bags when provided"
+        ]
+      },
+      {
+        "title": "Disinfection",
+        "tasks": [
+          "Disinfecting appropriate high-touch surfaces, door handles, light switches, and frequently touched furniture surfaces after cleaning"
+        ]
+      }
+    ]
+  },
+  "move": {
+    "kitchen": [
+      {
+        "title": "Countertops, Sink & Backsplash",
+        "tasks": [
+          "Cleaning countertops and other exposed work surfaces",
+          "Scrubbing sink, faucet, and surrounding areas",
+          "Removing accessible mineral deposits and hard water buildup",
+          "Cleaning and scrubbing backsplash"
+        ]
+      },
+      {
+        "title": "Stovetop & Range Hood",
+        "tasks": [
+          "Thoroughly cleaning stovetop, burners, grates, drip pans, and control knobs",
+          "Cleaning range hood exterior and underside",
+          "Degreasing safely removable range hood filters"
+        ]
+      },
+      {
+        "title": "Appliances",
+        "tasks": [
+          "Cleaning appliance exteriors and handles",
+          "Cleaning behind and underneath small appliances when safe to move",
+          "Cleaning inside the microwave",
+          "Cleaning inside the empty refrigerator and freezer, including shelves, drawers, and door seals",
+          "Cleaning inside the oven, including racks, door, and glass"
+        ]
+      },
+      {
+        "title": "Cabinets & Drawers",
+        "tasks": [
+          "Cleaning cabinet doors, drawer fronts, and handles",
+          "Cleaning inside empty cabinets and drawers unless excluded from your quote",
+          "Cleaning accessible cabinet tops, edges, corners, and toe kicks",
+          "Removing grease buildup from accessible cabinet surfaces"
+        ]
+      },
+      {
+        "title": "Walls, Doors & Fixtures",
+        "tasks": [
+          "Dry dusting accessible kitchen walls",
+          "Dusting ceiling corners and removing reachable cobwebs",
+          "Dusting accessible light fixtures and wiping ceiling fans",
+          "Cleaning light switches and electrical outlet covers",
+          "Cleaning doors, doorframes, and handles",
+          "Cleaning baseboards"
+        ]
+      },
+      {
+        "title": "Interior Windows, Sills & Tracks",
+        "tasks": [
+          "Cleaning the inside glass of safely reachable windows throughout the home",
+          "Removing dust, fingerprints, and smudges from the glass",
+          "Wiping accessible interior window frames and windowsills",
+          "Cleaning accessible window tracks"
+        ]
+      },
+      {
+        "title": "Floors",
+        "tasks": [
+          "Sweeping, vacuuming, and mopping floors",
+          "Scrubbing accessible floor stains, edges, and corners"
+        ]
+      },
+      {
+        "title": "Trash Bins",
+        "tasks": [
+          "Emptying and cleaning trash cans",
+          "Replacing trash bags when provided"
+        ]
+      },
+      {
+        "title": "Disinfection",
+        "tasks": [
+          "Disinfecting appropriate countertops and high-touch surfaces after cleaning"
+        ]
+      }
+    ],
+    "bathroom": [
+      {
+        "title": "Toilet",
+        "tasks": [
+          "Thoroughly cleaning toilet bowl, rim, seat, lid, tank exterior, and base",
+          "Cleaning around and behind toilet",
+          "Removing accessible mineral deposits and stains"
+        ]
+      },
+      {
+        "title": "Sink, Countertop & Vanity",
+        "tasks": [
+          "Cleaning and scrubbing sink, faucet, drain surfaces, and countertops",
+          "Removing accessible mineral deposits and hard water buildup",
+          "Cleaning vanity exterior, including cabinet doors, drawer fronts, handles, edges, and toe kicks"
+        ]
+      },
+      {
+        "title": "Bathtub & Shower",
+        "tasks": [
+          "Scrubbing the bathtub, shower floor, edges, and corners",
+          "Cleaning shower glass doors, frames, and accessible tracks",
+          "Cleaning showerhead exterior, faucets, handles, and control knobs",
+          "Cleaning accessible drain covers, shower shelves, niches, and soap dishes",
+          "Removing soap scum from the tub, shower floor, glass, and fixtures",
+          "Removing accessible hard water stains and mineral deposits"
+        ]
+      },
+      {
+        "title": "Mirrors, Fixtures & Accessories",
+        "tasks": [
+          "Cleaning mirrors and mirror frames",
+          "Cleaning bathroom fixtures, towel racks, hooks, and toilet paper holders",
+          "Wiping accessible shelves and built-in bathroom accessories"
+        ]
+      },
+      {
+        "title": "Walls, Ceilings & Doors",
+        "tasks": [
+          "Dry dusting accessible bathroom walls",
+          "Dusting ceiling corners and removing reachable cobwebs",
+          "Dusting accessible light fixtures and exhaust vent exterior",
+          "Cleaning doors, doorframes, and handles",
+          "Cleaning light switches and electrical outlet covers",
+          "Washing baseboards"
+        ]
+      },
+      {
+        "title": "Interior Windows, Sills & Tracks",
+        "tasks": [
+          "Cleaning the inside glass of safely reachable windows throughout the home",
+          "Removing dust, fingerprints, and smudges from the glass",
+          "Wiping accessible interior window frames and windowsills",
+          "Cleaning accessible window tracks"
+        ]
+      },
+      {
+        "title": "Floors",
+        "tasks": [
+          "Sweeping, vacuuming, and mopping floors",
+          "Scrubbing accessible floor stains, edges, and corners"
+        ]
+      },
+      {
+        "title": "Empty Cabinets & Drawers",
+        "tasks": [
+          "Cleaning inside empty vanity cabinets and drawers",
+          "Wiping empty medicine cabinet shelves, corners, and edges"
+        ]
+      },
+      {
+        "title": "Disinfection",
+        "tasks": [
+          "Disinfecting toilet, sink, countertops, bathtub, shower, and appropriate high-touch surfaces after cleaning"
+        ]
+      }
+    ],
+    "living": [
+      {
+        "title": "Empty Closets & Built-Ins",
+        "tasks": [
+          "Cleaning inside empty closets, including accessible shelves and hanging rods",
+          "Wiping built-in shelves and the interiors of empty built-in drawers",
+          "Cleaning closet doors, handles, and frames",
+          "Cleaning mirrors and built-in glass surfaces"
+        ]
+      },
+      {
+        "title": "Walls, Ceilings & Fixtures",
+        "tasks": [
+          "Dry dusting accessible walls and ceiling corners",
+          "Removing reachable cobwebs",
+          "Cleaning accessible ceiling fans and blades",
+          "Dusting accessible light fixtures and air vent exteriors",
+          "Washing baseboards",
+          "Cleaning doors, doorframes, and handles",
+          "Cleaning light switches and electrical outlet covers"
+        ]
+      },
+      {
+        "title": "Interior Windows, Sills & Tracks",
+        "tasks": [
+          "Cleaning the inside glass of safely reachable windows throughout the home",
+          "Removing dust, fingerprints, and smudges from the glass",
+          "Wiping accessible interior window frames and windowsills",
+          "Cleaning accessible window tracks"
+        ]
+      },
+      {
+        "title": "Floors & Carpets",
+        "tasks": [
+          "Sweeping, vacuuming, and mopping hard floors",
+          "Vacuuming carpeted rooms and closet floors",
+          "Scrubbing accessible floor stains, edges, and corners",
+          "Cleaning exposed floor areas where furniture once stood"
+        ]
+      },
+      {
+        "title": "Hallways & Trash",
+        "tasks": [
+          "Sweeping, vacuuming, and mopping accessible hallway floors inside the home",
+          "Removing up to two small bags of household trash per appointment"
+        ]
+      },
+      {
+        "title": "Disinfection",
+        "tasks": [
+          "Disinfecting door handles, light switches, and other high-touch surfaces after cleaning"
+        ]
+      }
+    ]
+  },
+  "recurring": {
+    "general": [
+      {
+        "title": "General cleaning",
+        "tasks": [
+          "Dusting reachable surfaces",
+          "Vacuuming floors, carpets, and rugs",
+          "Sweeping and mopping hard floors",
+          "Dry dusting baseboards",
+          "Removing reachable cobwebs",
+          "Wiping light switches and door handles",
+          "Emptying trash bins",
+          "Replacing trash liners if provided",
+          "Light straightening of common areas",
+          "Making beds if clean bedding is provided"
+        ]
+      }
+    ],
+    "kitchen": [
+      {
+        "title": "Room cleaning",
+        "tasks": [
+          "Wiping countertops",
+          "Cleaning sink and faucet area",
+          "Wiping outside of appliances",
+          "Cleaning stovetop surface",
+          "Wiping outside of cabinets",
+          "Wiping tables and visible surfaces",
+          "Emptying trash",
+          "Sweeping and mopping floor"
+        ]
+      }
+    ],
+    "bathroom": [
+      {
+        "title": "Room cleaning",
+        "tasks": [
+          "Cleaning and sanitizing toilet",
+          "Cleaning sink and countertop",
+          "Cleaning mirrors",
+          "Cleaning bathtub or shower surface",
+          "Wiping bathroom fixtures",
+          "Removing light soap residue",
+          "Emptying trash",
+          "Sweeping and mopping floor"
+        ]
+      }
+    ],
+    "living": [
+      {
+        "title": "Room cleaning",
+        "tasks": [
+          "Dusting furniture and reachable surfaces",
+          "Vacuuming carpets and rugs",
+          "Sweeping and mopping floors",
+          "Light straightening",
+          "Making beds if clean bedding is provided",
+          "Emptying trash bins"
+        ]
+      }
+    ]
+  },
+  "post": {
+    "general": [
+      {
+        "title": "General cleaning",
+        "tasks": [
+          "Dusting reachable surfaces",
+          "Wiping accessible surfaces",
+          "Vacuuming floors",
+          "Sweeping floors",
+          "Mopping hard floors",
+          "Cleaning baseboards",
+          "Cleaning inside closets",
+          "Cleaning inside cabinets",
+          "Cleaning inside drawers",
+          "Wiping windowsills and ledges",
+          "Removing reachable cobwebs",
+          "Cleaning light switches",
+          "Cleaning door handles",
+          "Removing light construction dust from accessible areas",
+          "Small trash removal",
+          "Removing up to 1-2 small bags of trash if needed"
+        ]
+      }
+    ],
+    "kitchen": [
+      {
+        "title": "Room cleaning",
+        "tasks": [
+          "Cleaning countertops",
+          "Cleaning sink and faucet area",
+          "Cleaning stovetop surface",
+          "Cleaning inside microwave",
+          "Cleaning inside refrigerator if requested",
+          "Cleaning inside oven if requested",
+          "Wiping outside of appliances",
+          "Cleaning cabinet exteriors",
+          "Cleaning inside cabinets",
+          "Cleaning inside drawers",
+          "Wiping backsplash",
+          "Removing light construction dust from reachable kitchen surfaces",
+          "Sweeping and mopping floor"
+        ]
+      }
+    ],
+    "bathroom": [
+      {
+        "title": "Room cleaning",
+        "tasks": [
+          "Cleaning and sanitizing toilet",
+          "Cleaning sink and countertop",
+          "Cleaning mirrors",
+          "Cleaning bathtub or shower surface",
+          "Wiping bathroom fixtures",
+          "Cleaning vanity exterior",
+          "Cleaning inside empty bathroom cabinets and drawers",
+          "Removing light construction dust from reachable bathroom surfaces",
+          "Sweeping and mopping floor"
+        ]
+      }
+    ]
+  },
+  "organization": {
+    "closets": [
+      {
+        "title": "Clothes & Shoes",
+        "tasks": [
+          "Sort clothing by type or season",
+          "Group shoes and accessories so pairs are easy to find"
+        ]
+      },
+      {
+        "title": "Drawers & Shelves",
+        "tasks": [
+          "Fold and arrange clothing in drawers or on shelves",
+          "Keep everyday items within easy reach"
+        ]
+      },
+      {
+        "title": "Linens & Bedding",
+        "tasks": [
+          "Group sheets and pillowcases by bed size",
+          "Store extra blankets and seasonal bedding together"
+        ]
+      }
+    ],
+    "storage": [
+      {
+        "title": "Pantry Shelves",
+        "tasks": [
+          "Group groceries by use, such as breakfast foods, snacks, and baking supplies",
+          "Keep opened packages together so you can see what you have"
+        ]
+      },
+      {
+        "title": "Cabinets & Drawers",
+        "tasks": [
+          "Match food containers with their lids",
+          "Arrange cookware and utensils near the places you use them"
+        ]
+      },
+      {
+        "title": "Bathroom Storage",
+        "tasks": [
+          "Separate daily essentials from extra supplies",
+          "Group toiletries and towels in available cabinets and baskets"
+        ]
+      }
+    ],
+    "office": [
+      {
+        "title": "Entryways",
+        "tasks": [
+          "Choose a regular spot for keys, bags, and mail",
+          "Arrange everyday shoes and outerwear near the door"
+        ]
+      },
+      {
+        "title": "Books, Games & Toys",
+        "tasks": [
+          "Group books, games, and toys by category",
+          "Use your shelves and bins to make putting things away easier"
+        ]
+      },
+      {
+        "title": "Desks & Paperwork",
+        "tasks": [
+          "Sort papers into categories you choose",
+          "Keep frequently used files and office supplies close at hand"
+        ]
+      }
+    ]
+  },
+  "airbnb": {
+    "general": [
+      {
+        "title": "General cleaning",
+        "tasks": [
+          "Full cleaning of bedrooms, kitchen, bathrooms",
+          "Changing bed sheets (clean linens must be provided)",
+          "Restocking basic supplies (if provided)",
+          "Trash removal",
+          "Floor cleaning",
+          "Surface wiping and sanitizing",
+          "Visual check for guest readiness"
+        ]
+      }
+    ]
+  },
+  "office": {
+    "general": [
+      {
+        "title": "General cleaning",
+        "tasks": [
+          "Dusting desks and furniture",
+          "Vacuuming carpets",
+          "Mopping hard floors",
+          "Emptying trash bins",
+          "Cleaning conference rooms",
+          "Sanitizing shared surfaces",
+          "Cleaning break rooms",
+          "Cleaning restrooms",
+          "Cleaning reception areas",
+          "Cleaning glass entry doors",
+          "Sanitizing light switches and door handles"
+        ]
+      }
+    ]
+  },
+  "restaurant": {
+    "general": [
+      {
+        "title": "General cleaning",
+        "tasks": [
+          "Counter and prep surface cleaning",
+          "Accessible kitchen surface cleaning",
+          "Sink and faucet cleaning",
+          "Stovetop surface cleaning",
+          "Exterior appliance wiping",
+          "Cabinet exterior wiping",
+          "Backsplash cleaning",
+          "Kitchen floor vacuuming and mopping",
+          "Trash removal",
+          "Surface sanitizing"
+        ]
+      }
+    ]
+  },
+  "retail": {
+    "general": [
+      {
+        "title": "General cleaning",
+        "tasks": [
+          "Vacuuming and mopping floors",
+          "Dusting shelves and displays",
+          "Cleaning fitting rooms",
+          "Cleaning mirrors",
+          "Cleaning checkout counters",
+          "Sanitizing high-touch surfaces",
+          "Cleaning glass entrances",
+          "Cleaning restrooms",
+          "Removing trash",
+          "Cleaning employee break rooms"
+        ]
+      }
+    ]
+  },
+  "medical": {
+    "general": [
+      {
+        "title": "General cleaning",
+        "tasks": [
+          "Cleaning waiting rooms",
+          "Cleaning reception areas",
+          "Cleaning examination rooms",
+          "Cleaning offices",
+          "Sanitizing restrooms",
+          "Cleaning floors",
+          "Removing trash",
+          "Disinfecting high-touch surfaces",
+          "Cleaning door handles and light switches",
+          "Cleaning employee break rooms"
+        ]
+      }
+    ]
+  },
+  "janitorial": {
+    "general": [
+      {
+        "title": "General cleaning",
+        "tasks": [
+          "Dusting",
+          "Vacuuming",
+          "Mopping floors",
+          "Cleaning restrooms",
+          "Removing trash",
+          "Sanitizing surfaces",
+          "Cleaning kitchens and break rooms",
+          "Cleaning glass entries",
+          "Cleaning common areas",
+          "Disinfecting high-touch points",
+          "Replenishing customer-provided supplies"
+        ]
+      }
+    ]
+  }
+}

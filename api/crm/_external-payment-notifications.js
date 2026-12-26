@@ -55,6 +55,18 @@ async function send(booking,payment,channel) {
     const sent=await gmail.users.messages.send({userId:'me',requestBody:{raw:email.raw}});
     return {status:'sent',messageId:sent.data.id,sentAt:new Date().toISOString()};
   }
+  // A manual balance settled after CRM completion is the final paid email.
+  if (booking.status === 'Completed' && payment.remainingCents === 0) {
+    const summary = await require('../booking/_work-summary').attachment(booking);
+    if (summary) {
+      const pdf = await require('../booking/_final-payment-receipt-pdf').buildFinalPaymentReceiptPdf({booking});
+      const paymentNote = 'Payment received via ' + message.method + '. Reference ' + payment.reference + '.';
+      const email = require('../booking/_completion-receipt').buildCompletionReceiptEmail(booking,pdf,summary,{paymentNote});
+      const {gmail}=require('../quote/_shared').getGoogleClients();
+      const sent=await gmail.users.messages.send({userId:'me',requestBody:{raw:email.raw}});
+      return {status:'sent',messageId:sent.data.id,sentAt:new Date().toISOString()};
+    }
+  }
   const attachments=[{name:'Payment-receipt.pdf',data:await buildPaymentReceiptPdf({booking,record})}];
   if(payment.remainingCents === 0) attachments.push({name:'Paid-in-full-receipt.pdf',data:await require('../booking/_final-payment-receipt-pdf').buildFinalPaymentReceiptPdf({booking})});
   if(payment.newlyConfirmed) attachments.push({name:'Booking-confirmation.pdf',data:await buildBookingConfirmationPdf({booking,record})});

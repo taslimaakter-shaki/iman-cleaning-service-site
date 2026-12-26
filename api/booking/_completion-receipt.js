@@ -21,53 +21,87 @@ function safeAttachmentName(value) {
   return String(value || "receipt").replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 80);
 }
 
-function buildCompletionReceiptEmail(booking, receiptPdf) {
-  if (!booking?.email) return null;
-  const from = process.env.QUOTE_EMAIL_FROM || "Info@imancleaningservice.com";
-  const customerName = firstName(booking.client_name);
-  const subject = "Your final paid invoice";
-  const invoiceCopy = require('./_added-services-model').confirmed(booking).length
-    ? 'Your final paid invoice includes your original cleaning service and the added services and is attached for your records.'
-    : 'Your final paid invoice is attached for your records.';
+function buildCompletionReceiptEmail(booking, receiptPdf, workPdf = null, { reference, paymentNote } = {}) {
+  if (!booking?.email || /[\r\n]/.test(booking.email)) return null;
+  const from = (process.env.QUOTE_EMAIL_FROM || "Info@imancleaningservice.com").replace(/[\r\n]/g, "");
+  const name = firstName(booking.client_name);
+  const subject = workPdf ? "Your final paid invoice and work summary" : "Your final paid invoice";
+  const invoiceCopy = workPdf
+    ? "We’ve attached your final paid invoice and work summary. The summary shows when our team clocked in and out, any breaks, and a room-by-room checklist."
+    : require("./_added-services-model").confirmed(booking).length || reference
+      ? "Your final paid invoice is attached and includes your original cleaning service and the additional work."
+      : "Your final paid invoice is attached for your records.";
+  const intro = [
+    "Thank you for choosing IMAN Cleaning Service. Your cleaning is complete, and we’ve received your final payment.",
+    reference && "Your payment for the additional work has also been processed.",
+    paymentNote, invoiceCopy
+  ].filter(Boolean);
+  const concern = "https://www.imancleaningservice.com/service-concern";
+  const guarantee = "100% Satisfaction Guarantee";
+  const issue = "If we missed an area included in your cleaning plan or didn’t clean it thoroughly, please";
+  const deadline = "within 24 hours of service completion";
+  const remedy = "We’ll arrange a complimentary reclean of qualifying areas as soon as possible.";
+  const exclusions = (workPdf ? "Your work summary explains why any tasks were left unfinished. " : "") +
+    "The guarantee doesn’t cover a return visit for tasks we couldn’t complete because of restricted access or unsafe conditions, or for tasks you and our team agreed to leave out.";
+  const closing = "We appreciate your trust and look forward to cleaning for you again.";
   const text = [
-    `Hi ${customerName},`, "",
-    "Your cleaning service is complete, and your final payment has been processed.", "",
-    invoiceCopy, "",
-    "If you have any questions, reply to this email or call us at 929-232-1930.", "",
-    "Thank you for choosing us!",
-    "IMAN Cleaning Service LLC",
-    "www.imancleaningservice.com"
-  ].join("\n");
-  const html = `<!doctype html><html><body style="margin:0;background:#f4f7f6;font-family:Arial,sans-serif;color:#243c40;line-height:1.6;"><div style="max-width:640px;margin:0 auto;padding:24px;"><div style="background:#ffffff;border:1px solid #dbe7e2;border-radius:16px;padding:30px;"><p style="margin-top:0;">Hi ${escapeHtml(customerName)},</p><p>Your cleaning service is complete, and your final payment has been processed.</p><p>${escapeHtml(invoiceCopy)}</p><p>If you have any questions, reply to this email or call us at <a href="tel:+19292321930" style="color:#0b6474;font-weight:bold;">929-232-1930</a>.</p><p style="margin-bottom:0;">Thank you for choosing us!<br><strong>IMAN Cleaning Service LLC</strong><br><a href="https://www.imancleaningservice.com" style="color:#0b6474;">www.imancleaningservice.com</a></p></div></div></body></html>`;
+    "Hi " + name + ",", ...intro, guarantee,
+    issue + " call 929-232-1930 or report a concern online " + deadline + ".\n" + concern,
+    remedy, exclusions, closing, "Warm regards,\nIMAN Cleaning Service LLC\nwww.imancleaningservice.com"
+  ].join("\n\n");
+  const html = [
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>',
+    '<body style="margin:0;background:#f3f7f6;font:16px/1.55 Arial,sans-serif;color:#213f43">',
+    '<div style="max-width:590px;margin:auto;padding:20px 10px">',
+    '<div style="background:#fff;border:1px solid #dbe7e5;border-top:5px solid #076775;border-radius:14px;padding:22px 24px">',
+    '<div style="font-size:16px;font-weight:bold;color:#076775;margin-bottom:22px">IMAN Cleaning Service LLC</div>',
+    '<p>Hi ' + escapeHtml(name) + ',</p>',
+    ...intro.map(line => '<p>' + escapeHtml(line) + '</p>'),
+    '<div style="padding:17px 18px;background:#edf7f1;border-radius:10px;margin:22px 0">',
+    '<h2 style="color:#155942;margin:0 0 8px;font-size:18px">' + guarantee + '</h2>',
+    issue + ' <a style="color:#076775" href="' + concern + '">report a concern</a> or call ',
+    '<a style="color:#076775;white-space:nowrap" href="tel:+19292321930">929-232-1930</a> <strong>' + deadline + '</strong>. ',
+    remedy, '<p style="margin:12px 0 0">' + exclusions + '</p></div><p>' + closing + '</p>',
+    '<p style="margin-bottom:0">Warm regards,<br><strong>IMAN Cleaning Service LLC</strong><br>',
+    '<a style="color:#076775" href="https://www.imancleaningservice.com/">www.imancleaningservice.com</a></p>',
+    '</div></div></body></html>'
+  ].join("");
   const boundary = "iman_completion_receipt_mixed";
   const altBoundary = "iman_completion_receipt_alt";
-  const filename = `IMAN-Cleaning-Final-Invoice-${safeAttachmentName(booking.id)}.pdf`;
-  const encodedPdf = (Buffer.from(receiptPdf).toString("base64").match(/.{1,76}/g) || [""]).join("\r\n");
-  const raw = [
-    `From: ${encodeMimeWord("IMAN Cleaning Service LLC")} <${from}>`,
-    `To: ${booking.email}`,
-    `Subject: ${encodeMimeWord(subject)}`,
-    "MIME-Version: 1.0",
-    `Content-Type: multipart/mixed; boundary="${boundary}"`, "",
-    `--${boundary}`, `Content-Type: multipart/alternative; boundary="${altBoundary}"`, "",
-    `--${altBoundary}`, "Content-Type: text/plain; charset=\"UTF-8\"", "", text,
-    `--${altBoundary}`, "Content-Type: text/html; charset=\"UTF-8\"", "", html,
-    `--${altBoundary}--`, "",
-    `--${boundary}`,
-    `Content-Type: application/pdf; name="${filename}"`,
-    `Content-Disposition: attachment; filename="${filename}"`,
-    "Content-Transfer-Encoding: base64", "", encodedPdf, "",
-    `--${boundary}--`, ""
-  ].join("\r\n");
-  return { raw: base64Url(raw), subject, text, html, filename };
+  const suffix = safeAttachmentName(booking.id) + ".pdf";
+  const filename = (reference ? "IMAN-Combined-Invoice-" : "IMAN-Cleaning-Final-Invoice-") + suffix;
+  const files = [[filename, receiptPdf]];
+  if (workPdf) files.push(["IMAN-Work-Summary-" + suffix, workPdf]);
+  const encode = value => Buffer.from(value).toString("base64").match(/.{1,76}/g).join("\r\n");
+  const lines = [
+    "From: " + encodeMimeWord("IMAN Cleaning Service LLC") + " <" + from + ">",
+    "To: " + booking.email, "Subject: " + encodeMimeWord(subject),
+    ...(reference ? ["Message-ID: <combined-" + String(reference).replace(/[^a-zA-Z0-9_-]/g,"") + "@imancleaningservice.com>"] : []),
+    "MIME-Version: 1.0", 'Content-Type: multipart/mixed; boundary="' + boundary + '"', "",
+    "--" + boundary, 'Content-Type: multipart/alternative; boundary="' + altBoundary + '"', ""
+  ];
+  for (const [type,body] of [["plain",text],["html",html]]) {
+    lines.push("--" + altBoundary, "Content-Type: text/" + type + "; charset=UTF-8",
+      "Content-Transfer-Encoding: base64", "", encode(body));
+  }
+  lines.push("--" + altBoundary + "--", "");
+  for (const [file,bytes] of files) {
+    lines.push("--" + boundary, 'Content-Type: application/pdf; name="' + file + '"',
+      'Content-Disposition: attachment; filename="' + file + '"',
+      "Content-Transfer-Encoding: base64", "", encode(bytes), "");
+  }
+  lines.push("--" + boundary + "--", "");
+  return { raw: base64Url(lines.join("\r\n")), subject, text, html, filename };
 }
 
 async function sendCompletionReceiptEmail(booking) {
-  if (!booking?.email) return { status: "skipped", messageId: "", error: "Customer email is missing." };
+  if (booking?.status !== "Completed") return { status: "skipped", error: "Mark the booking Completed before sending a final invoice." };
+  if (!booking.email || /[\r\n]/.test(booking.email)) return { status: "skipped", messageId: "", error: "Customer email is missing." };
   let email;
   try {
     const pdf = await buildFinalPaymentReceiptPdf({ booking });
-    email = buildCompletionReceiptEmail(booking, pdf);
+    const workPdf = await require("./_work-summary").attachment(booking);
+    email = buildCompletionReceiptEmail(booking, pdf, workPdf);
   } catch (error) {
     return { status: "failed", error: cleanText(error.message, 300) };
   }

@@ -11,7 +11,7 @@ const port = Number(process.env.PREVIEW_PORT || 4377);
 const origin = "http://127.0.0.1:" + port;
 const files = new Set(["visit-quote.html","visit-quote.js","visit-quote.css","visit-customer.js","assets/visit-living-room.svg","booking-moving-kitchens.js","booking-conditions.js",
   "book-now.js","visit-answers.js","assets/iman-logo-icon-96.png","assets/iman-crm-icon-192.png",
-  "staff-desk.html","staff-desk.css","staff-media.js","staff-desk.js"]);
+  "staff-checklist.html","staff-checklist.css","staff-checklist.js","staff-desk.html","staff-desk.css","staff-media.js","staff-desk.js"]);
 for (const kind of Object.keys(require("../booking-conditions").definitions)) {
   for (const level of require("../booking-conditions").choicesFor(kind)) {
     if (level.photo) files.add(level.photo.slice(2) + "-thumb.jpg");
@@ -23,6 +23,10 @@ async function start() {
   const current = async id => effective(bookings.get(id),await store.find("booking_id",id));
   await reset("sample-review");
   await reset("sample-discount");
+  if (process.env.PREVIEW_CHECKLIST === "1") {
+    const {randomUUID} = require("node:crypto");
+    await work("sample-deep",{action:"clock_in",id:randomUUID()});
+  }
   const server = http.createServer(async (req,res) => {
     res.setHeader("Cache-Control","no-store");
     res.setHeader("X-Frame-Options","DENY");
@@ -38,11 +42,15 @@ async function start() {
       if (!bookings.has(id)) return json(res,404,{error:"Unknown demo visit"});
       const filename = url.pathname === "/staff-desk" ? "staff-desk.html" : url.pathname.slice(1) || "visit-quote.html";
       if (files.has(filename)) {
+        if (filename === "staff-checklist.html") res.setHeader("X-Frame-Options","SAMEORIGIN");
         res.setHeader("Content-Type",types[path.extname(filename)]);
         const file = fs.readFileSync(path.join(__dirname,"..",filename));
         if (filename === "staff-desk.html") return res.end(file.toString()
           .replace('<link rel="manifest" href="/staff-desk.webmanifest">','<script src="/preview-clock.js"></script>')
           .replace('<main id="desk" hidden>', '<main id="desk" hidden><p>Local preview · Sample visits only · <button id="resetClocks">Reset samples</button></p>'));
+        if (filename === "staff-checklist.html" && process.env.PREVIEW_CHECKLIST === "1") {
+          return res.end(file.toString().replace("<head>",'<head><script>sessionStorage.setItem("iman.staff.employeeId","IMAN-000001")</script>'));
+        }
         if (filename !== "visit-quote.html") return res.end(file);
         return res.end(file.toString().replace("<body>",'<body><div id="demo"></div><script defer src="/preview.js"></script>'));
       }

@@ -2229,7 +2229,7 @@
         <p class="crm-action-status" data-assignment-status role="status"></p>
       </section>
       <section class="crm-detail-section crm-time-section" hidden>
-        <div class="crm-section-heading"><div><h3>Work time</h3><p>Team work and break times are private.</p></div><span class="crm-clock-state${tracking.activeEntry ? " is-active" : ""}">${tracking.activeBreak ? "On break" : tracking.activeEntry ? "Clocked in" : "Not clocked in"}</span></div>
+        <div class="crm-section-heading"><div><h3>Work time</h3><p>Staff Desk records the team’s shift and breaks. Once you mark the booking Completed and payment clears, the customer receives the final invoice and work summary in one email.</p></div><span class="crm-clock-state${tracking.activeEntry ? " is-active" : ""}">${tracking.activeBreak ? "On break" : tracking.activeEntry ? "Clocked in" : "Not clocked in"}</span></div>
         <div class="crm-time-summary">
           <div><span>Last clock in</span><strong>${escapeHtml(clockTime(tracking.lastClockInAt))}</strong></div>
           <div><span>Last break in</span><strong>${escapeHtml(clockTime(tracking.lastBreakInAt))}</strong></div>
@@ -2282,7 +2282,7 @@
         ${booking.allowedStatuses?.length ? `<form class="crm-status-form" data-status-form data-additional-work-active="${hasAdditionalWorkFlow ? "true" : "false"}">
           <label>Status<select name="status">${booking.allowedStatuses.map((status) => `<option${status === booking.status ? " selected" : ""}>${escapeHtml(status)}</option>`).join("")}</select></label>
           <label class="crm-offer-option" data-completion-offer${booking.allowedStatuses[0] === "Completed" ? "" : " hidden"}><input type="checkbox" name="sendAdditionalWork"><span><strong>Add additional work?</strong><small>The final invoice will wait for additional work. Enter workers, time and rate below; a successful charge sends one combined invoice. Request a review after the additional work is finished.</small></span></label>
-          <label class="crm-offer-option" data-completion-review${booking.allowedStatuses[0] === "Completed" && !hasAdditionalWorkFlow ? "" : " hidden"}><input type="checkbox" name="sendReviewRequest"${booking.allowedStatuses[0] === "Completed" && !hasAdditionalWorkFlow ? "" : " disabled"}><span><strong>Send review request 24 hours after completion</strong><small>Email and text. Leave unchecked to send nothing.</small></span></label>
+          <label class="crm-offer-option" data-completion-review${booking.allowedStatuses[0] === "Completed" && !hasAdditionalWorkFlow ? "" : " hidden"}><input type="checkbox" name="sendReviewRequest"${booking.allowedStatuses[0] === "Completed" && !hasAdditionalWorkFlow ? "" : " disabled"}><span><strong>Send review request 24 hours after completion</strong><small>Leave unchecked to skip the review request. The final invoice email is separate.</small></span></label>
           <fieldset class="crm-cancellation-options" data-cancellation-options${booking.allowedStatuses[0] === "Cancelled" ? "" : " hidden disabled"}>
             <legend>Who canceled this booking?</legend>
             <label><input type="radio" name="cancellationSource" value="iman" required><span><strong>Canceled by Iman Cleaning</strong><small>Refund the full ${money(payment.paidCents)} paid and release the remaining-balance hold.</small></span></label>
@@ -2321,7 +2321,7 @@
           ? '<p class="crm-action-status">Additional work completion is processing…</p>'
           : order.completedAt
             ? `<button type="button" class="crm-primary" data-additional-complete data-order-id="${escapeHtml(order.id)}">Retry additional-work invoice</button>`
-            : `<div class="crm-additional-completion-controls"><label class="crm-offer-option"><input type="checkbox" data-additional-review><span><strong>Send review request 24 hours after completion</strong><small>Email and text. Leave unchecked to send nothing.</small></span></label><button type="button" class="crm-primary" data-additional-complete data-order-id="${escapeHtml(order.id)}">Mark additional work completed</button></div>`
+            : `<div class="crm-additional-completion-controls"><label class="crm-offer-option"><input type="checkbox" data-additional-review><span><strong>Send review request 24 hours after completion</strong><small>Leave unchecked to skip the review request. The final invoice email is separate.</small></span></label><button type="button" class="crm-primary" data-additional-complete data-order-id="${escapeHtml(order.id)}">Mark additional work completed</button></div>`
       : '';
     return `<div class="crm-detail-section"><h4>Additional-work timer</h4><p>Approved per team member: ${escapeHtml(durationLabel(t.approvedMinutes))}. Team members: ${escapeHtml(String(order.teamMembers || 1))}.</p><p data-additional-timer data-started="${Date.now()}" data-elapsed="${Number(t.elapsedMinutes || 0)}" data-team="${Number(order.teamMembers || 1)}" data-approved="${Number(t.approvedMinutes || 0)}" data-running="${t.active ? 'yes' : 'no'}">${additionalClockText(t.elapsedMinutes, order.teamMembers || 1, t.approvedMinutes)}</p>${clockControl}${completionControl}<p class="fine">Tracks this additional order only. Clock times stay private. Stopping the timer does not charge the customer. ${order.approvalSource === 'staff' ? 'The combined invoice is emailed after successful payment. Marking completed does not send another invoice.' : 'Marking completed emails the paid additional-work invoice.'}</p>${entries.map(e => `<p>In: ${escapeHtml(clockTime(e.clockInAt))} · Out: ${e.clockOutAt ? escapeHtml(clockTime(e.clockOutAt)) : 'Running'}</p>`).join('')}</div>`;
   }
@@ -2505,9 +2505,9 @@
       if (status === "Completed") {
         const reviewStatusMessage = ` ${reviewChoiceMessage(reviewResult, sendReviewRequest)}`;
         const receiptStatusMessage = receiptResult.status === "sent"
-          ? " Final paid receipt emailed."
+          ? " Final invoice email sent."
           : receiptResult.status === "already_sent"
-            ? " Final paid receipt was already sent."
+            ? " Final invoice email was already sent."
             : receiptResult.status === "awaiting_additional_work"
               ? " Invoice waiting for additional work. A successful additional charge sends one combined invoice."
               : ["sending","uncertain"].includes(receiptResult.status)
@@ -3095,6 +3095,52 @@
     } catch { summary.textContent = "Couldn’t load the team. Refresh this booking."; }
   }
 
+  function completionReport(report) {
+    const element = (tag,text) => {
+      const node = document.createElement(tag);
+      if (text) node.textContent = text;
+      return node;
+    };
+    const panel = element("section");
+    panel.className = "crm-completion";
+    const {complete,incomplete,total,remaining} = report.counts;
+    const state = !report.submittedAt ? "Draft" : incomplete ? "Follow-up needed" : "Submitted";
+    panel.dataset.followup = String(!!report.submittedAt && !!incomplete);
+    const when = clockTime(report.submittedAt || report.updatedAt);
+    panel.append(element("strong","Cleaning checklist · " + state),
+      element("p",[report.employeeName,report.employeeId,when].filter(Boolean).join(" · ")),
+      element("p",complete + " of " + total + " complete · " + incomplete + " incomplete" +
+        (remaining ? " · " + remaining + " to review" : "")));
+    panel.append(element("p","Customers see the checklist and room explanations in their work summary. Clock-out saves the shift. The final email goes out after CRM completion and payment."));
+    const details = element("details");
+    details.append(element("summary","View all tasks"));
+    for (const section of report.sections) {
+      const area = element("details"), unfinished = [];
+      area.append(element("summary",section.title));
+      for (const group of section.groups) {
+        area.append(element("strong",group.title));
+        const list = element("ul");
+        for (const task of group.tasks) {
+          const item = report.answers[task.id];
+          const status = {complete:"Complete",incomplete:"Incomplete"}[item] || "To review";
+          list.append(element("li",task.label + " · " + status));
+          if (item === "incomplete") unfinished.push(task.label);
+        }
+        area.append(list);
+      }
+      if (unfinished.length) {
+        const flag = element("aside"), list = element("ul");
+        for (const task of unfinished) list.append(element("li",task));
+        flag.append(element("strong",section.title + " · " + unfinished.length + " incomplete"),list,
+          element("strong","Room summary"), element("p",report.reasons[section.id] || "Reason pending"));
+        panel.append(flag);
+      }
+      details.append(area);
+    }
+    panel.append(details);
+    return panel;
+  }
+
   async function loadCleanerActivity(button) {
     const section = button.closest("[data-visit-work]");
     const taskId = section.dataset.visitWork;
@@ -3119,6 +3165,12 @@
         const summary = document.createElement("p");
         summary.textContent = phases[person.phase] + " · " + durationLabel(person.workedMinutes) + " worked, excluding breaks";
         group.append(title,summary);
+        if (person.completion) group.append(completionReport(person.completion));
+        else if (person.phase === "done") {
+          const empty = document.createElement("p");
+          empty.textContent = "No cleaning checklist recorded.";
+          group.append(empty);
+        }
         if (person.credits?.length) {
           const creditTitle = document.createElement("strong");
           creditTitle.textContent = "Hours credited to each cleaner";

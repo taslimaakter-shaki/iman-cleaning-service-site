@@ -9,6 +9,12 @@ async function run() {
   const id = "sample-deep", partner = "IMAN-000002", revised = "sample-discount";
   const start = {id:randomUUID(), action:"clock_in"};
   const decision = action => service.customer({action,token:sent.get(revised).token,grease:true,authorizeHold:true});
+  async function submitChecklist(key) {
+    const report = await work(key,{action:"checklist"});
+    const tasks = report.sections.flatMap(s => s.groups.flatMap(g => g.tasks));
+    await work(key,{action:"submit_checklist",version:report.version,reasons:{},
+      answers:Object.fromEntries(tasks.map(t=>[t.id,"complete"]))});
+  }
   async function blocked(key, state) {
     const before = await work(key);
     assert.equal(before.walkthrough.status,state);
@@ -68,6 +74,7 @@ async function run() {
     // An active cleaner can still take breaks and leave.
     let lastClock = start.id;
     for (const action of ["break_in","break_out","clock_out"]) {
+      if (action === "clock_out") await submitChecklist(id);
       const next = await work(id,{id:randomUUID(),action,lastClock,
         ...(action === "clock_out" ? {finalWalkthrough:{outcome:"not_completed",steps:"discard"}} : {})});
       lastClock = next.lastClock;
@@ -76,6 +83,7 @@ async function run() {
     assert.deepEqual((await work(id)).events.at(-1).finalWalkthrough,{outcome:"not_completed"});
     await reset("sample-move");
     const checkedIn = await work("sample-move",start);
+    await submitChecklist("sample-move");
     const happy = await work("sample-move",{id:randomUUID(),action:"clock_out",lastClock:checkedIn.lastClock,
       finalWalkthrough:{outcome:"satisfied",steps:"discard"}});
     assert.deepEqual(happy.events.at(-1).finalWalkthrough,{outcome:"satisfied"});

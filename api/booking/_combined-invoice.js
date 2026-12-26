@@ -4,8 +4,6 @@ const { approvedDetails } = require('./_visit-invoice');
 const { pricingRows } = require('./_payment-receipt-pdf');
 const money = cents => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100);
 const safe = value => String(value ?? '').replace(/×/g, 'x').replace(/[\u2010-\u2015]/g, '-').replace(/[^\x20-\x7e]/g, '');
-const escape = value => String(value || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-
 function invoiceAmounts(booking, orders) {
   const original = receiptAmounts(booking), payment = booking.estimate?.payment || {};
   if (booking.status !== 'Completed' || !original.totalCents || Number(payment.paidCents) < original.totalCents || !Number.isFinite(Number(payment.paidCents)) || Number(payment.remainingCents || 0) > 0) throw new Error('The original service must be completed and paid in full before invoicing.');
@@ -88,21 +86,8 @@ function renderCombinedInvoice(booking, orders, amounts) {
   });
 }
 
-function buildCombinedInvoiceEmail(booking, pdf, reference) {
-  const first=String(booking.client_name||'there').trim().split(/\s+/)[0];
-  const subject='Your final paid invoice';
-  const paragraphs=[`Hi ${first},`,'Your cleaning service is complete, and your final payment has been processed.',
-    'Your payment for the additional work has also been processed. Your final paid invoice includes both your original cleaning service and the additional work and is attached for your records.',
-    'If you have any questions, reply to this email or call us at 929-232-1930.',
-    'Thank you for choosing us!\nIMAN Cleaning Service LLC\nwww.imancleaningservice.com'];
-  const text=paragraphs.join('\n\n');
-  const html=`<html><body style="font-family:Arial,sans-serif;color:#243c40;line-height:1.6"><p>Hi ${escape(first)},</p><p>${paragraphs[1]}</p><p>${paragraphs[2]}</p><p>If you have any questions, reply to this email or call us at <a href="tel:+19292321930"><strong>929-232-1930</strong></a>.</p><p>Thank you for choosing us!<br><strong>IMAN Cleaning Service LLC</strong><br><a href="https://www.imancleaningservice.com/">www.imancleaningservice.com</a></p></body></html>`;
-  const ref=String(reference).replace(/[^a-zA-Z0-9_-]/g,''), mixed=`iman_combined_${ref}`, alt=`iman_combined_alt_${ref}`;
-  const filename=`IMAN-Combined-Invoice-${String(booking.id).replace(/[^a-zA-Z0-9_-]/g,'')}.pdf`;
-  const lines=[`From: IMAN Cleaning Service LLC <${String(process.env.QUOTE_EMAIL_FROM||'Info@imancleaningservice.com').replace(/[\r\n]/g,'')}>`,`To: ${booking.email}`,`Subject: ${subject}`,`Message-ID: <combined-${ref}@imancleaningservice.com>`,'MIME-Version: 1.0',`Content-Type: multipart/mixed; boundary="${mixed}"`,'',`--${mixed}`,`Content-Type: multipart/alternative; boundary="${alt}"`,''];
-  for(const [type,body] of [['plain',text],['html',html]])lines.push(`--${alt}`,`Content-Type: text/${type}; charset=UTF-8`,'Content-Transfer-Encoding: base64','',Buffer.from(body).toString('base64'));
-  lines.push(`--${alt}--`,'',`--${mixed}`,'Content-Type: application/pdf',`Content-Disposition: attachment; filename="${filename}"`,'Content-Transfer-Encoding: base64','',pdf.toString('base64').match(/.{1,76}/g).join('\r\n'),`--${mixed}--`,'');
-  return {subject,text,html,filename,raw:Buffer.from(lines.join('\r\n')).toString('base64url')};
+function buildCombinedInvoiceEmail(booking, pdf, reference, workPdf = null) {
+  return require('./_completion-receipt').buildCompletionReceiptEmail(booking, pdf, workPdf, {reference});
 }
 
 async function sendCombinedInvoice(notice) {
@@ -112,7 +97,11 @@ async function sendCombinedInvoice(notice) {
   if(!booking){booking=await require('./_shared').getBooking(snapshot.booking_id);orders=await require('./_additional-store').request(`iman_additional_work_orders?booking_id=eq.${encodeURIComponent(snapshot.booking_id)}&status=eq.paid&order=created_at.asc,id.asc`);}
   if(!booking?.email || /[\r\n]/.test(booking.email))return {status:'skipped',error:'Customer email is missing or invalid.'};
   let email;
-  try { email=buildCombinedInvoiceEmail(booking,await buildCombinedInvoicePdf({booking,orders}),`${notice.order_id}-${notice.revision}`); }
+  try {
+    const pdf = await buildCombinedInvoicePdf({booking,orders});
+    const summary = await require('./_work-summary').attachment(booking);
+    email=buildCombinedInvoiceEmail(booking,pdf,`${notice.order_id}-${notice.revision}`,summary);
+  }
   catch(error){return {status:'failed',error:error.message};}
   const {gmail}=require('../quote/_shared').getGoogleClients();
   // Provider uncertainty propagates to the existing atomic notice queue; no blind resend.

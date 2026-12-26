@@ -287,3 +287,9 @@ input[type=checkbox] { flex-shrink: 0; accent-color: var(--teal); width: 21px; h
 .noteEditor textarea { min-height:100px; font:inherit; padding:10px; color:var(--ink); border-radius:10px; border:1px solid var(--line); }
 .noteEditor small:empty { display:none; }
 .workLog p { white-space:pre-wrap; }
+
+#checklistSheet { padding:0; width:min(96%,660px); height:min(94vh,910px); height:min(94dvh,910px); max-height:none; max-width:none; overflow:hidden; }
+#checklistSheet iframe { display:block; width:100%; height:100%; border:0; }
+@media(max-width:680px) {
+  #checklistSheet { width:100%; height:100vh; height:100dvh; border-radius:0; }
+}

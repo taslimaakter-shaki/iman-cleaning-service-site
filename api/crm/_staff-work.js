@@ -87,7 +87,8 @@ function summary(row, closed = false) {
       ...(action === "clock_out" && finalWalkthrough ? { finalWalkthrough } : {}) };
   });
   if (started != null) elapsed += Math.max(0, Date.now() - started);
-  return { phase: row?.phase || "ready", preparation, events:events.filter(Boolean), lastClock, closed, workedMinutes: Math.floor(elapsed / 60000) };
+  return { phase: row?.phase || "ready",
+    ...(row?.completion ? {checklistStatus:row.completion.outdated ? "outdated" : row.completion.submittedAt ? "submitted" : "draft"} : {}), preparation, events:events.filter(Boolean), lastClock, closed, workedMinutes: Math.floor(elapsed / 60000) };
 }
 
 function jpeg(value) {
@@ -317,8 +318,13 @@ async function cleaner(request, response, context, verify) {
       events,lastClock:null});
   }
   if (request.method === "POST") {
-    if (closed) throw db.fail("This visit is complete.");
     const body = await readJsonBody(request,3600000);
+    if (["checklist","save_checklist","submit_checklist"].includes(body?.action)) {
+      const data = await require("./_completion").handle(context,await shiftRow(context),body);
+      await verify();
+      return json(response,200,data);
+    }
+    if (closed) throw db.fail("This visit is complete.");
     const data = body?.media ? await media(context,body) : await withWalkthrough(context,await save(context, body || {}));
     await verify();
     return json(response,200,data);
@@ -347,6 +353,7 @@ async function admin(request, response) {
   const credits = data.some(row => row.phase === "done") ? await db.request(
     "staff_desk_shift_credits?booking_id=eq." + encodeURIComponent(taskId) + "&order=visit.asc,employee_id.asc") : [];
   return json(response,200,{ work:data.map(row => ({
+    ...(row.completion && !row.completion.outdated ? { completion:row.completion } : {}),
     credits:credits.filter(c => c.visit === row.visit).map(c => ({
       employeeId:c.employee_id, employeeName:c.employee_name, workedMinutes:c.worked_minutes
     })),

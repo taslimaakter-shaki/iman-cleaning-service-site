@@ -53,7 +53,7 @@ async function fixture() {
   for (const migration of ["20261225040000_staff_visit_quotes","20261225050000_staff_walkthrough_clock",
     "20261225060000_optional_staff_walkthrough","20261225070000_staff_final_walkthrough","20261225080000_staff_team_shift",
     "20261225090000_staff_assignment_text","20261225100000_staff_edit_work_note","20261225110000_staff_visit_approval_sms",
-    "20261225120000_pending_walkthrough_clock"]) {
+    "20261225120000_pending_walkthrough_clock","20261225130000_staff_completion_checklist"]) {
     const code = fs.readFileSync(require.resolve("../supabase/migrations/" + migration + ".sql"),"utf8");
     await pg.exec(code);
     await pg.exec(code);
@@ -152,7 +152,7 @@ async function fixture() {
     }
   };
   store.rpc = async (name, args) => {
-    assert.ok(["save_staff_desk_assignment","save_staff_desk_team","save_staff_desk_pair","staff_desk_edit_note","consume_staff_desk_limit","staff_desk_log_work","staff_desk_walkthrough","staff_desk_clock_out"].includes(name));
+    assert.ok(["save_staff_desk_assignment","save_staff_desk_team","save_staff_desk_pair","staff_desk_edit_note","consume_staff_desk_limit","staff_desk_log_work","staff_desk_walkthrough","staff_desk_clock_out","staff_desk_save_completion"].includes(name));
     const keys = Object.keys(args).map((key,i) => key + " => $" + (i+1)).join();
     try { return (await pg.query("select " + name + "(" + keys + ") as result",Object.values(args))).rows[0].result; }
     catch (error) { if (error.code === "P0001") throw store.fail(error.message); throw error; }
@@ -521,6 +521,19 @@ async function run() {
     }
     assert.equal((await work(web)).body.phase,"working");
     const report = {outcome:"concerns",steps:"Recleaned the kitchen floor and checked it with the customer."};
+    assert.equal((await work(native,{...finishVisit,finalWalkthrough:report})).status,409);
+    assert.equal((await work(cleaner,{action:"checklist"})).status,403);
+    const checklist = await work(native,{action:"checklist"});
+    assert.equal(checklist.status,200);
+    const duties = checklist.body.sections.flatMap(s=>s.groups.flatMap(g=>g.tasks));
+    const answers = Object.fromEntries(duties.map(t=>[t.id,"complete"]));
+    answers[duties[0].id] = "incomplete";
+    const reasons = {[checklist.body.sections[0].id]:"Locked storage area"};
+    const update = {action:"submit_checklist",version:checklist.body.version,answers,reasons};
+    assert.equal((await work(cleaner,update)).status,403);
+    assert.equal((await work(web,update)).status,200);
+    assert.equal((await work(native)).body.checklistStatus,"submitted");
+    assert.doesNotMatch(JSON.stringify((await work(cleaner)).body),/Locked storage|completion|checklistStatus/);
     const finished = await work(native,{...finishVisit,finalWalkthrough:{...report,steps:" "+report.steps+" "}});
     assert.equal(finished.body.phase,"done");
     assert.deepEqual(finished.body.events.at(-1).finalWalkthrough, report);
@@ -542,6 +555,7 @@ async function run() {
     assert.equal((await work(native)).body.workedMinutes,100);
     const adminLog = await admin(null,{operation:"visit-work",taskId:job.taskId});
     assert.equal(adminLog.body.work.length,1);
+    assert.deepEqual(adminLog.body.work[0].completion.reasons,reasons);
     assert.deepEqual(adminLog.body.work[0].credits.map(c=>[c.employeeId,c.workedMinutes]).sort(),[[legacy,100],[worker,100]].sort());
     const personal = (await work(cleaner)).body;
     assert.equal(personal.workedMinutes,100);
